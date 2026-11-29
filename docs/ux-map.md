@@ -82,7 +82,7 @@ Obsidian CLI (`CLAUDE.md` § Manual Verification), and each pair is marked
 
 - screen: link-suggest | states: loading, ideal, empty-no-results, error
   - 무엇을 보여주나: popup under the cursor with notes similar to the words typed after the trigger
-  - 오류에서 (error): the same Notice as search-modal error-search (searchFailureNoticeText), once per trigger (the note, line and column of the `;;`; again after a search succeeds or for a new trigger), and no popup
+  - 오류에서 (error): the same Notice as search-modal error-search (searchFailureNoticeText), once per trigger (the note, line and column of the `;;`; again after a search succeeds, for a new trigger, or after the cursor leaves the `;;` (no trigger before the cursor, or the query erased) and it is typed again, even at the same place), and no popup
   - 행동: pick (inserts a link), Cmd+hover preview
   - → link-suggest (back): Esc or keep typing past the trigger
 

@@ -328,6 +328,41 @@ describe("SemanticLinkSuggest search failure", () => {
         expect(notices).toHaveLength(3);
     });
 
+    it("shows it again when the same `;;` is erased and typed again at the same place", async () => {
+        vi.useFakeTimers();
+        const fail = async () => {
+            throw new Error("net::ERR_CONNECTION_REFUSED");
+        };
+        const service = { findSimilarNotesFromText: vi.fn(fail) };
+        const suggest = makeSuggest({ service });
+        await search(suggest, ctx("rome", 2, 0));
+        expect(notices).toHaveLength(1);
+
+        // The whole `;;rome` is erased: Obsidian asks onTrigger, which finds no trigger.
+        expect(suggest.onTrigger({ line: 2, ch: 0 }, { getLine: () => "" } as never, null)).toBeNull();
+        await search(suggest, ctx("rome", 2, 0));
+        expect(notices).toHaveLength(2);
+
+        // Only the query is erased below the minimum length, then typed again.
+        expect(await search(suggest, ctx("r".slice(0, MIN_SEARCH_LENGTH - 1), 2, 0))).toEqual([]);
+        await search(suggest, ctx("rome", 2, 0));
+        expect(notices).toHaveLength(3);
+    });
+
+    it("drops a pending search once the query is erased below the minimum length", async () => {
+        vi.useFakeTimers();
+        const fail = async () => {
+            throw new Error("net::ERR_CONNECTION_REFUSED");
+        };
+        const service = { findSimilarNotesFromText: vi.fn(fail) };
+        const suggest = makeSuggest({ service });
+        void suggest.getSuggestions(ctx("rom", 2, 0));
+        await suggest.getSuggestions(ctx("".padEnd(MIN_SEARCH_LENGTH - 1, "r"), 2, 0));
+        await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+        expect(service.findSimilarNotesFromText).not.toHaveBeenCalled();
+        expect(notices).toEqual([]);
+    });
+
     it("shows no Notice when the search succeeds", async () => {
         vi.useFakeTimers();
         const service = { findSimilarNotesFromText: vi.fn(ok) };

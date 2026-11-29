@@ -76,7 +76,10 @@ export class SemanticLinkSuggest
      * one Notice while the same `;;` is being typed, not one per keystroke
      * pause; a successful search or a new trigger shows it again. Obsidian
      * closes the popup when a search yields no suggestions, so popup close
-     * cannot be the reset point.
+     * cannot be the reset point. Leaving the `;;` (no trigger before the
+     * cursor, or the query erased below the minimum length) also resets it:
+     * a `;;` erased and typed again at the same place is a new attempt, often
+     * after the user changed settings, and must not fail silently.
      */
     private failureNoticeTrigger: string | null = null;
 
@@ -106,7 +109,10 @@ export class SemanticLinkSuggest
         const lineUpToCursor = editor.getLine(cursor.line).slice(0, cursor.ch);
 
         const match = parseTrigger(lineUpToCursor, trigger);
-        if (!match) return null;
+        if (!match) {
+            this.leaveTrigger();
+            return null;
+        }
 
         return {
             start: { line: cursor.line, ch: match.startCh },
@@ -117,6 +123,7 @@ export class SemanticLinkSuggest
 
     getSuggestions(context: EditorSuggestContext): Promise<SimilarNote[]> {
         if (context.query.length < MIN_SEARCH_LENGTH) {
+            this.leaveTrigger();
             return Promise.resolve([]);
         }
         // The debounce drops every call but the last; a superseded call's
@@ -125,6 +132,16 @@ export class SemanticLinkSuggest
         return new Promise((resolve) => {
             this.debouncedSearch(context, resolve);
         });
+    }
+
+    /**
+     * The cursor left the `;;` being typed: forget its failure Notice and drop
+     * a search still waiting in the debounce, so a stale failure for the old
+     * query cannot show a Notice after the user erased it.
+     */
+    private leaveTrigger(): void {
+        this.failureNoticeTrigger = null;
+        this.debouncedSearch.cancel();
     }
 
     private async runSearch(
