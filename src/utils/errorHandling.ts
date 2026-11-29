@@ -151,6 +151,18 @@ export function describeSearchFailure(error: unknown): string | null {
 }
 
 /**
+ * The Notice text for a failed text search (semantic search modal and the
+ * `;;` link suggest share it): the cause when describeSearchFailure knows it,
+ * otherwise a general sentence. Never the raw error.
+ */
+export function searchFailureNoticeText(error: unknown): string {
+    const cause = describeSearchFailure(error);
+    return cause
+        ? `Similar Notes: search failed: ${cause}`
+        : "Similar Notes: search failed. Check your model settings and try again.";
+}
+
+/**
  * Extract a user-friendly error message from the original error
  */
 export function extractUserFriendlyMessage(

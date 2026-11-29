@@ -1,6 +1,13 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 
+const notices = vi.hoisted(() => [] as string[]);
+
 vi.mock("obsidian", () => ({
+    Notice: class {
+        constructor(message: string) {
+            notices.push(message);
+        }
+    },
     EditorSuggest: class {
         app: unknown;
         context: unknown = null;
@@ -63,6 +70,7 @@ function makeSuggest(opts: {
 
 afterEach(() => {
     vi.useRealTimers();
+    notices.length = 0;
 });
 
 describe("SemanticLinkSuggest.onTrigger (spec item 1)", () => {
@@ -238,5 +246,93 @@ describe("SemanticLinkSuggest.renderSuggestion hover preview (issue #55)", () =>
             linktext: "Frankenstein.md",
             sourcePath: "src.md",
         });
+    });
+});
+
+describe("SemanticLinkSuggest search failure", () => {
+    function ctx(query: string, line = 0, ch = 0, path = "Draft.md") {
+        return { query, start: { line, ch }, file: { path } } as never;
+    }
+
+    async function search(suggest: SemanticLinkSuggest, context: never) {
+        const p = suggest.getSuggestions(context);
+        await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+        return p;
+    }
+
+    const ok = async () => ({
+        similarNotes: [makeNote("Rome")],
+        tokenCount: 0,
+        maxTokens: 0,
+        isOverLimit: false,
+    });
+
+    it("says the search failed instead of silently returning nothing", async () => {
+        vi.useFakeTimers();
+        const service = {
+            findSimilarNotesFromText: vi.fn(async () => {
+                throw new Error("Failed to generate embeddings: HTTP 401 Unauthorized");
+            }),
+        };
+        const suggest = makeSuggest({ service });
+        expect(await search(suggest, ctx("rome"))).toEqual([]);
+        expect(notices).toEqual([
+            "Similar Notes: search failed: the provider couldn't authenticate the request. Check your API key in settings.",
+        ]);
+    });
+
+    it("uses the general sentence when the cause is unknown, never the raw error", async () => {
+        vi.useFakeTimers();
+        const service = {
+            findSimilarNotesFromText: vi.fn(async () => {
+                throw new Error("weird internal thing");
+            }),
+        };
+        const suggest = makeSuggest({ service });
+        await search(suggest, ctx("rome"));
+        expect(notices).toEqual([
+            "Similar Notes: search failed. Check your model settings and try again.",
+        ]);
+    });
+
+    it("shows the Notice once while the same trigger is being typed", async () => {
+        vi.useFakeTimers();
+        const service = {
+            findSimilarNotesFromText: vi.fn(async () => {
+                throw new Error("net::ERR_CONNECTION_REFUSED");
+            }),
+        };
+        const suggest = makeSuggest({ service });
+        await search(suggest, ctx("ro"));
+        await search(suggest, ctx("rom"));
+        await search(suggest, ctx("rome"));
+        expect(service.findSimilarNotesFromText).toHaveBeenCalledTimes(3);
+        expect(notices).toHaveLength(1);
+    });
+
+    it("shows it again for a new trigger or after a search succeeds", async () => {
+        vi.useFakeTimers();
+        const fail = async () => {
+            throw new Error("net::ERR_CONNECTION_REFUSED");
+        };
+        const service = { findSimilarNotesFromText: vi.fn(fail) };
+        const suggest = makeSuggest({ service });
+        await search(suggest, ctx("rome", 0, 0));
+        // A new `;;` on another line is a new trigger.
+        await search(suggest, ctx("rome", 3, 4));
+        expect(notices).toHaveLength(2);
+
+        service.findSimilarNotesFromText.mockImplementationOnce(ok as never);
+        expect(await search(suggest, ctx("rome", 3, 4))).toHaveLength(1);
+        await search(suggest, ctx("romes", 3, 4));
+        expect(notices).toHaveLength(3);
+    });
+
+    it("shows no Notice when the search succeeds", async () => {
+        vi.useFakeTimers();
+        const service = { findSimilarNotesFromText: vi.fn(ok) };
+        const suggest = makeSuggest({ service });
+        await search(suggest, ctx("rome"));
+        expect(notices).toEqual([]);
     });
 });

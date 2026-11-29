@@ -9,6 +9,7 @@ import {
     type EditorSuggestTriggerInfo,
     type HoverParent,
     type HoverPopover,
+    Notice,
     type TFile,
 } from "obsidian";
 import log from "loglevel";
@@ -18,6 +19,7 @@ import type { TextSearchService } from "@/domain/service/TextSearchService";
 import { triggerHoverLink } from "./hoverLinkPreview";
 import { parseTrigger } from "./semanticLinkTrigger";
 import { resolveWikilink } from "./semanticSearchActions";
+import { searchFailureNoticeText } from "@/utils/errorHandling";
 
 // 1 char is the smallest meaningful semantic query (0 chars = no query to rank
 // against). The built-in `[[` opens at 0 chars because it does instant local
@@ -68,6 +70,16 @@ export class SemanticLinkSuggest
         void
     >;
 
+    /**
+     * The trigger (note, line, trigger column) whose failed search already
+     * showed the failure Notice. Like the search modal's once-per-open rule:
+     * one Notice while the same `;;` is being typed, not one per keystroke
+     * pause; a successful search or a new trigger shows it again. Obsidian
+     * closes the popup when a search yields no suggestions, so popup close
+     * cannot be the reset point.
+     */
+    private failureNoticeTrigger: string | null = null;
+
     constructor(
         app: App,
         private readonly textSearchService: TextSearchService,
@@ -76,7 +88,9 @@ export class SemanticLinkSuggest
         super(app);
         this.debouncedSearch = debounce(
             (context: EditorSuggestContext, cb: (suggestions: SimilarNote[]) => void) => {
-                void this.runSearch(context.query, context.file?.path ?? null).then(cb);
+                const sourcePath = context.file?.path ?? null;
+                const triggerKey = `${sourcePath ?? ""}:${context.start?.line}:${context.start?.ch}`;
+                void this.runSearch(context.query, sourcePath, triggerKey).then(cb);
             },
             DEBOUNCE_MS,
             true
@@ -113,13 +127,24 @@ export class SemanticLinkSuggest
         });
     }
 
-    private async runSearch(query: string, sourcePath: string | null): Promise<SimilarNote[]> {
+    private async runSearch(
+        query: string,
+        sourcePath: string | null,
+        triggerKey: string
+    ): Promise<SimilarNote[]> {
         try {
             const result = await this.textSearchService.findSimilarNotesFromText(query);
+            this.failureNoticeTrigger = null;
             // The note being edited is never a useful link target for itself.
             return result.similarNotes.filter((note) => note.path !== sourcePath);
         } catch (error) {
             log.error("[SemanticLinkSuggest] search failed", error);
+            // An empty popup would read as "nothing similar": say the search
+            // failed instead, once per trigger.
+            if (this.failureNoticeTrigger !== triggerKey) {
+                this.failureNoticeTrigger = triggerKey;
+                new Notice(searchFailureNoticeText(error));
+            }
             return [];
         }
     }

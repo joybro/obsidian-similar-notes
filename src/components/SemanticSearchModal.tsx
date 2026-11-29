@@ -11,7 +11,7 @@ import {
     insertLinkForNote,
 } from "./semanticSearchActions";
 import { logRejection } from "@/utils/logRejection";
-import { describeSearchFailure } from "@/utils/errorHandling";
+import { searchFailureNoticeText } from "@/utils/errorHandling";
 
 const MIN_SEARCH_LENGTH = 3;
 const DEBOUNCE_MS = 300;
@@ -172,12 +172,7 @@ function useSemanticSearch(textSearchService: TextSearchService) {
                 setSearchedQuery(null);
                 if (!failureNoticeShownRef.current) {
                     failureNoticeShownRef.current = true;
-                    const cause = describeSearchFailure(error);
-                    new Notice(
-                        cause
-                            ? `Similar Notes: search failed: ${cause}`
-                            : "Similar Notes: search failed. Check your model settings and try again."
-                    );
+                    new Notice(searchFailureNoticeText(error));
                 }
             } finally {
                 setIsSearching(false);
