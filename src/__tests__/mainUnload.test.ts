@@ -1,0 +1,52 @@
+import { describe, expect, test, vi } from "vitest";
+import log from "loglevel";
+
+// The shared obsidian mock has no Plugin/view base classes; main.ts and the
+// views it imports only need them to exist as classes here.
+vi.mock("obsidian", async (importOriginal) => {
+    const actual = await importOriginal<Record<string, unknown>>();
+    class Base {
+        app: unknown;
+        manifest: unknown;
+        constructor(app?: unknown, manifest?: unknown) {
+            this.app = app;
+            this.manifest = manifest;
+        }
+    }
+    return {
+        ...actual,
+        Plugin: Base,
+        ItemView: Base,
+        EditorSuggest: Base,
+        SuggestModal: Base,
+        FuzzySuggestModal: Base,
+        Component: Base,
+        MarkdownRenderer: { render: vi.fn() },
+    };
+});
+
+// Worker modules are bundled inline at build time and need build-time
+// constants; this test never starts a worker.
+vi.mock("@/domain/service/transformers.worker", () => ({ default: class {} }));
+vi.mock("@/adapter/orama/orama.worker", () => ({ default: class {} }));
+
+import MainPlugin from "../main";
+
+describe("MainPlugin.onunload", () => {
+    test("does not throw when the plugin is unloaded before its services were created", () => {
+        // Disabling or updating the plugin before the workspace layout is
+        // ready (or after service setup failed part way) unloads a plugin
+        // whose services were never built.
+        const plugin = new MainPlugin({} as never, { id: "similar-notes", version: "0.0.0" } as never);
+        expect(() => plugin.onunload()).not.toThrow();
+    });
+
+    test("finishes disposing without logging an error when services were never created", async () => {
+        const spy = vi.spyOn(log, "error").mockImplementation(() => {});
+        const plugin = new MainPlugin({} as never, { id: "similar-notes", version: "0.0.0" } as never);
+        plugin.onunload();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(spy).not.toHaveBeenCalled();
+        spy.mockRestore();
+    });
+});

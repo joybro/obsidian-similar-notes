@@ -365,9 +365,12 @@ export default class MainPlugin extends Plugin {
     onunload() {
         // Sidebar leaves are not detached: Obsidian restores them in place
         // when the plugin loads again (plugin guidelines).
-        this.statusBarView.dispose();
-        this.noteIndexingService.stopLoop();
-        logRejection(this.leafViewCoordinator.onUnload(), "unload leaf views");
+        // Services are built in onLayoutReady, so the plugin can be unloaded
+        // (disabled, updated) before they exist or after setup failed part
+        // way: release whatever was created and skip the rest.
+        this.statusBarView?.dispose();
+        this.noteIndexingService?.stopLoop();
+        logRejection(this.leafViewCoordinator?.onUnload(), "unload leaf views");
         logRejection(this.disposeServices(), "dispose services");
     }
 
@@ -380,7 +383,7 @@ export default class MainPlugin extends Plugin {
             await this.noteChunkRepository.dispose();
         }
 
-        this.noteChangeQueue.cleanup();
+        this.noteChangeQueue?.cleanup();
         // An open connection would block deleting or upgrading the database
         // while this instance is still referenced (a sidebar view keeps it).
         this.indexedNotesMTimeStore?.close();
