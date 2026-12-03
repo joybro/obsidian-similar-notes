@@ -34,7 +34,14 @@ secrets).
   keeps secrets in the app's per-vault local storage, encrypted with Electron
   `safeStorage` (the OS keychain); mobile has its own storage adapter. Neither
   is a file in the vault folder, so vault sync and vault backups do not copy
-  the value. Not yet checked in a running app.
+  the value.
+- Checked in a running desktop app (Obsidian 1.15.1, macOS, 2026-12-03): after
+  `setSecret` with a random value, no file in the vault folder contained the
+  value or the secret id, and no vault file changed. The value was not in
+  plain text anywhere in the app data folder either; the id appeared once, in
+  the app's local storage. `getSecret` returned the value after a window
+  reload. The app object also has an undocumented `deleteSecret`; the public
+  typings have no delete.
 - Our `minAppVersion` is 1.11.0, so 1.11.0 to 1.11.3 have no
   `app.secretStorage`.
 
@@ -69,6 +76,6 @@ device. This is why migration is opt-in.
 
 ## Open questions
 
-- Does the Keychain value really stay out of Obsidian Sync? (Check: save a
-  secret in a scratch vault, then grep the vault folder for the value.)
+- Obsidian Sync itself was not run. The desktop check above shows the value
+  is not in the vault folder, which is what Sync copies.
 - Mobile: does `app.secretStorage` behave the same on iOS and Android?
