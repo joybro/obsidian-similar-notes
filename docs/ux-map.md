@@ -40,7 +40,7 @@ Obsidian CLI (`CLAUDE.md` § Manual Verification), and each pair is marked
 
 - 오류에서: every surface stays usable; an embedding or provider failure shows an Obsidian Notice and the status bar error state, and the user leaves by fixing the provider in settings, then Retry errored notes or reopening the note.
 
-- screen: note-footer | states: loading, loading-downloading, empty, empty-unwritten, empty-below-threshold, empty-excluded-note, loading-indexing, partial-not-indexed, error-model-download, error-model-load, ideal, ideal-linked, ideal-collapsed, error-embedding
+- screen: note-footer | states: loading, loading-downloading, empty, empty-unwritten, empty-below-threshold, empty-excluded-note, loading-indexing, partial-not-indexed, error-model-download, error-model-load, ideal, ideal-linked, ideal-collapsed, error-embedding, error-search
   - 무엇을 보여주나: under the open note, the top similar notes with score, optional source chunk, "linked" tag for notes already linked
   - 행동: open, open in new tab (Cmd-click), hover preview (Cmd+hover), drag into editor, right-click menu (Open link, Open in new tab, Copy Obsidian URL), collapse
   - Each empty state is one grey line in the same place; only the text differs (`docs/panel-empty-states-spec.md`).
@@ -52,15 +52,17 @@ Obsidian CLI (`CLAUDE.md` § Manual Verification), and each pair is marked
   - empty-excluded-note: the open note is excluded and the provider is OpenAI or Gemini, so it is not embedded on the fly (frontmatter-exclusion spec §2.1): "This note is excluded from the index, so it isn't sent to OpenAI." (or Gemini); with a local provider it shows results like partial-not-indexed
   - loading-indexing: the search found nothing while notes are queued for indexing: "Indexing your vault: N notes left. Results fill in as notes are indexed." N follows the status bar's "N to index"; while it shows, the panel searches again at most every 10 s as N drops (results replace the line), and once more when the queue empties; a "No similar notes found." panel switches to this line when notes become queued
   - partial-not-indexed: the open note has no indexed chunks yet; results come from an on-the-fly embedding
+  - error-search: reading the note or the search itself failed; the previous results are cleared and the results area shows "Couldn't search for similar notes. Reopen the note to try again, or restart Obsidian if it keeps happening." Reopening the note searches again.
   - error-embedding: on-the-fly embedding failed; Notice plus "Couldn't analyze this note. Check the model in Settings, then reopen the note."
   - error-model-download: the built-in model could not be downloaded (network error); red, held for every note until the next model load: "Couldn't download the model. Check your connection, then reopen the note."; opening a note starts the failed load again (→ loading-downloading)
   - error-model-load: any other failed model load (wrong model name, cloud or Ollama provider failure); red, held for every note: "Couldn't load the model. Check the model in Settings."; changing the model in settings fills the panel without reopening the note
   - → hover-preview (overlay): Cmd+hover a result
   - → note-footer (replace): open a result
 
-- screen: sidebar | states: loading, loading-downloading, empty, empty-no-note, ideal, ideal-linked, ideal-expanded, error-model-download, error-model-load
+- screen: sidebar | states: loading, loading-downloading, empty, empty-no-note, ideal, ideal-linked, ideal-expanded, error-model-download, error-model-load, error-search
   - 무엇을 보여주나: same list as note-footer for the active note, in a right-sidebar leaf (sidebar result count setting), under a toolbar row with two buttons (`docs/sidebar-toolbar-spec.md`)
   - 행동: same as note-footer; Expand all / Collapse all (hidden in empty); Semantic search…
+  - error-search: the same failure line and retry path as note-footer.
   - empty-no-note: no note to follow (no markdown editor open, or the main-area tab used last is a canvas, PDF or image): "Open a note and similar notes will appear here."; the previous results are dropped
   - ideal: rows collapsed (default mode); per-row chevrons open single rows
   - ideal-expanded: after Expand all every row shows its preview; the mode stays when the active note changes, results refresh or Obsidian restarts (saved in the view state), until Collapse all. Per-row toggles hold while the same note's results refresh and reset on note switch
@@ -136,6 +138,7 @@ obsidian vault=PluginSandbox eval code="document.querySelectorAll('.search-resul
 | note-footer loading-indexing | Reindex, then open a note right away (large vault so the queue is still long) | auto (timing-dependent) |
 | note-footer empty-excluded-note | Path patterns `ux-*` and provider OpenAI (any key; no call is made), Reindex, open note a | auto |
 | note-footer partial-not-indexed | same with the built-in model | auto |
+| note-footer, sidebar error-search | Close the chunk store's connection, then reopen the note; after the store is initialized again, open the same note and check that it searches again | auto (Vitest with the real store lifecycle; not checked in the running app) |
 | note-footer error-embedding | provider OpenAI with an invalid key | manual (key entry) |
 | note-footer ideal-collapsed, hover-preview | click the header; CDP `Input.dispatchMouseEvent` with Cmd (`CLAUDE.md` § UI verification) | auto (CDP) |
 | sidebar * | command `similar-notes:show-similar-notes` then as note-footer | auto |

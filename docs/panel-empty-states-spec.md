@@ -14,7 +14,7 @@ is still working.
 ## Behavior
 
 Same place, same `search-empty-state` line; only the text changes. No new
-controls. The line is grey except the three failure lines (`embedding-failed`,
+controls. The line is grey except the four failure lines (`search-failed`, `embedding-failed`,
 `model-download-failed`, `model-load-failed`), which add `is-error`
 (`var(--text-error)`): a confirmed failure that won't clear by itself reads red,
 while fixed guidance and self-resolving states stay grey.
@@ -27,6 +27,7 @@ while fixed guidance and self-resolving states stay grey.
 | unwritten | the note has no text after exclusion patterns (`SimilarNoteFinder` status `empty-content`) | Write a few lines and similar notes will appear here. |
 | excluded-cloud | excluded note with OpenAI or Gemini, ad-hoc embedding skipped (`ad-hoc-disallowed`, frontmatter-exclusion spec §2.1) | This note is excluded from the index, so it isn't sent to OpenAI. (provider name from the setting: OpenAI or Gemini) |
 | embedding-failed | the on-the-fly embedding threw (`embedding-failed`; a Notice is also shown) | Couldn't analyze this note. Check the model in Settings, then reopen the note. |
+| search-failed | The panel's note read, chunk-store lookup or vector search throws. Callers get the failed state for that note, not a rejected promise. The previous results are cleared and the error goes to the diagnostic log. A failure is not cached: reopening the note searches again. A background re-search meant for the current note posts nothing, not even the failure, once the user has moved to another note | Couldn't search for similar notes. Reopen the note to try again, or restart Obsidian if it keeps happening.
 | model-download-failed | the built-in model failed to load and the error is a network error (`NETWORK_ERROR_PATTERNS`: the message contains `network` or `fetch`, as a fetch that cannot reach the server says `Failed to fetch` in Chromium; the HTTP errors transformers.js throws for a missing or private model, such as `Unauthorized access to file`, do not match). `ModelLoadGate.fail` classifies; only the built-in provider's errors can be download failures. Held for every note until the next load; opening a note while it is held starts a new load (the same load that failed: plugin start, model change or GPU reload) | Couldn't download the model. Check your connection, then reopen the note. |
 | model-load-failed | any other failed model load (a model name that does not exist, a cloud or Ollama provider that fails to load, a broken file). Held for every note until the next load; changing the model in Settings starts that load, so no reopen is asked for | Couldn't load the model. Check the model in Settings. |
 | below-threshold | the search returned results but none reach Minimum similarity | No notes above the minimum similarity (0.50). (setting value, two decimals) |
@@ -111,9 +112,19 @@ once more and falls back to the plain line.
 
 ## Caching
 
-`SimilarNoteCoordinator` does not cache a failed embedding (reopening retries,
+`SimilarNoteCoordinator` does not cache a search failure or a failed embedding (reopening retries,
 as the text says), a skipped excluded-note search, or an empty search while
 notes are queued.
+
+## Switching notes while a search runs
+
+Only the note opened last fills the panel. A search for a note that is not
+indexed yet embeds it on the fly and can finish after the search for the
+note opened next (or after the user left markdown). Its result is still
+cached (reopening that note shows it without a new search), but it does not
+replace the panel model, so the current note's results, its "Indexing your
+vault" line and the re-searches that follow the queue count stay on the
+current note.
 
 ## Not covered
 
@@ -141,3 +152,9 @@ notes are queued.
 - 모바일 흉내에서는 아래 패널에 모델 내려받기 진행률 4%와 7%가 표시되는
   것을 확인했다. 사이드바 패널과 실제 휴대전화는 확인하지 못했으며,
   앱이 종료되어 검색 결과가 표시될 때까지 이어지는 동작도 확인하지 못했다.
+
+## Map delta
+
+- Add an `error-search` state to note-footer and sidebar. It reuses the one line in the results area.
+- Reopening the note after a failure searches again. No new control or transition.
+- The existing embedding-failure and model-load-failure lines and gate stay as they are.

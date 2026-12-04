@@ -1,5 +1,6 @@
 import log from "loglevel";
-import { requestUrl, type RequestUrlResponse } from "obsidian";
+import type { RequestUrlResponse } from "obsidian";
+import { requestUrlWithTimeout } from "@/utils/requestWithTimeout";
 
 export interface OllamaModel {
     name: string;
@@ -85,10 +86,11 @@ function isEmbeddingModel(model: OllamaModel): boolean {
  * requestUrl is not subject to CORS, so a phone or a desktop pointing at a LAN
  * Ollama server does not need OLLAMA_ORIGINS set, and it is what Obsidian's
  * plugin review asks for. `throw: false` keeps the status checks below in
- * charge of 4xx/5xx instead of requestUrl throwing.
+ * charge of 4xx/5xx instead of requestUrl throwing. The call goes through
+ * requestUrlWithTimeout: requestUrl alone never gives up on a stalled server.
  */
 function ollamaRequest(url: string, body?: string): Promise<RequestUrlResponse> {
-    return requestUrl(
+    return requestUrlWithTimeout(
         body === undefined
             ? { url, method: "GET", throw: false }
             : {

@@ -712,6 +712,53 @@ describe("SimilarNoteCoordinator", () => {
             expect(await reasonAfterOpen(coord)).toBeUndefined();
         });
 
+        test.each(["finder", "note-read"])("search failure: a %s error shows the failure line and reopening searches again", async (source) => {
+            const coord = make();
+            withStatus("ok", [neighbor(0.9)]);
+            await coord.onFileOpen(makeFile("previous.md"));
+            const failure = new Error("search unavailable");
+            if (source === "finder") {
+                vi.mocked(similarNoteFinder.findSimilarNotesWithStatus).mockRejectedValueOnce(failure);
+            } else {
+                vi.mocked(noteRepository.findByFile).mockRejectedValueOnce(failure);
+            }
+            await expect(coord.onFileOpen(makeFile("open.md"))).resolves.toBeUndefined();
+            expect(await firstValueFrom(coord.getNoteBottomViewModelObservable())).toMatchObject({
+                currentFile: { path: "open.md" },
+                similarNoteEntries: [],
+                emptyReason: { kind: "search-failed" },
+            });
+            await coord.onFileOpen(makeFile("open.md"));
+            expect(await firstValueFrom(coord.getNoteBottomViewModelObservable())).toMatchObject({
+                similarNoteEntries: [expect.anything()],
+                emptyReason: undefined,
+            });
+        });
+
+        test("search failure: a refresh after indexing posts the failure line instead of throwing", async () => {
+            const coord = make();
+            vi.mocked(similarNoteFinder.findSimilarNotesWithStatus).mockRejectedValueOnce(new Error("search unavailable"));
+            await expect(coord.emitNoteBottomViewModelFromPath("open.md")).resolves.toBeUndefined();
+            expect(await firstValueFrom(coord.getNoteBottomViewModelObservable())).toMatchObject({
+                currentFile: { path: "open.md" },
+                similarNoteEntries: [],
+                emptyReason: { kind: "search-failed" },
+            });
+        });
+
+        test("search failure: a failed re-search for the current note does not cover another note", async () => {
+            const coord = make();
+            withStatus("ok", [neighbor(0.9)]);
+            await coord.onFileOpen(makeFile("current.md"));
+            vi.mocked(similarNoteFinder.findSimilarNotesWithStatus).mockRejectedValueOnce(new Error("search unavailable"));
+            await expect(coord.emitNoteBottomViewModel(makeFile("old.md"), { onlyIfStillCurrent: true })).resolves.toBeUndefined();
+            expect(await firstValueFrom(coord.getNoteBottomViewModelObservable())).toMatchObject({
+                currentFile: { path: "current.md" },
+                similarNoteEntries: [expect.anything()],
+                emptyReason: undefined,
+            });
+        });
+
         test("(d) results hidden by the threshold say so with the value", async () => {
             settings = makeSettings({ minSimilarityThreshold: 0.5 });
             withStatus("ok", [neighbor(0.3)]);
@@ -1301,6 +1348,112 @@ describe("SimilarNoteCoordinator", () => {
                 );
                 expect(view.similarNoteEntries).toHaveLength(1);
                 expect(view.emptyReason).toBeUndefined();
+            });
+        });
+
+        describe("a slow search for a note the user already left", () => {
+            // The first note is not indexed yet, so its search embeds it on
+            // the fly and finishes after the next note's search.
+            const slowFirstSearch = (notes: unknown[]) => {
+                const finder =
+                    similarNoteFinder.findSimilarNotesWithStatus as ReturnType<typeof vi.fn>;
+                let release: () => void = () => {};
+                finder.mockImplementationOnce(
+                    () =>
+                        new Promise((resolve) => {
+                            release = () => resolve({ notes, status: "ok" });
+                        })
+                );
+                return { finder, release: () => release() };
+            };
+            const currentView = (coord: SimilarNoteCoordinator) =>
+                firstValueFrom(coord.getNoteBottomViewModelObservable());
+
+            test("does not put its results over the note opened after it", async () => {
+                const coord = make();
+                const { finder, release } = slowFirstSearch([neighbor(0.9)]);
+                const openingA = coord.onFileOpen(makeFile("a.md"));
+                await vi.waitFor(() => expect(finder).toHaveBeenCalledTimes(1));
+                withStatus("ok", []);
+                await coord.onFileOpen(makeFile("b.md"));
+                release();
+                await openingA;
+                const view = await currentView(coord);
+                expect(view.currentFile?.path).toBe("b.md");
+                expect(view.similarNoteEntries).toEqual([]);
+                expect(view.emptyReason).toEqual({ kind: "none" });
+            });
+
+            test("keeps the indexing line of the note opened after it", async () => {
+                const pending$ = new BehaviorSubject(29);
+                const coord = make();
+                coord.watchPendingIndexCount(pending$);
+                const { finder, release } = slowFirstSearch([neighbor(0.9)]);
+                const openingA = coord.onFileOpen(makeFile("a.md"));
+                await vi.waitFor(() => expect(finder).toHaveBeenCalledTimes(1));
+                withStatus("ok", []);
+                await coord.onFileOpen(makeFile("b.md"));
+                release();
+                await openingA;
+                const view = await currentView(coord);
+                expect(view.currentFile?.path).toBe("b.md");
+                expect(view.emptyReason).toEqual({
+                    kind: "indexing",
+                    remaining: 29,
+                });
+            });
+
+            test("does not fill a panel cleared by leaving markdown", async () => {
+                const coord = make();
+                const { finder, release } = slowFirstSearch([neighbor(0.9)]);
+                const openingA = coord.onFileOpen(makeFile("a.md"));
+                await vi.waitFor(() => expect(finder).toHaveBeenCalledTimes(1));
+                await coord.onFileOpen(null);
+                release();
+                await openingA;
+                const view = await currentView(coord);
+                expect(view.currentFile).toBeNull();
+                expect(view.emptyReason).toEqual({ kind: "no-note" });
+            });
+
+            test("does not put its failure over the note opened after it", async () => {
+                const coord = make();
+                const finder =
+                    similarNoteFinder.findSimilarNotesWithStatus as ReturnType<typeof vi.fn>;
+                let fail: () => void = () => {};
+                finder.mockImplementationOnce(
+                    () =>
+                        new Promise((_resolve, reject) => {
+                            fail = () => reject(new Error("store closed"));
+                        })
+                );
+                const openingA = coord.onFileOpen(makeFile("a.md"));
+                await vi.waitFor(() => expect(finder).toHaveBeenCalledTimes(1));
+                withStatus("ok", [neighbor(0.9)]);
+                await coord.onFileOpen(makeFile("b.md"));
+                fail();
+                await openingA;
+                const view = await currentView(coord);
+                expect(view.currentFile?.path).toBe("b.md");
+                expect(view.similarNoteEntries).toHaveLength(1);
+                expect(view.emptyReason).toBeUndefined();
+            });
+
+            test("still caches its results for when the user comes back", async () => {
+                const coord = make();
+                const { finder, release } = slowFirstSearch([neighbor(0.9)]);
+                const openingA = coord.onFileOpen(makeFile("a.md"));
+                await vi.waitFor(() => expect(finder).toHaveBeenCalledTimes(1));
+                withStatus("ok", []);
+                await coord.onFileOpen(makeFile("b.md"));
+                release();
+                await openingA;
+                const calls = finder.mock.calls.length;
+                await coord.onFileOpen(makeFile("a.md"));
+                expect(finder.mock.calls.length).toBe(calls);
+                const view = await currentView(coord);
+                expect(view.currentFile?.path).toBe("a.md");
+                expect(view.similarNoteEntries).toHaveLength(1);
             });
         });
     });

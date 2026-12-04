@@ -82,16 +82,24 @@ export class SimilarNoteFinder {
             }
 
             try {
-                noteChunks = await Promise.all(
-                    splitted.map(async (chunk) => {
-                        // Include title in first chunk to make it searchable
-                        const textToEmbed = chunk.chunkIndex === 0
-                            ? `${chunk.title}\n\n${chunk.content}`
-                            : chunk.content;
-                        return chunk.withEmbedding(
-                            await this.modelService.embedText(textToEmbed)
-                        );
-                    })
+                // One batch call, like the indexing path: a long unindexed
+                // note must not fan out into one request per chunk (rate
+                // limits on remote providers, busy flag flicker).
+                const textsToEmbed = splitted.map((chunk) =>
+                    // Include title in first chunk to make it searchable
+                    chunk.chunkIndex === 0
+                        ? `${chunk.title}\n\n${chunk.content}`
+                        : chunk.content
+                );
+                const embeddings =
+                    await this.modelService.embedTexts(textsToEmbed);
+                if (embeddings.length !== splitted.length) {
+                    throw new Error(
+                        `Expected ${splitted.length} embeddings, got ${embeddings.length}`
+                    );
+                }
+                noteChunks = splitted.map((chunk, index) =>
+                    chunk.withEmbedding(embeddings[index])
                 );
             } catch (error) {
                 log.error("Failed to generate embeddings for note:", note.path, error);
