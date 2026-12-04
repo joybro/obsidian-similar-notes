@@ -241,6 +241,22 @@ unnecessary for the primary case.
 
 This item was deferred rather than implemented — see "Known follow-up" below.
 
+**Model provider requests (Ollama, OpenAI, Gemini, Hugging Face) now time out.**
+Obsidian's `requestUrl` has no timeout of its own: in a running desktop app
+(Obsidian 1.15.1, macOS) a request to a local server that accepted the
+connection but never answered, and one to a server that sent headers and then
+stalled, were both still pending after 333 seconds, with no retry or close
+from the client. So a stalled provider server stopped the whole queue the same
+way. Every provider call goes through `requestUrlWithTimeout`
+(`src/utils/requestWithTimeout.ts`), which rejects after 300 seconds without
+an answer; the rejection takes the normal retry path, and indexing goes on
+once the server answers again. The slow-machine risk above is about the local
+worker: a working server answers in seconds, and loading a model takes tens of
+seconds, so 300 seconds does not fail it. The timeout only stops the waiting;
+`requestUrl` cannot be aborted, so the request itself ends on its own. A timed
+out search shows the general search-failed notice (no cause sentence of its
+own). Not checked: `requestUrl` on mobile.
+
 ## 5. Data flow (failure path)
 
 ```
@@ -320,8 +336,8 @@ naive fixed timeout risks false-erroring a genuinely slow-but-working machine
 on a large note, so it needs to be generous and ideally scaled to chunk count.
 Deferred to the **#45 crash root-cause follow-up** rather than done here,
 since a timeout value can't be tuned sensibly until the crash mechanism itself
-is understood. Never implemented — no timeout exists around the embedding call
-today.
+is understood. Still not implemented for the local model worker; model provider
+requests over HTTP time out after 300 seconds (§4.8).
 
 A narrower first step that needs no timeout value: `WorkerManager` listens for
 the worker's `error` event and rejects the calls still in flight (Comlink
