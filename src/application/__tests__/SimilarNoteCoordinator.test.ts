@@ -1303,5 +1303,88 @@ describe("SimilarNoteCoordinator", () => {
                 expect(view.emptyReason).toBeUndefined();
             });
         });
+
+        describe("a slow search for a note the user already left", () => {
+            // The first note is not indexed yet, so its search embeds it on
+            // the fly and finishes after the next note's search.
+            const slowFirstSearch = (notes: unknown[]) => {
+                const finder =
+                    similarNoteFinder.findSimilarNotesWithStatus as ReturnType<typeof vi.fn>;
+                let release: () => void = () => {};
+                finder.mockImplementationOnce(
+                    () =>
+                        new Promise((resolve) => {
+                            release = () => resolve({ notes, status: "ok" });
+                        })
+                );
+                return { finder, release: () => release() };
+            };
+            const currentView = (coord: SimilarNoteCoordinator) =>
+                firstValueFrom(coord.getNoteBottomViewModelObservable());
+
+            test("does not put its results over the note opened after it", async () => {
+                const coord = make();
+                const { finder, release } = slowFirstSearch([neighbor(0.9)]);
+                const openingA = coord.onFileOpen(makeFile("a.md"));
+                await vi.waitFor(() => expect(finder).toHaveBeenCalledTimes(1));
+                withStatus("ok", []);
+                await coord.onFileOpen(makeFile("b.md"));
+                release();
+                await openingA;
+                const view = await currentView(coord);
+                expect(view.currentFile?.path).toBe("b.md");
+                expect(view.similarNoteEntries).toEqual([]);
+                expect(view.emptyReason).toEqual({ kind: "none" });
+            });
+
+            test("keeps the indexing line of the note opened after it", async () => {
+                const pending$ = new BehaviorSubject(29);
+                const coord = make();
+                coord.watchPendingIndexCount(pending$);
+                const { finder, release } = slowFirstSearch([neighbor(0.9)]);
+                const openingA = coord.onFileOpen(makeFile("a.md"));
+                await vi.waitFor(() => expect(finder).toHaveBeenCalledTimes(1));
+                withStatus("ok", []);
+                await coord.onFileOpen(makeFile("b.md"));
+                release();
+                await openingA;
+                const view = await currentView(coord);
+                expect(view.currentFile?.path).toBe("b.md");
+                expect(view.emptyReason).toEqual({
+                    kind: "indexing",
+                    remaining: 29,
+                });
+            });
+
+            test("does not fill a panel cleared by leaving markdown", async () => {
+                const coord = make();
+                const { finder, release } = slowFirstSearch([neighbor(0.9)]);
+                const openingA = coord.onFileOpen(makeFile("a.md"));
+                await vi.waitFor(() => expect(finder).toHaveBeenCalledTimes(1));
+                await coord.onFileOpen(null);
+                release();
+                await openingA;
+                const view = await currentView(coord);
+                expect(view.currentFile).toBeNull();
+                expect(view.emptyReason).toEqual({ kind: "no-note" });
+            });
+
+            test("still caches its results for when the user comes back", async () => {
+                const coord = make();
+                const { finder, release } = slowFirstSearch([neighbor(0.9)]);
+                const openingA = coord.onFileOpen(makeFile("a.md"));
+                await vi.waitFor(() => expect(finder).toHaveBeenCalledTimes(1));
+                withStatus("ok", []);
+                await coord.onFileOpen(makeFile("b.md"));
+                release();
+                await openingA;
+                const calls = finder.mock.calls.length;
+                await coord.onFileOpen(makeFile("a.md"));
+                expect(finder.mock.calls.length).toBe(calls);
+                const view = await currentView(coord);
+                expect(view.currentFile?.path).toBe("a.md");
+                expect(view.similarNoteEntries).toHaveLength(1);
+            });
+        });
     });
 });
