@@ -10,6 +10,7 @@ export type EmptyReason =
     | { kind: "unwritten" }
     | { kind: "excluded-cloud"; provider: "OpenAI" | "Gemini" }
     | { kind: "embedding-failed" }
+    | { kind: "search-failed" }
     | { kind: "model-download-failed" }
     | { kind: "model-load-failed" }
     | { kind: "below-threshold"; threshold: number }
@@ -20,6 +21,7 @@ export type EmptyReason =
 export function isFailureReason(reason: EmptyReason | null | undefined): boolean {
     return (
         reason?.kind === "embedding-failed" ||
+        reason?.kind === "search-failed" ||
         reason?.kind === "model-download-failed" ||
         reason?.kind === "model-load-failed"
     );
@@ -40,6 +42,8 @@ export function emptyStateText(reason: EmptyReason | undefined): string {
             return `This note is excluded from the index, so it isn't sent to ${reason.provider}.`;
         case "embedding-failed":
             return "Couldn't analyze this note. Check the model in Settings, then reopen the note.";
+        case "search-failed":
+            return "Couldn't find similar notes. Reopen the note to try again.";
         case "model-download-failed":
             return "Couldn't download the model. Check your connection, then reopen the note.";
         case "model-load-failed":

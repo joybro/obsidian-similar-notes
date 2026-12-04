@@ -10,6 +10,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **검색 실패 안내**: 관련 노트 검색이 실패하면 이전 결과나 대기 문구 대신 오류와 재시도 방법을 표시합니다.
+
 -   **Semantic search no longer flashes "No similar notes found" while you type**: the message now appears only after the query you typed has actually been searched and found nothing. Before, from the third character on, it showed after each keystroke while the search was still waiting to start.
 -   **A failed semantic search now says so**: when the search itself fails (for example, the model provider can't be reached), a notice says the search failed (once while the modal is open, not once per keystroke pause) instead of showing "No similar notes found", and the modal stays open so you can try again. When the cause is clear, the notice names it without guessing past what the provider said: the API key was rejected (only when the provider says so), authentication failed, access was refused, the model (or, when the provider doesn't say which, the model or API address) wasn't found, the rate limit was reached (wait and retry) or a usage limit was reached (check your plan), or the model server (for example Ollama) couldn't be reached. Any other failure keeps the general notice and never shows the raw error.
 -   **A failed `;;` link search now says so**: when the search behind the `;;` link suggestions fails, the same notice as in semantic search says so (once while you type after that `;;`, again after a search succeeds or when you type `;;` again, even at the same place) instead of the suggestions silently not appearing.

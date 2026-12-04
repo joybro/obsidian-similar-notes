@@ -712,6 +712,53 @@ describe("SimilarNoteCoordinator", () => {
             expect(await reasonAfterOpen(coord)).toBeUndefined();
         });
 
+        test.each(["finder", "note-read"])("검색 실패 상태: %s 예외를 표시하고 다시 열면 재시도한다", async (source) => {
+            const coord = make();
+            withStatus("ok", [neighbor(0.9)]);
+            await coord.onFileOpen(makeFile("previous.md"));
+            const failure = new Error("search unavailable");
+            if (source === "finder") {
+                vi.mocked(similarNoteFinder.findSimilarNotesWithStatus).mockRejectedValueOnce(failure);
+            } else {
+                vi.mocked(noteRepository.findByFile).mockRejectedValueOnce(failure);
+            }
+            await expect(coord.onFileOpen(makeFile("open.md"))).resolves.toBeUndefined();
+            expect(await firstValueFrom(coord.getNoteBottomViewModelObservable())).toMatchObject({
+                currentFile: { path: "open.md" },
+                similarNoteEntries: [],
+                emptyReason: { kind: "search-failed" },
+            });
+            await coord.onFileOpen(makeFile("open.md"));
+            expect(await firstValueFrom(coord.getNoteBottomViewModelObservable())).toMatchObject({
+                similarNoteEntries: [expect.anything()],
+                emptyReason: undefined,
+            });
+        });
+
+        test("검색 실패 상태: 색인 뒤 경로 갱신도 예외 대신 실패 상태를 게시한다", async () => {
+            const coord = make();
+            vi.mocked(similarNoteFinder.findSimilarNotesWithStatus).mockRejectedValueOnce(new Error("search unavailable"));
+            await expect(coord.emitNoteBottomViewModelFromPath("open.md")).resolves.toBeUndefined();
+            expect(await firstValueFrom(coord.getNoteBottomViewModelObservable())).toMatchObject({
+                currentFile: { path: "open.md" },
+                similarNoteEntries: [],
+                emptyReason: { kind: "search-failed" },
+            });
+        });
+
+        test("검색 실패 상태: 현재 노트에만 적용하는 재검색 실패는 다른 노트를 덮지 않는다", async () => {
+            const coord = make();
+            withStatus("ok", [neighbor(0.9)]);
+            await coord.onFileOpen(makeFile("current.md"));
+            vi.mocked(similarNoteFinder.findSimilarNotesWithStatus).mockRejectedValueOnce(new Error("search unavailable"));
+            await expect(coord.emitNoteBottomViewModel(makeFile("old.md"), { onlyIfStillCurrent: true })).resolves.toBeUndefined();
+            expect(await firstValueFrom(coord.getNoteBottomViewModelObservable())).toMatchObject({
+                currentFile: { path: "current.md" },
+                similarNoteEntries: [expect.anything()],
+                emptyReason: undefined,
+            });
+        });
+
         test("(d) results hidden by the threshold say so with the value", async () => {
             settings = makeSettings({ minSimilarityThreshold: 0.5 });
             withStatus("ok", [neighbor(0.3)]);

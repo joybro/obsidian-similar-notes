@@ -13,8 +13,9 @@ import { applyExclusionPatterns } from "@/utils/indexableText";
 import type { TFile, Vault } from "obsidian";
 import { BehaviorSubject, type Observable } from "rxjs";
 import type { SettingsService } from "./SettingsService";
+import log from "loglevel";
 import { logRejection } from "@/utils/logRejection";
-import { SimilarNoteCache, toSimilarNoteEntries } from "./similarNoteResults";
+import { SimilarNoteCache, toSimilarNoteEntries, panelEmptyReason } from "./similarNoteResults";
 
 interface SimilarNotesWithStatus {
     notes: SimilarNoteEntry[];
@@ -353,8 +354,25 @@ export class SimilarNoteCoordinator {
             this.noteBottomViewModel$.next(this.emptyView(file, this.waitingReason));
             return;
         }
-        const { notes, status, partial } =
-            await this.getSimilarNotesWithStatus(file);
+        let result: SimilarNotesWithStatus;
+        try {
+            result = await this.getSimilarNotesWithStatus(file);
+        } catch (error) {
+            log.error("Failed to search similar notes:", file.path, error);
+            this.cache.delete(file.path);
+            if (
+                options.onlyIfStillCurrent &&
+                this.noteBottomViewModel$.value.currentFile?.path !== file.path
+            ) {
+                return;
+            }
+            this.partialShownFor = null;
+            this.noteBottomViewModel$.next(
+                this.emptyView(file, { kind: "search-failed" })
+            );
+            return;
+        }
+        const { notes, status, partial } = result;
         if (
             options.onlyIfStillCurrent &&
             this.noteBottomViewModel$.value.currentFile?.path !== file.path
@@ -371,12 +389,12 @@ export class SimilarNoteCoordinator {
             emptyReason:
                 filtered.length > 0
                     ? undefined
-                    : this.emptyReasonFor(
-                        status,
-                        notes.length,
-                        threshold,
-                        file.path
-                    ),
+                    : panelEmptyReason({
+                        status, rawCount: notes.length, threshold,
+                        provider: settings.modelProvider,
+                        pendingOthers: this.pendingOtherThan(file.path),
+                        pendingTotal: this.pendingIndexCount,
+                    }),
             ...this.displaySettings(),
         });
         if (this.partialShownFor === file.path && this.pendingOtherThan(file.path) === 0) {
@@ -388,40 +406,6 @@ export class SimilarNoteCoordinator {
                 onlyIfStillCurrent: true,
             });
         }
-    }
-
-    /**
-     * Why the panel is empty (panel-empty-states spec). Order matters: a
-     * search that never ran explains itself first; "indexing" only when the
-     * search ran and found nothing while notes are still queued; the
-     * threshold only when it hid results that exist.
-     */
-    private emptyReasonFor(
-        status: SimilarNoteSearchStatus,
-        rawCount: number,
-        threshold: number,
-        path: string
-    ): EmptyReason {
-        if (status === "empty-content") {
-            return { kind: "unwritten" };
-        }
-        if (status === "ad-hoc-disallowed") {
-            const provider = this.settingsService.get().modelProvider;
-            return {
-                kind: "excluded-cloud",
-                provider: provider === "gemini" ? "Gemini" : "OpenAI",
-            };
-        }
-        if (status === "embedding-failed") {
-            return { kind: "embedding-failed" };
-        }
-        if (rawCount > 0) {
-            return { kind: "below-threshold", threshold };
-        }
-        if (this.pendingOtherThan(path) > 0) {
-            return { kind: "indexing", remaining: this.pendingIndexCount };
-        }
-        return { kind: "none" };
     }
 
     async getSimilarNotes(file: TFile): Promise<SimilarNoteEntry[]> {
