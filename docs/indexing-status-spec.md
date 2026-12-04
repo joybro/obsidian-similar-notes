@@ -326,7 +326,11 @@ today.
 A narrower first step that needs no timeout value: `WorkerManager` listens for
 the worker's `error` event and rejects the calls still in flight (Comlink
 cannot, so the manager has to track them), which turns a worker that dies
-with an error into the normal retry path. Unverified: whether Obsidian's
-renderer fires `error` on a worker killed by out-of-memory, rather than only
-on an uncaught exception inside it. Check that in the running app before
-building it.
+with an error into the normal retry path. Checked once in a running desktop
+Obsidian: a dedicated worker that exhausted its JS heap did not die alone, it
+crashed the whole window's renderer, so no listener was left to run and the
+plugin starts over on reload. The listener would not help that case, so it is
+not built. What stays open is a worker that lives on but never answers
+(for example a wait inside WebAssembly); only a timeout covers it, and no
+user report shows it happening. Not checked: whether an out-of-memory inside
+the model's WebAssembly memory behaves like the JS heap case.
