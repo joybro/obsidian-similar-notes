@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+-   **A failed similar-notes search now says so**: when the panel's search itself fails, the panel shows an error line instead of the previous note's results or "Looking for similar notes…". Reopening the note searches again; if it keeps failing, restarting Obsidian does.
+
 ## [1.9.0] - 2026-12-03
 
 ### Added
@@ -9,8 +15,6 @@ All notable changes to this project will be documented in this file.
 -   **Similar Notes settings show up in Obsidian's settings search** (Obsidian 1.13 and later): typing a setting's name in the settings search box finds it, and clicking the result opens the Similar Notes tab at that setting. The exclusion settings also match the words people use for them (exclude folders, exclude files, exclude by property, YAML, exclude content), and provider names (OpenAI, Gemini, Ollama, OpenRouter), "API key" and "Server URL" lead to the model provider picker. On Obsidian 1.11 and 1.12 the settings tab looks and works as before.
 
 ### Fixed
-
-- **검색 실패 안내**: 관련 노트 검색이 실패하면 이전 결과나 대기 문구 대신 오류와 재시도 방법을 표시합니다.
 
 -   **Semantic search no longer flashes "No similar notes found" while you type**: the message now appears only after the query you typed has actually been searched and found nothing. Before, from the third character on, it showed after each keystroke while the search was still waiting to start.
 -   **A failed semantic search now says so**: when the search itself fails (for example, the model provider can't be reached), a notice says the search failed (once while the modal is open, not once per keystroke pause) instead of showing "No similar notes found", and the modal stays open so you can try again. When the cause is clear, the notice names it without guessing past what the provider said: the API key was rejected (only when the provider says so), authentication failed, access was refused, the model (or, when the provider doesn't say which, the model or API address) wasn't found, the rate limit was reached (wait and retry) or a usage limit was reached (check your plan), or the model server (for example Ollama) couldn't be reached. Any other failure keeps the general notice and never shows the raw error.

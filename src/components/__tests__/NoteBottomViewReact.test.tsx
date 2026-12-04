@@ -161,7 +161,7 @@ describe("SimilarNotesViewReact", () => {
         ],
         [
             { kind: "search-failed" },
-            "Couldn't find similar notes. Reopen the note to try again.",
+            "Couldn't search for similar notes. Reopen the note to try again, or restart Obsidian if it keeps happening.",
         ],
         [
             { kind: "model-download-failed" },

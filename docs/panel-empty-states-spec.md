@@ -27,7 +27,7 @@ while fixed guidance and self-resolving states stay grey.
 | unwritten | the note has no text after exclusion patterns (`SimilarNoteFinder` status `empty-content`) | Write a few lines and similar notes will appear here. |
 | excluded-cloud | excluded note with OpenAI or Gemini, ad-hoc embedding skipped (`ad-hoc-disallowed`, frontmatter-exclusion spec §2.1) | This note is excluded from the index, so it isn't sent to OpenAI. (provider name from the setting: OpenAI or Gemini) |
 | embedding-failed | the on-the-fly embedding threw (`embedding-failed`; a Notice is also shown) | Couldn't analyze this note. Check the model in Settings, then reopen the note. |
-| search-failed | 패널의 노트 읽기·저장소 조회·벡터 검색이 예외를 던짐. 호출자는 거절된 Promise를 받지 않고 해당 노트의 빈 실패 상태를 받음. 이전 결과는 지우고 오류를 진단 로그에 남김. 실패는 캐시하지 않으며 다시 열면 검색을 재시도함. 현재 노트에만 적용하는 백그라운드 재검색은 다른 노트로 이동했다면 실패 상태도 게시하지 않음 | Couldn't find similar notes. Reopen the note to try again. |
+| search-failed | The panel's note read, chunk-store lookup or vector search throws. Callers get the failed state for that note, not a rejected promise. The previous results are cleared and the error goes to the diagnostic log. A failure is not cached: reopening the note searches again. A background re-search meant for the current note posts nothing, not even the failure, once the user has moved to another note | Couldn't search for similar notes. Reopen the note to try again, or restart Obsidian if it keeps happening.
 | model-download-failed | the built-in model failed to load and the error is a network error (`NETWORK_ERROR_PATTERNS`: the message contains `network` or `fetch`, as a fetch that cannot reach the server says `Failed to fetch` in Chromium; the HTTP errors transformers.js throws for a missing or private model, such as `Unauthorized access to file`, do not match). `ModelLoadGate.fail` classifies; only the built-in provider's errors can be download failures. Held for every note until the next load; opening a note while it is held starts a new load (the same load that failed: plugin start, model change or GPU reload) | Couldn't download the model. Check your connection, then reopen the note. |
 | model-load-failed | any other failed model load (a model name that does not exist, a cloud or Ollama provider that fails to load, a broken file). Held for every note until the next load; changing the model in Settings starts that load, so no reopen is asked for | Couldn't load the model. Check the model in Settings. |
 | below-threshold | the search returned results but none reach Minimum similarity | No notes above the minimum similarity (0.50). (setting value, two decimals) |
@@ -143,8 +143,8 @@ notes are queued.
   것을 확인했다. 사이드바 패널과 실제 휴대전화는 확인하지 못했으며,
   앱이 종료되어 검색 결과가 표시될 때까지 이어지는 동작도 확인하지 못했다.
 
-## 지도 변경분
+## Map delta
 
-- note-footer·sidebar에 `error-search` 상태를 추가한다. 기존 결과 영역 한 줄을 재사용한다.
-- 실패에서 노트를 다시 열면 검색을 재시도한다. 새 컨트롤·전환은 없다.
-- 임베딩 실패와 모델 불러오기 실패의 기존 안내·게이트는 유지한다.
+- Add an `error-search` state to note-footer and sidebar. It reuses the one line in the results area.
+- Reopening the note after a failure searches again. No new control or transition.
+- The existing embedding-failure and model-load-failure lines and gate stay as they are.

@@ -712,7 +712,7 @@ describe("SimilarNoteCoordinator", () => {
             expect(await reasonAfterOpen(coord)).toBeUndefined();
         });
 
-        test.each(["finder", "note-read"])("검색 실패 상태: %s 예외를 표시하고 다시 열면 재시도한다", async (source) => {
+        test.each(["finder", "note-read"])("search failure: a %s error shows the failure line and reopening searches again", async (source) => {
             const coord = make();
             withStatus("ok", [neighbor(0.9)]);
             await coord.onFileOpen(makeFile("previous.md"));
@@ -735,7 +735,7 @@ describe("SimilarNoteCoordinator", () => {
             });
         });
 
-        test("검색 실패 상태: 색인 뒤 경로 갱신도 예외 대신 실패 상태를 게시한다", async () => {
+        test("search failure: a refresh after indexing posts the failure line instead of throwing", async () => {
             const coord = make();
             vi.mocked(similarNoteFinder.findSimilarNotesWithStatus).mockRejectedValueOnce(new Error("search unavailable"));
             await expect(coord.emitNoteBottomViewModelFromPath("open.md")).resolves.toBeUndefined();
@@ -746,7 +746,7 @@ describe("SimilarNoteCoordinator", () => {
             });
         });
 
-        test("검색 실패 상태: 현재 노트에만 적용하는 재검색 실패는 다른 노트를 덮지 않는다", async () => {
+        test("search failure: a failed re-search for the current note does not cover another note", async () => {
             const coord = make();
             withStatus("ok", [neighbor(0.9)]);
             await coord.onFileOpen(makeFile("current.md"));

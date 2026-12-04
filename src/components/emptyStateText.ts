@@ -43,7 +43,7 @@ export function emptyStateText(reason: EmptyReason | undefined): string {
         case "embedding-failed":
             return "Couldn't analyze this note. Check the model in Settings, then reopen the note.";
         case "search-failed":
-            return "Couldn't find similar notes. Reopen the note to try again.";
+            return "Couldn't search for similar notes. Reopen the note to try again, or restart Obsidian if it keeps happening.";
         case "model-download-failed":
             return "Couldn't download the model. Check your connection, then reopen the note.";
         case "model-load-failed":

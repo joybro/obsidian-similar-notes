@@ -13,7 +13,7 @@ import { IndexedDBChunkStorage } from "@/infrastructure/IndexedDBChunkStorage";
 import { SimilarNoteCoordinator } from "../SimilarNoteCoordinator";
 import type { SettingsService, SimilarNotesSettings } from "../SettingsService";
 
-test("청크 저장소가 닫히면 검색 실패를 표시하고 다시 열어 재시도한다", async () => {
+test("a closed chunk store shows the search failure and reopening searches again", async () => {
     const storage = new IndexedDBChunkStorage();
     const vaultId = "panel-search-failure-storage";
     await storage.init(vaultId);
