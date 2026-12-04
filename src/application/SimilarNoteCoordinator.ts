@@ -56,6 +56,11 @@ export class SimilarNoteCoordinator {
     // other notes were still queued. When the queue reaches zero the panel
     // searches once more (panel-empty-states spec, "Indexing").
     private partialShownFor: string | null = null;
+    // Path of the note the user opened last (null: no markdown note open;
+    // undefined: nothing opened yet). A search for an unindexed note embeds
+    // it on the fly and can finish after the next note's search: its result
+    // is cached but never shown over the note opened after it.
+    private openedPath: string | null | undefined = undefined;
 
     constructor(
         private readonly vault: Vault,
@@ -211,6 +216,7 @@ export class SimilarNoteCoordinator {
 
     async onFileOpen(file: TFile | null) {
         if (!file || file.extension !== "md") {
+            this.openedPath = null;
             // No active markdown file — clear the sidebar so it doesn't keep
             // showing similar notes for a file the user has navigated away from.
             // No search ran, so "No similar notes found." would not be true.
@@ -218,6 +224,7 @@ export class SimilarNoteCoordinator {
             return;
         }
 
+        this.openedPath = file.path;
         await this.emitNoteBottomViewModel(file);
     }
 
@@ -360,10 +367,7 @@ export class SimilarNoteCoordinator {
         } catch (error) {
             log.error("Failed to search similar notes:", file.path, error);
             this.cache.delete(file.path);
-            if (
-                options.onlyIfStillCurrent &&
-                this.noteBottomViewModel$.value.currentFile?.path !== file.path
-            ) {
+            if (this.isStale(file, options.onlyIfStillCurrent)) {
                 return;
             }
             this.partialShownFor = null;
@@ -373,10 +377,7 @@ export class SimilarNoteCoordinator {
             return;
         }
         const { notes, status, partial } = result;
-        if (
-            options.onlyIfStillCurrent &&
-            this.noteBottomViewModel$.value.currentFile?.path !== file.path
-        ) {
+        if (this.isStale(file, options.onlyIfStillCurrent)) {
             return;
         }
         this.partialShownFor = partial ? file.path : null;
@@ -406,6 +407,15 @@ export class SimilarNoteCoordinator {
                 onlyIfStillCurrent: true,
             });
         }
+    }
+
+    // A finished search is not posted for a note the user has left since
+    // (a slow on-the-fly search can end after the next note's), nor, for a
+    // current-note-only re-search, for a note no longer shown.
+    private isStale(file: TFile, onlyIfStillCurrent?: boolean): boolean {
+        const movedOn = this.openedPath !== undefined && this.openedPath !== file.path;
+        const notShown = this.noteBottomViewModel$.value.currentFile?.path !== file.path;
+        return movedOn || (!!onlyIfStillCurrent && notShown);
     }
 
     async getSimilarNotes(file: TFile): Promise<SimilarNoteEntry[]> {

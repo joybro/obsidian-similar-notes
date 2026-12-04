@@ -116,6 +116,16 @@ once more and falls back to the plain line.
 as the text says), a skipped excluded-note search, or an empty search while
 notes are queued.
 
+## Switching notes while a search runs
+
+Only the note opened last fills the panel. A search for a note that is not
+indexed yet embeds it on the fly and can finish after the search for the
+note opened next (or after the user left markdown). Its result is still
+cached (reopening that note shows it without a new search), but it does not
+replace the panel model, so the current note's results, its "Indexing your
+vault" line and the re-searches that follow the queue count stay on the
+current note.
+
 ## Not covered
 
 - The semantic-search modal keeps its own "No similar notes found".
