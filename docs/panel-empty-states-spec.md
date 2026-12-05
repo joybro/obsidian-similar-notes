@@ -57,7 +57,11 @@ already open is put on the waiting line the same way (the views only take
 states addressed to their own note), before the model load begins. A reindex
 (command or settings button) asked for during a load starts after the load
 ends: it needs the loaded model, and run earlier it would fail and end the
-waiting line while the model is still downloading.
+waiting line while the model is still downloading. A load that a newer one
+replaced (the model was changed while it ran) neither ends nor fails the
+waiting line and does not open the index: when it ends late, whether it
+worked or gave up (a provider request time limit), the newer load alone
+decides what the panel shows.
 
 분할 창에서 아직 자기 노트의 모델을 받지 않은 아래 패널은 제목만 두고
 상태 줄을 비운다. 활성 노트만 검색하므로 다른 창의 검색을 약속하지 않는다.

@@ -45,6 +45,9 @@ export class ModelLoadGate {
     private readonly shownProgress$ = new Subject<number>();
     // The load that failed to download, started again when a note is opened.
     private retry: (() => Promise<void>) | null = null;
+    // Number of the newest load begun; a load replaced by a newer one (the
+    // model changed meanwhile) no longer ends or fails the gate.
+    private loadId = 0;
     // Resolved when the running load ends; null while no load runs.
     private loadEnded: { promise: Promise<void>; resolve: () => void } | null = null;
 
@@ -53,8 +56,11 @@ export class ModelLoadGate {
         private readonly graceMs = DOWNLOAD_GRACE_MS
     ) {}
 
-    /** A model load is starting (plugin start, model change, reload). */
-    begin(): void {
+    /**
+     * A model load is starting (plugin start, model change, reload). Returns
+     * the load's number for finish, fail and isCurrent.
+     */
+    begin(): number {
         this.reset();
         this.retry = null;
         this.loading = true;
@@ -64,6 +70,27 @@ export class ModelLoadGate {
             this.loadEnded = { promise, resolve };
         }
         this.publish();
+        return ++this.loadId;
+    }
+
+    /**
+     * Whether `load` is the newest load begun. null stands for work that began
+     * no load (a reindex), which nothing replaces.
+     */
+    isCurrent(load: number | null): boolean {
+        return load === null || load === this.loadId;
+    }
+
+    /**
+     * The load `load` finished (see end); nothing if a newer load replaced it.
+     * Returns whether it was still the newest load.
+     */
+    finish(load: number | null): boolean {
+        if (load === null || !this.isCurrent(load)) {
+            return false;
+        }
+        this.end();
+        return true;
     }
 
     /**
@@ -91,7 +118,15 @@ export class ModelLoadGate {
      * failure, opening a note runs `retry` (the same load again), so the
      * line's "reopen the note" is true.
      */
-    fail(error: unknown, provider: string, retry: () => Promise<void>): void {
+    fail(
+        error: unknown,
+        provider: string,
+        retry: () => Promise<void>,
+        load: number | null = null
+    ): void {
+        if (!this.isCurrent(load)) {
+            return;
+        }
         const failure = modelLoadFailure(error, provider);
         this.end({ failed: failure });
         this.retry = failure === "download" ? retry : null;

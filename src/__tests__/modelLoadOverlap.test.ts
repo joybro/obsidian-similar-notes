@@ -39,8 +39,8 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
  * size is only known after that, as in the real providers.
  */
 function setup() {
-    let finishLoad: () => void = () => {};
-    let loaded = false;
+    // One entry per switchProvider call; the provider in use is the last one.
+    const loads: { done: boolean; resolve: () => void; reject: (e: Error) => void }[] = [];
     const panelStates: (EmptyReason | null)[] = [];
     const gate = new ModelLoadGate({
         setWaiting: (reason) => panelStates.push(reason),
@@ -50,15 +50,20 @@ function setup() {
     const modelService = {
         switchProvider: vi.fn(
             () =>
-                new Promise<void>((resolve) => {
-                    finishLoad = () => {
-                        loaded = true;
-                        resolve();
+                new Promise<void>((resolve, reject) => {
+                    const load = {
+                        done: false,
+                        resolve: () => {
+                            load.done = true;
+                            resolve();
+                        },
+                        reject,
                     };
+                    loads.push(load);
                 })
         ),
         getVectorSize: () => {
-            if (!loaded) {
+            if (!loads.at(-1)?.done) {
                 throw new Error("Transformers model not loaded");
             }
             return 384;
@@ -103,7 +108,7 @@ function setup() {
         settingTab: { setNoteChunkRepository: vi.fn(async () => {}) },
     });
 
-    return { plugin, gate, panelStates, calls, finishLoad: () => finishLoad() };
+    return { plugin, gate, panelStates, calls, loads, finishLoad: () => loads.at(-1)?.resolve() };
 }
 
 describe("reindex while the model is loading", () => {
@@ -171,5 +176,65 @@ describe("reindex while the model is loading", () => {
 
         await plugin.reindexNotes();
         expect(calls).toEqual(["clearMTimes", "stopLoop", "repo:fresh", "enqueueAll", "startLoop"]);
+    });
+});
+
+describe("a model load replaced by a newer one", () => {
+    test("failing late does not put the new model's panel on the failure line", async () => {
+        const { plugin, panelStates, loads } = setup();
+
+        // The first load waits on a server that doesn't answer.
+        const first = plugin.init("m", true, false);
+        await flush();
+        // The user switches models meanwhile.
+        const second = plugin.changeModel("n");
+        await flush();
+        expect(loads).toHaveLength(2);
+
+        // The first load gives up (request time limit).
+        loads[0].reject(new Error("Request timed out"));
+        await first;
+        expect(panelStates.at(-1)).toEqual({ kind: "loading" });
+
+        loads[1].resolve();
+        await second;
+        // The new model loaded: the panel searches again.
+        expect(panelStates.at(-1)).toBeNull();
+    });
+
+    test("finishing late neither ends the new load's waiting line nor opens the index", async () => {
+        const { plugin, panelStates, calls, loads } = setup();
+
+        const first = plugin.init("m", true, false);
+        await flush();
+        const second = plugin.changeModel("n");
+        await flush();
+
+        loads[0].resolve();
+        await first;
+        expect(panelStates.at(-1)).toEqual({ kind: "loading" });
+        expect(calls).not.toContain("repo:load");
+
+        loads[1].resolve();
+        await second;
+        expect(panelStates.at(-1)).toBeNull();
+        expect(calls.filter((c) => c.startsWith("repo:"))).toEqual(["repo:fresh"]);
+    });
+
+    test("a replaced GPU reload does not end the newer load", async () => {
+        const { plugin, panelStates, loads } = setup();
+
+        const reload = plugin.reloadModel();
+        await flush();
+        const change = plugin.changeModel("n");
+        await flush();
+
+        loads[0].reject(new Error("GPU lost"));
+        await reload;
+        expect(panelStates.at(-1)).toEqual({ kind: "loading" });
+
+        loads[1].resolve();
+        await change;
+        expect(panelStates.at(-1)).toBeNull();
     });
 });

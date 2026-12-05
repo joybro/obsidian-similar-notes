@@ -411,32 +411,29 @@ export default class MainPlugin extends Plugin {
         }
     }
 
-    async init(
-        modelId: string,
-        firstTime: boolean,
-        newModel: boolean
-    ): Promise<void> {
+    async init(modelId: string, firstTime: boolean, newModel: boolean): Promise<void> {
+        // Notes opened from here on wait for the model instead of failing
+        // against a provider that is not loaded yet.
+        const load = firstTime || newModel ? this.modelLoadGate.begin() : null;
         try {
-            await this.loadModelAndIndex(firstTime, newModel);
+            await this.loadModelAndIndex(firstTime, newModel, load);
         } finally {
             // Search for a note opened meanwhile, so the panel never stays
             // on the waiting line (a failed load already ended the gate).
-            this.modelLoadGate.end();
+            this.modelLoadGate.finish(load);
         }
     }
 
     private async loadModelAndIndex(
         firstTime: boolean,
-        newModel: boolean
+        newModel: boolean,
+        load: number | null
     ): Promise<void> {
         this.noteIndexingService.stopLoop();
         const settings = this.settingsService.get();
 
         try {
             if (firstTime || newModel) {
-                // Notes opened from here on wait for the model instead of
-                // failing against a provider that is not loaded yet.
-                this.modelLoadGate.begin();
                 // Switch to appropriate provider based on settings
                 await this.modelService.switchProvider(settings);
                 const model = settings.modelProvider === "builtin" ? settings.modelId : settings.ollamaModel;
@@ -449,7 +446,11 @@ export default class MainPlugin extends Plugin {
             // The index is not opened, so the panel shows the failure line
             // instead of searching; init's end() below is then a no-op.
             const retry = () => this.init(settings.modelId, firstTime, newModel);
-            return this.modelLoadGate.fail(error, settings.modelProvider, retry);
+            return this.modelLoadGate.fail(error, settings.modelProvider, retry, load);
+        }
+        // The model changed meanwhile: the newer load opens the index for it.
+        if (!this.modelLoadGate.isCurrent(load)) {
+            return;
         }
 
         const vectorSize = this.modelService.getVectorSize();
@@ -540,19 +541,20 @@ export default class MainPlugin extends Plugin {
         // Get current settings
         const settings = this.settingsService.get();
 
-        this.modelLoadGate.begin();
+        const load = this.modelLoadGate.begin();
         try {
             // Reload the model with current settings
             await this.modelService.switchProvider(settings);
         } catch (error) {
             log.error("Failed to reload model:", error);
             // Error state is handled by modelError$ observable in StatusBarView
-            this.modelLoadGate.fail(error, settings.modelProvider, () => this.reloadModel());
+            this.modelLoadGate.fail(error, settings.modelProvider, () => this.reloadModel(), load);
         } finally {
-            // Restart the indexing service whether the model load succeeded or failed
-            // This ensures the service doesn't remain stopped
-            this.noteIndexingService.startLoop();
-            this.modelLoadGate.end();
+            // Restart the indexing service whether the model load succeeded or
+            // failed, unless a newer load took over (it starts the loop itself)
+            if (this.modelLoadGate.finish(load)) {
+                this.noteIndexingService.startLoop();
+            }
         }
     }
 }
