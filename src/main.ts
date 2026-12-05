@@ -498,6 +498,9 @@ export default class MainPlugin extends Plugin {
 
     // Handle reindexing of notes
     async reindexNotes(): Promise<void> {
+        // It needs the loaded model; run during a load it would throw and end
+        // the panel's waiting line early.
+        await this.modelLoadGate.settled();
         // Clear the mTime store to ensure all notes are reindexed
         await this.indexedNotesMTimeStore.clear();
         await this.erroredNoteStore.clear();

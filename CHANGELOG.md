@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+-   **Reindexing while the model is still downloading no longer breaks the panel**: "Reindex all notes" pressed during the first model download (or a model change) failed without a word, and the panel stopped saying "downloading" and showed an error for every note until the download ended. The reindex now waits for the model and starts as soon as it has loaded.
 -   **A model server that stops answering no longer stops indexing for good**: when Ollama or a cloud provider accepted a request but never answered, indexing waited on it forever and every later note stayed queued until Obsidian was restarted. A provider request now fails after 5 minutes without an answer, and indexing retries and goes on once the server answers again.
 -   **A failed similar-notes search now says so**: when the panel's search itself fails, the panel shows an error line instead of the previous note's results or "Looking for similar notes…". Reopening the note searches again; if it keeps failing, restarting Obsidian does.
 -   **Switching notes quickly no longer leaves the panel following the note you left**: when a note that isn't indexed yet was still being analyzed as you opened the next one, its results arrived late and took over the panel, so the new note's "Indexing your vault" line and the results that fill in as indexing goes on didn't appear until you reopened it. The late results are now kept for when you come back to that note.
