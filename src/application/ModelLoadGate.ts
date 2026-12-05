@@ -45,6 +45,8 @@ export class ModelLoadGate {
     private readonly shownProgress$ = new Subject<number>();
     // The load that failed to download, started again when a note is opened.
     private retry: (() => Promise<void>) | null = null;
+    // Resolved when the running load ends; null while no load runs.
+    private loadEnded: { promise: Promise<void>; resolve: () => void } | null = null;
 
     constructor(
         private readonly panel: WaitingPanel,
@@ -56,6 +58,11 @@ export class ModelLoadGate {
         this.reset();
         this.retry = null;
         this.loading = true;
+        if (!this.loadEnded) {
+            let resolve: () => void = () => {};
+            const promise = new Promise<void>((r) => (resolve = r));
+            this.loadEnded = { promise, resolve };
+        }
         this.publish();
     }
 
@@ -69,6 +76,8 @@ export class ModelLoadGate {
             return;
         }
         this.reset();
+        this.loadEnded?.resolve();
+        this.loadEnded = null;
         this.shownProgress$.next(100);
         const failed: Record<ModelLoadFailure, EmptyReason> = {
             download: { kind: "model-download-failed" },
@@ -86,6 +95,15 @@ export class ModelLoadGate {
         const failure = modelLoadFailure(error, provider);
         this.end({ failed: failure });
         this.retry = failure === "download" ? retry : null;
+    }
+
+    /**
+     * Resolves when no model load is running (at once if none is). Work that
+     * needs the loaded model, such as a reindex, waits on it (panel-empty-states
+     * spec, "Model load").
+     */
+    settled(): Promise<void> {
+        return this.loadEnded?.promise ?? Promise.resolve();
     }
 
     /** A note was opened: start a failed download again (see fail). */
