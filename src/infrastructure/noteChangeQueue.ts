@@ -201,6 +201,15 @@ export class NoteChangeQueue {
                 if (sourcePath !== oldPath && oldPath !== file.path) {
                     cleanup.push({ path: oldPath, reason: "deleted" });
                 }
+                // A note deleted at the destination before its deletion was
+                // processed still has rows there. Taking the queued deletion
+                // must not lose it, or the moved note's rows join the deleted
+                // note's rows under the same path.
+                if (superseded.some(
+                    (change) => change.path === file.path && change.reason === "deleted"
+                )) {
+                    cleanup.push({ path: file.path, reason: "deleted" });
+                }
 
                 const isNewPathIncluded =
                     filterMarkdownFiles([file], settings.excludeFolderPatterns)
