@@ -170,6 +170,29 @@ describe("queued rename sequences", () => {
         expect([...w.metadata.keys()]).toEqual([]);
     });
 
+    test("renaming onto a just-deleted note's name drops the deleted note's rows", async () => {
+        const w = await makeWorld();
+        // B.md was indexed, then deleted; the deletion is still queued when
+        // A.md takes its name.
+        const deleted = Object.assign(new (TFile as unknown as { new(path: string): TFile })("B.md"), {
+            stat: { mtime: 5, ctime: 5, size: 9 },
+        });
+        w.repo.rows.push(
+            new NoteChunk("B.md", "B", "gone body", 0, 1, [9, 9, 9]),
+            NoteChunk.titleChunk("B.md", "B", 1, [8])
+        );
+        w.metadata.set("B.md", { mtime: 5 });
+        w.events.get("delete")!(deleted);
+        w.rename("B.md");
+        await w.drain();
+        expect([...new Set(w.repo.rows.map((row) => row.path))]).toEqual(["B.md"]);
+        const body = w.repo.rows.filter((row) => row.chunkIndex >= 0);
+        expect(body.map((row) => row.content)).toEqual(["original body"]);
+        expect(body[0].embedding).toEqual(w.bodyEmbedding);
+        expect(w.repo.rows.filter((row) => row.chunkIndex < 0)).toHaveLength(1);
+        expect([...w.metadata.keys()]).toEqual(["B.md"]);
+    });
+
     test("an older edit timer cannot replace a newer rename", async () => {
         const w = await makeWorld();
         w.events.get("modify")!(w.file);
