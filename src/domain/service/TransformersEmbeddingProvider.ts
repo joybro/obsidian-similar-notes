@@ -1,6 +1,7 @@
 import type { SettingsService } from "@/application/SettingsService";
 import { GPUSettingModal } from "@/components/GPUSettingModal";
 import { WorkerManager } from "@/infrastructure/WorkerManager";
+import { IdleResource } from "@/infrastructure/IdleResource";
 import {
     handleEmbeddingLoadError,
     isGPUError,
@@ -24,8 +25,22 @@ export interface TransformersConfig {
     useGPU: boolean;
 }
 
+// See docs/builtin-idle-memory-spec.md. Terminate the worker realm, not just
+// the model session: the runtime may retain reusable WebGPU buffers.
+const GPU_IDLE_MS = 60_000;
+
+interface LoadedWorker {
+    manager: WorkerManager<TransformersWorker>;
+    worker: Comlink.Remote<TransformersWorker>;
+    info: ModelInfo;
+}
+
 export class TransformersEmbeddingProvider implements EmbeddingProvider {
-    private workerManager: WorkerManager<TransformersWorker>;
+    private session: IdleResource<LoadedWorker> | null = null;
+    private revision = 0;
+    private sessionUsesGPU = false;
+    // False after a worker replacement until a request succeeds again.
+    private canReplaceWorker = true;
     private modelId: string | null = null;
     private vectorSize: number | null = null;
     private maxTokens: number | null = null;
@@ -33,11 +48,7 @@ export class TransformersEmbeddingProvider implements EmbeddingProvider {
     private downloadProgress$ = new Subject<number>();
     private modelError$ = new Subject<string | null>();
 
-    constructor(private settingsService?: SettingsService) {
-        this.workerManager = new WorkerManager<TransformersWorker>(
-            "TransformersWorker"
-        );
-    }
+    constructor(private settingsService?: SettingsService) {}
 
     async loadModel(
         modelId: string,
@@ -50,11 +61,13 @@ export class TransformersEmbeddingProvider implements EmbeddingProvider {
         this.modelError$.next(null);
 
         // Clean up existing worker if any
-        await this.unloadModel();
+        this.dispose();
+        const revision = this.revision;
 
         try {
             return await this.tryLoadModel(modelId, useGPU);
         } catch (error) {
+            if (revision !== this.revision) throw error;
             // If GPU failed and we can retry with CPU
             if (useGPU && isGPUError(error) && this.settingsService) {
                 log.info("GPU failed, retrying with CPU...");
@@ -68,6 +81,9 @@ export class TransformersEmbeddingProvider implements EmbeddingProvider {
                     
                     return result;
                 } catch (cpuError) {
+                    // Disposed or replaced during the retry: a cancellation,
+                    // not a load failure to report to the user.
+                    if (revision !== this.revision) throw cpuError;
                     log.error("CPU fallback also failed:", cpuError);
                     handleEmbeddingLoadError(cpuError, {
                         providerName: "Transformers",
@@ -87,15 +103,35 @@ export class TransformersEmbeddingProvider implements EmbeddingProvider {
     }
 
     private async tryLoadModel(modelId: string, useGPU: boolean): Promise<ModelInfo> {
-        const worker = await this.workerManager.initialize(InlineWorker);
-
-        const response = await worker.handleLoad(
-            modelId,
-            Comlink.proxy((progress: number) => {
-                this.downloadProgress$.next(progress);
-            }),
-            useGPU
+        this.session?.close();
+        const session = new IdleResource<LoadedWorker>(
+            async () => {
+                const manager = new WorkerManager<TransformersWorker>("TransformersWorker");
+                try {
+                    const worker = await manager.initialize(InlineWorker);
+                    const info = await worker.handleLoad(
+                        modelId,
+                        Comlink.proxy((progress: number) => {
+                            this.downloadProgress$.next(progress);
+                        }),
+                        useGPU
+                    );
+                    return { manager, worker, info };
+                } catch (error) {
+                    await manager.dispose();
+                    throw error;
+                }
+            },
+            ({ manager }) => {
+                logRejection(manager.dispose(), "dispose idle Transformers worker");
+            },
+            useGPU ? GPU_IDLE_MS : null
         );
+        this.session = session;
+        this.sessionUsesGPU = useGPU;
+        this.canReplaceWorker = true;
+        const response = await session.run(async ({ info }) => info);
+        if (this.session !== session) throw new Error("Transformers model load was cancelled");
         log.info("Transformers model loaded", response);
 
         this.modelId = modelId;
@@ -126,17 +162,9 @@ export class TransformersEmbeddingProvider implements EmbeddingProvider {
     }
 
     async unloadModel(): Promise<void> {
-        if (!this.workerManager.isInitialized()) {
-            return;
-        }
-
-        try {
-            const worker = this.workerManager.getWorker();
-            await worker.handleUnload();
-        } catch (error) {
-            log.error("Error unloading Transformers model:", error);
-        }
-
+        this.revision++;
+        this.session?.close();
+        this.session = null;
         this.modelId = null;
         this.vectorSize = null;
         this.maxTokens = null;
@@ -155,45 +183,62 @@ export class TransformersEmbeddingProvider implements EmbeddingProvider {
     }
 
     async embedText(text: string): Promise<number[]> {
-        this.workerManager.ensureInitialized();
-        if (!this.modelId) {
-            throw new Error("Transformers model not loaded");
-        }
-
         this.modelBusy$.next(true);
         try {
-            const worker = this.workerManager.getWorker();
-            const result = await worker.handleEmbed(text);
-            return result;
+            return await this.runLoaded(({ worker }) => worker.handleEmbed(text));
         } finally {
             this.modelBusy$.next(false);
         }
     }
 
     async embedTexts(texts: string[]): Promise<number[][]> {
-        this.workerManager.ensureInitialized();
-        if (!this.modelId) {
-            throw new Error("Transformers model not loaded");
-        }
-
         this.modelBusy$.next(true);
         try {
-            const worker = this.workerManager.getWorker();
-            const result = await worker.handleEmbedBatch(texts);
-            return result;
+            return await this.runLoaded(({ worker }) => worker.handleEmbedBatch(texts));
         } finally {
             this.modelBusy$.next(false);
         }
     }
 
     async countTokens(text: string): Promise<number> {
-        this.workerManager.ensureInitialized();
-        if (!this.modelId) {
+        return await this.runLoaded(({ worker }) => worker.handleCountToken(text));
+    }
+
+    /**
+     * Runs a model request; a failing GPU worker is replaced once and the
+     * request repeated. After a GPU process restart the old worker's WebGPU
+     * device fails every call while a fresh worker works
+     * (docs/builtin-idle-memory-spec.md). No second replacement before a
+     * success, so a model that itself crashes the GPU is not restarted in a loop.
+     */
+    private async runLoaded<R>(operation: (loaded: LoadedWorker) => Promise<R>): Promise<R> {
+        const session = this.loadedSession();
+        let used: LoadedWorker | null = null;
+        try {
+            const result = await session.run((loaded) => {
+                used = loaded;
+                return operation(loaded);
+            });
+            if (this.session === session) this.canReplaceWorker = true;
+            return result;
+        } catch (error) {
+            if (used === null || this.session !== session || !this.sessionUsesGPU || !this.canReplaceWorker) {
+                throw error;
+            }
+            log.warn("Transformers GPU worker failed, restarting it once:", error);
+            this.canReplaceWorker = false;
+            session.discard(used);
+            const result = await session.run(operation);
+            if (this.session === session) this.canReplaceWorker = true;
+            return result;
+        }
+    }
+
+    private loadedSession(): IdleResource<LoadedWorker> {
+        if (!this.session || !this.modelId) {
             throw new Error("Transformers model not loaded");
         }
-
-        const worker = this.workerManager.getWorker();
-        return await worker.handleCountToken(text);
+        return this.session;
     }
 
     getVectorSize(): number {
@@ -211,7 +256,9 @@ export class TransformersEmbeddingProvider implements EmbeddingProvider {
     }
 
     isModelLoaded(): boolean {
-        return this.workerManager.isInitialized() && this.modelId !== null;
+        // A parked model remains logically ready; vector-only searches and
+        // chunk sizing do not need to wake its worker.
+        return this.session !== null && this.modelId !== null;
     }
 
     getCurrentModelId(): string | null {
@@ -219,26 +266,17 @@ export class TransformersEmbeddingProvider implements EmbeddingProvider {
     }
 
     dispose(): void {
-        if (this.workerManager.isInitialized()) {
-            const worker = this.workerManager.getWorker();
-            // Not awaited: dispose() is sync. The worker is disposed either way.
-            logRejection(
-                worker
-                    .handleUnload()
-                    .catch((err: unknown) => {
-                        log.error("Error unloading Transformers model:", err);
-                    })
-                    .then(() => this.workerManager.dispose()),
-                "dispose Transformers worker"
-            );
-        }
+        this.revision++;
+        this.session?.close();
+        this.session = null;
         this.modelId = null;
         this.vectorSize = null;
         this.maxTokens = null;
     }
 
     setLogLevel(level: log.LogLevelDesc): void {
-        logRejection(this.workerManager.updateLogLevel(level), "update worker log level");
+        const manager = this.session?.current?.manager;
+        if (manager) logRejection(manager.updateLogLevel(level), "update worker log level");
     }
 
     /**
