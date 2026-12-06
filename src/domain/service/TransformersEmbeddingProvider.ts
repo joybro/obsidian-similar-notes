@@ -78,6 +78,9 @@ export class TransformersEmbeddingProvider implements EmbeddingProvider {
                     
                     return result;
                 } catch (cpuError) {
+                    // Disposed or replaced during the retry: a cancellation,
+                    // not a load failure to report to the user.
+                    if (revision !== this.revision) throw cpuError;
                     log.error("CPU fallback also failed:", cpuError);
                     handleEmbeddingLoadError(cpuError, {
                         providerName: "Transformers",

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const boundary = vi.hoisted(() => ({
+    // Load results for workers not created yet, consumed in creation order.
+    pendingLoads: [] as Array<() => Promise<{ vectorSize: number; maxTokens: number }>>,
     workers: [] as Array<{
         disposed: boolean;
         handleLoad: ReturnType<typeof vi.fn>;
@@ -14,7 +16,10 @@ vi.mock("@/infrastructure/WorkerManager", () => ({
     WorkerManager: class {
         private worker = {
             disposed: false,
-            handleLoad: vi.fn(async () => ({ vectorSize: 3, maxTokens: 512 })),
+            handleLoad: vi.fn(async () => {
+                const next = boundary.pendingLoads.shift();
+                return next ? next() : { vectorSize: 3, maxTokens: 512 };
+            }),
             handleEmbed: vi.fn(async () => [1, 2, 3]),
             handleEmbedBatch: vi.fn(async (texts: string[]) => texts.map(() => [1, 2, 3])),
             handleCountToken: vi.fn(async () => 7),
@@ -32,6 +37,7 @@ import { TransformersEmbeddingProvider } from "../TransformersEmbeddingProvider"
 
 afterEach(() => {
     boundary.workers.length = 0;
+    boundary.pendingLoads.length = 0;
     vi.useRealTimers();
 });
 
@@ -51,6 +57,26 @@ describe("TransformersEmbeddingProvider idle lifecycle", () => {
         expect(boundary.workers[0].disposed).toBe(true);
         expect(provider.isModelLoaded()).toBe(false);
         expect(provider.getCurrentModelId()).toBeNull();
+    });
+
+    it("reports no load error when disposed during the CPU retry after a GPU failure", async () => {
+        const settings = {} as ConstructorParameters<typeof TransformersEmbeddingProvider>[0];
+        const provider = new TransformersEmbeddingProvider(settings);
+        const errors: Array<string | null> = [];
+        provider.getModelError$().subscribe((message) => errors.push(message));
+        let finish!: (value: { vectorSize: number; maxTokens: number }) => void;
+        boundary.pendingLoads.push(
+            async () => { throw new Error("WebGPU device lost"); },
+            () => new Promise((resolve) => { finish = resolve; }),
+        );
+        const loading = provider.loadModel("example/model", { useGPU: true });
+        await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+        provider.dispose();
+        const rejected = expect(loading).rejects.toThrow("closed");
+        finish({ vectorSize: 3, maxTokens: 512 });
+        await rejected;
+        expect(errors).toEqual([null]);
+        expect(provider.isModelLoaded()).toBe(false);
     });
 
     it("keeps metadata when parked and resumes the same GPU model for concurrent requests", async () => {
