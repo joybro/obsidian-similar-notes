@@ -38,6 +38,9 @@ interface LoadedWorker {
 export class TransformersEmbeddingProvider implements EmbeddingProvider {
     private session: IdleResource<LoadedWorker> | null = null;
     private revision = 0;
+    private sessionUsesGPU = false;
+    // False after a worker replacement until a request succeeds again.
+    private canReplaceWorker = true;
     private modelId: string | null = null;
     private vectorSize: number | null = null;
     private maxTokens: number | null = null;
@@ -125,6 +128,8 @@ export class TransformersEmbeddingProvider implements EmbeddingProvider {
             useGPU ? GPU_IDLE_MS : null
         );
         this.session = session;
+        this.sessionUsesGPU = useGPU;
+        this.canReplaceWorker = true;
         const response = await session.run(async ({ info }) => info);
         if (this.session !== session) throw new Error("Transformers model load was cancelled");
         log.info("Transformers model loaded", response);
@@ -178,27 +183,55 @@ export class TransformersEmbeddingProvider implements EmbeddingProvider {
     }
 
     async embedText(text: string): Promise<number[]> {
-        const session = this.loadedSession();
         this.modelBusy$.next(true);
         try {
-            return await session.run(({ worker }) => worker.handleEmbed(text));
+            return await this.runLoaded(({ worker }) => worker.handleEmbed(text));
         } finally {
             this.modelBusy$.next(false);
         }
     }
 
     async embedTexts(texts: string[]): Promise<number[][]> {
-        const session = this.loadedSession();
         this.modelBusy$.next(true);
         try {
-            return await session.run(({ worker }) => worker.handleEmbedBatch(texts));
+            return await this.runLoaded(({ worker }) => worker.handleEmbedBatch(texts));
         } finally {
             this.modelBusy$.next(false);
         }
     }
 
     async countTokens(text: string): Promise<number> {
-        return await this.loadedSession().run(({ worker }) => worker.handleCountToken(text));
+        return await this.runLoaded(({ worker }) => worker.handleCountToken(text));
+    }
+
+    /**
+     * Runs a model request; a failing GPU worker is replaced once and the
+     * request repeated. After a GPU process restart the old worker's WebGPU
+     * device fails every call while a fresh worker works
+     * (docs/builtin-idle-memory-spec.md). No second replacement before a
+     * success, so a model that itself crashes the GPU is not restarted in a loop.
+     */
+    private async runLoaded<R>(operation: (loaded: LoadedWorker) => Promise<R>): Promise<R> {
+        const session = this.loadedSession();
+        let used: LoadedWorker | null = null;
+        try {
+            const result = await session.run((loaded) => {
+                used = loaded;
+                return operation(loaded);
+            });
+            if (this.session === session) this.canReplaceWorker = true;
+            return result;
+        } catch (error) {
+            if (used === null || this.session !== session || !this.sessionUsesGPU || !this.canReplaceWorker) {
+                throw error;
+            }
+            log.warn("Transformers GPU worker failed, restarting it once:", error);
+            this.canReplaceWorker = false;
+            session.discard(used);
+            const result = await session.run(operation);
+            if (this.session === session) this.canReplaceWorker = true;
+            return result;
+        }
     }
 
     private loadedSession(): IdleResource<LoadedWorker> {

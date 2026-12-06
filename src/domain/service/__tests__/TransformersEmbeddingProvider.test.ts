@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const boundary = vi.hoisted(() => ({
     // Load results for workers not created yet, consumed in creation order.
+    // Number of upcoming handleEmbed calls (any worker) that reject.
+    embedFailures: 0,
     pendingLoads: [] as Array<() => Promise<{ vectorSize: number; maxTokens: number }>>,
     workers: [] as Array<{
         disposed: boolean;
@@ -20,7 +22,13 @@ vi.mock("@/infrastructure/WorkerManager", () => ({
                 const next = boundary.pendingLoads.shift();
                 return next ? next() : { vectorSize: 3, maxTokens: 512 };
             }),
-            handleEmbed: vi.fn(async () => [1, 2, 3]),
+            handleEmbed: vi.fn(async () => {
+                if (boundary.embedFailures > 0) {
+                    boundary.embedFailures--;
+                    throw new Error("Failed to execute 'createBuffer' on 'GPUDevice'");
+                }
+                return [1, 2, 3];
+            }),
             handleEmbedBatch: vi.fn(async (texts: string[]) => texts.map(() => [1, 2, 3])),
             handleCountToken: vi.fn(async () => 7),
         };
@@ -38,6 +46,7 @@ import { TransformersEmbeddingProvider } from "../TransformersEmbeddingProvider"
 afterEach(() => {
     boundary.workers.length = 0;
     boundary.pendingLoads.length = 0;
+    boundary.embedFailures = 0;
     vi.useRealTimers();
 });
 
@@ -132,6 +141,45 @@ describe("TransformersEmbeddingProvider idle lifecycle", () => {
         expect(await result).toEqual([4, 5, 6]);
         await vi.advanceTimersByTimeAsync(60_000);
         expect(boundary.workers[0].disposed).toBe(true);
+        provider.dispose();
+    });
+});
+
+describe("TransformersEmbeddingProvider broken GPU worker", () => {
+    it("replaces a GPU worker whose request fails and repeats the request once", async () => {
+        const provider = new TransformersEmbeddingProvider();
+        await provider.loadModel("example/model", { useGPU: true });
+        boundary.embedFailures = 1;
+        await expect(provider.embedText("a")).resolves.toEqual([1, 2, 3]);
+        expect(boundary.workers).toHaveLength(2);
+        expect(boundary.workers[0].disposed).toBe(true);
+        expect(boundary.workers[1].disposed).toBe(false);
+        expect(provider.getCurrentModelId()).toBe("example/model");
+        provider.dispose();
+    });
+
+    it("does not replace the worker again until a request succeeds", async () => {
+        const provider = new TransformersEmbeddingProvider();
+        await provider.loadModel("example/model", { useGPU: true });
+        boundary.embedFailures = 3;
+        await expect(provider.embedText("a")).rejects.toThrow("createBuffer");
+        expect(boundary.workers).toHaveLength(2);
+        await expect(provider.embedText("b")).rejects.toThrow("createBuffer");
+        expect(boundary.workers).toHaveLength(2);
+        await expect(provider.embedText("c")).resolves.toEqual([1, 2, 3]);
+        boundary.embedFailures = 1;
+        await expect(provider.embedText("d")).resolves.toEqual([1, 2, 3]);
+        expect(boundary.workers).toHaveLength(3);
+        provider.dispose();
+    });
+
+    it("keeps a CPU worker when its request fails", async () => {
+        const provider = new TransformersEmbeddingProvider();
+        await provider.loadModel("example/model", { useGPU: false });
+        boundary.embedFailures = 1;
+        await expect(provider.embedText("a")).rejects.toThrow("createBuffer");
+        expect(boundary.workers).toHaveLength(1);
+        expect(boundary.workers[0].disposed).toBe(false);
         provider.dispose();
     });
 });

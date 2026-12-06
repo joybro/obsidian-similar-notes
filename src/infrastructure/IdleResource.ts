@@ -45,6 +45,16 @@ export class IdleResource<T> {
         }
     }
 
+    /**
+     * Drops the given resource now (if it is still the current one) without
+     * closing: the next run creates a fresh one.
+     */
+    discard(resource: T): void {
+        if (this.resource !== resource) return;
+        this.cancelTimer();
+        this.release();
+    }
+
     close(): void {
         this.closed = true;
         this.cancelTimer();
