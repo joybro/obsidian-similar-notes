@@ -1,5 +1,5 @@
 import log from "loglevel";
-import { requestUrl } from "obsidian";
+import { requestUrlWithTimeout } from "@/utils/requestWithTimeout";
 
 export interface HuggingFaceModelInfo {
     parameterCount?: number;      // Total parameter count
@@ -37,7 +37,7 @@ export class HuggingFaceClient {
     async getModelInfo(modelId: string): Promise<HuggingFaceModelInfo | null> {
         try {
             // Use Obsidian's requestUrl to avoid CORS issues
-            const response = await requestUrl({
+            const response = await requestUrlWithTimeout({
                 url: `${this.baseUrl}/${modelId}`,
                 method: "GET",
             });

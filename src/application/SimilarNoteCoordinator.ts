@@ -13,8 +13,9 @@ import { applyExclusionPatterns } from "@/utils/indexableText";
 import type { TFile, Vault } from "obsidian";
 import { BehaviorSubject, type Observable } from "rxjs";
 import type { SettingsService } from "./SettingsService";
+import log from "loglevel";
 import { logRejection } from "@/utils/logRejection";
-import { SimilarNoteCache, toSimilarNoteEntries } from "./similarNoteResults";
+import { SimilarNoteCache, toSimilarNoteEntries, panelEmptyReason } from "./similarNoteResults";
 
 interface SimilarNotesWithStatus {
     notes: SimilarNoteEntry[];
@@ -55,6 +56,11 @@ export class SimilarNoteCoordinator {
     // other notes were still queued. When the queue reaches zero the panel
     // searches once more (panel-empty-states spec, "Indexing").
     private partialShownFor: string | null = null;
+    // Path of the note the user opened last (null: no markdown note open;
+    // undefined: nothing opened yet). A search for an unindexed note embeds
+    // it on the fly and can finish after the next note's search: its result
+    // is cached but never shown over the note opened after it.
+    private openedPath: string | null | undefined = undefined;
 
     constructor(
         private readonly vault: Vault,
@@ -210,6 +216,7 @@ export class SimilarNoteCoordinator {
 
     async onFileOpen(file: TFile | null) {
         if (!file || file.extension !== "md") {
+            this.openedPath = null;
             // No active markdown file — clear the sidebar so it doesn't keep
             // showing similar notes for a file the user has navigated away from.
             // No search ran, so "No similar notes found." would not be true.
@@ -217,6 +224,7 @@ export class SimilarNoteCoordinator {
             return;
         }
 
+        this.openedPath = file.path;
         await this.emitNoteBottomViewModel(file);
     }
 
@@ -353,12 +361,23 @@ export class SimilarNoteCoordinator {
             this.noteBottomViewModel$.next(this.emptyView(file, this.waitingReason));
             return;
         }
-        const { notes, status, partial } =
-            await this.getSimilarNotesWithStatus(file);
-        if (
-            options.onlyIfStillCurrent &&
-            this.noteBottomViewModel$.value.currentFile?.path !== file.path
-        ) {
+        let result: SimilarNotesWithStatus;
+        try {
+            result = await this.getSimilarNotesWithStatus(file);
+        } catch (error) {
+            log.error("Failed to search similar notes:", file.path, error);
+            this.cache.delete(file.path);
+            if (this.isStale(file, options.onlyIfStillCurrent)) {
+                return;
+            }
+            this.partialShownFor = null;
+            this.noteBottomViewModel$.next(
+                this.emptyView(file, { kind: "search-failed" })
+            );
+            return;
+        }
+        const { notes, status, partial } = result;
+        if (this.isStale(file, options.onlyIfStillCurrent)) {
             return;
         }
         this.partialShownFor = partial ? file.path : null;
@@ -371,12 +390,12 @@ export class SimilarNoteCoordinator {
             emptyReason:
                 filtered.length > 0
                     ? undefined
-                    : this.emptyReasonFor(
-                        status,
-                        notes.length,
-                        threshold,
-                        file.path
-                    ),
+                    : panelEmptyReason({
+                        status, rawCount: notes.length, threshold,
+                        provider: settings.modelProvider,
+                        pendingOthers: this.pendingOtherThan(file.path),
+                        pendingTotal: this.pendingIndexCount,
+                    }),
             ...this.displaySettings(),
         });
         if (this.partialShownFor === file.path && this.pendingOtherThan(file.path) === 0) {
@@ -390,38 +409,13 @@ export class SimilarNoteCoordinator {
         }
     }
 
-    /**
-     * Why the panel is empty (panel-empty-states spec). Order matters: a
-     * search that never ran explains itself first; "indexing" only when the
-     * search ran and found nothing while notes are still queued; the
-     * threshold only when it hid results that exist.
-     */
-    private emptyReasonFor(
-        status: SimilarNoteSearchStatus,
-        rawCount: number,
-        threshold: number,
-        path: string
-    ): EmptyReason {
-        if (status === "empty-content") {
-            return { kind: "unwritten" };
-        }
-        if (status === "ad-hoc-disallowed") {
-            const provider = this.settingsService.get().modelProvider;
-            return {
-                kind: "excluded-cloud",
-                provider: provider === "gemini" ? "Gemini" : "OpenAI",
-            };
-        }
-        if (status === "embedding-failed") {
-            return { kind: "embedding-failed" };
-        }
-        if (rawCount > 0) {
-            return { kind: "below-threshold", threshold };
-        }
-        if (this.pendingOtherThan(path) > 0) {
-            return { kind: "indexing", remaining: this.pendingIndexCount };
-        }
-        return { kind: "none" };
+    // A finished search is not posted for a note the user has left since
+    // (a slow on-the-fly search can end after the next note's), nor, for a
+    // current-note-only re-search, for a note no longer shown.
+    private isStale(file: TFile, onlyIfStillCurrent?: boolean): boolean {
+        const movedOn = this.openedPath !== undefined && this.openedPath !== file.path;
+        const notShown = this.noteBottomViewModel$.value.currentFile?.path !== file.path;
+        return movedOn || (!!onlyIfStillCurrent && notShown);
     }
 
     async getSimilarNotes(file: TFile): Promise<SimilarNoteEntry[]> {

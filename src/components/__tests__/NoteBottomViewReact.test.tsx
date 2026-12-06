@@ -160,6 +160,10 @@ describe("SimilarNotesViewReact", () => {
             "Couldn't analyze this note. Check the model in Settings, then reopen the note.",
         ],
         [
+            { kind: "search-failed" },
+            "Couldn't search for similar notes. Reopen the note to try again, or restart Obsidian if it keeps happening.",
+        ],
+        [
             { kind: "model-download-failed" },
             "Couldn't download the model. Check your connection, then reopen the note.",
         ],
@@ -202,7 +206,7 @@ describe("SimilarNotesViewReact", () => {
         expect(el).toBeInTheDocument();
         // Only the confirmed failures are styled as an error
         expect(el.classList.contains("is-error")).toBe(
-            ["embedding-failed", "model-download-failed", "model-load-failed"].includes(
+            ["embedding-failed", "search-failed", "model-download-failed", "model-load-failed"].includes(
                 emptyReason.kind
             )
         );

@@ -219,9 +219,19 @@ after a folder is newly excluded or a file is deleted.)
 ### 4.8 Embedding hang→error safeguard
 
 If the CPU crash manifests as a **hung** worker (embedding promise never
-resolves), the "3 strikes → Errored" transition never fires and the note
-stays perpetually Pending. A timeout around the embedding call would convert
+resolves), the "3 strikes → Errored" transition never fires, and indexing
+stops for the **whole queue**, not only that note: `NoteIndexingLoop` waits
+for every change of a pass (`Promise.allSettled`) before it polls again, and a
+restarted loop (model reload) first waits for the old pass. The status bar
+keeps its "N to index" count and nothing more is indexed until Obsidian or
+the plugin is restarted. A timeout around the embedding call would convert
 hangs into catchable errors.
+
+A worker that dies does not reject its pending calls: Comlink 4.4.2 settles a
+call only when the worker's reply arrives, and `releaseProxy()` (called by
+`WorkerManager.dispose`) drops the pending handlers without settling them.
+`WorkerManager` adds no `error` / `messageerror` listener. Both are pinned by
+tests (`comlinkPendingCall.test.ts`, `NoteIndexingLoop.test.ts`).
 
 **Risk:** a fixed timeout can false-error a *slow-but-working* machine (a low-
 power CPU may legitimately take long on a many-chunk note batched in one
@@ -230,6 +240,22 @@ currently surface as **rejections** (catch fires), implying a timeout may be
 unnecessary for the primary case.
 
 This item was deferred rather than implemented — see "Known follow-up" below.
+
+**Model provider requests (Ollama, OpenAI, Gemini, Hugging Face) now time out.**
+Obsidian's `requestUrl` has no timeout of its own: in a running desktop app
+(Obsidian 1.15.1, macOS) a request to a local server that accepted the
+connection but never answered, and one to a server that sent headers and then
+stalled, were both still pending after 333 seconds, with no retry or close
+from the client. So a stalled provider server stopped the whole queue the same
+way. Every provider call goes through `requestUrlWithTimeout`
+(`src/utils/requestWithTimeout.ts`), which rejects after 300 seconds without
+an answer; the rejection takes the normal retry path, and indexing goes on
+once the server answers again. The slow-machine risk above is about the local
+worker: a working server answers in seconds, and loading a model takes tens of
+seconds, so 300 seconds does not fail it. The timeout only stops the waiting;
+`requestUrl` cannot be aborted, so the request itself ends on its own. A timed
+out search shows the general search-failed notice (no cause sentence of its
+own). Not checked: `requestUrl` on mobile.
 
 ## 5. Data flow (failure path)
 
@@ -302,13 +328,25 @@ Resolved at plan time (originally scoped as open questions):
 ## Known follow-up (not yet implemented)
 
 **Embedding hang→error timeout (§4.8).** If the embedding call hangs instead
-of rejecting, the "3 strikes → Errored" transition never fires and the note
-stays stuck Pending forever — the honest-status model built here degrades to
-the old silent-stall failure mode for that one case. A timeout around the
+of rejecting, the "3 strikes → Errored" transition never fires and the whole
+queue stops behind that note (§4.8) — the honest-status model built here
+degrades to the old silent-stall failure mode for every note still queued. A timeout around the
 embedding call would convert a hang into a catchable, retryable failure, but a
 naive fixed timeout risks false-erroring a genuinely slow-but-working machine
 on a large note, so it needs to be generous and ideally scaled to chunk count.
 Deferred to the **#45 crash root-cause follow-up** rather than done here,
 since a timeout value can't be tuned sensibly until the crash mechanism itself
-is understood. Never implemented — no timeout exists around the embedding call
-today.
+is understood. Still not implemented for the local model worker; model provider
+requests over HTTP time out after 300 seconds (§4.8).
+
+A narrower first step that needs no timeout value: `WorkerManager` listens for
+the worker's `error` event and rejects the calls still in flight (Comlink
+cannot, so the manager has to track them), which turns a worker that dies
+with an error into the normal retry path. Checked once in a running desktop
+Obsidian: a dedicated worker that exhausted its JS heap did not die alone, it
+crashed the whole window's renderer, so no listener was left to run and the
+plugin starts over on reload. The listener would not help that case, so it is
+not built. What stays open is a worker that lives on but never answers
+(for example a wait inside WebAssembly); only a timeout covers it, and no
+user report shows it happening. Not checked: whether an out-of-memory inside
+the model's WebAssembly memory behaves like the JS heap case.

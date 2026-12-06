@@ -1,5 +1,5 @@
 import log from "loglevel";
-import { requestUrl } from "obsidian";
+import { requestUrlWithTimeout } from "@/utils/requestWithTimeout";
 
 export interface GeminiEmbedRequest {
     content: {
@@ -90,7 +90,7 @@ export class GeminiClient {
             log.debug(`[Gemini] Generating embedding - text length: ${textLength} chars`);
 
             const startTime = Date.now();
-            const response = await requestUrl({
+            const response = await requestUrlWithTimeout({
                 url: `${this.baseUrl}/models/${model}:embedContent`,
                 method: "POST",
                 headers: this.buildHeaders(),
@@ -137,7 +137,7 @@ export class GeminiClient {
             log.debug(`[Gemini] Generating batch embeddings - ${texts.length} texts`);
 
             const startTime = Date.now();
-            const response = await requestUrl({
+            const response = await requestUrlWithTimeout({
                 url: `${this.baseUrl}/models/${model}:batchEmbedContents`,
                 method: "POST",
                 headers: this.buildHeaders(),
@@ -183,7 +183,7 @@ export class GeminiClient {
      */
     async countTokens(text: string): Promise<number> {
         try {
-            const response = await requestUrl({
+            const response = await requestUrlWithTimeout({
                 url: `${this.baseUrl}/models/gemini-2.0-flash-lite:countTokens`,
                 method: "POST",
                 headers: this.buildHeaders(),

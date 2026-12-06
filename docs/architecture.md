@@ -71,6 +71,10 @@ src/
 
 6. **Built-in embedding per-pass batch cap**: The built-in (Transformers.js / onnxruntime-web) embedder caps chunks per forward pass at `MAX_EMBED_BATCH_SIZE` (32) and runs sub-batches sequentially (`transformers.worker.ts`, `splitIntoBatches`/`embedInBatches` in `src/utils/batching.ts`). Embedding a large note's chunks in one pass overran the wasm32 ~4GB address space and aborted with a bare number (and then cascaded). Note: this is *not* a threading issue — the beta.4 single-thread pin was a no-op. See `docs/builtin-embedding-batch-cap-spec.md`.
 
+   내장 GPU 모델은 마지막 작업 뒤 60초 동안 유휴 상태이면 워커를 종료하고 다음
+   요청에서 같은 모델을 다시 로드한다. CPU 모델과 저장된 색인은 유지한다.
+   See `docs/builtin-idle-memory-spec.md`.
+
 7. **Indexable-text hash gate**: File mtimes select notes that may need indexing. Queued notes hash their effective text after frontmatter and regex exclusions; unchanged hashes skip chunking and embedding while still advancing the stored mtime. See `docs/indexable-text-hash-spec.md`.
 
 8. **Honest indexing status**: Every markdown file is assigned to exactly one of Excluded / Errored / Pending / Indexed by precedence (`computeIndexStatus`, `src/application/indexStatus.ts`), replacing an old `total − indexed` guess that lumped errored files into "Excluded". Notes that fail processing retry in-session up to `MAX_ATTEMPTS` (3) before landing in a persistent `ErroredNoteStore`, and a terminally-errored note is not blindly re-queued on restart unless its content changed. See `docs/indexing-status-spec.md`.

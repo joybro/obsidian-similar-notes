@@ -1,4 +1,4 @@
-import type { SimilarNoteEntry } from "@/components/NoteBottomViewReact";
+import type { EmptyReason, SimilarNoteEntry } from "@/components/NoteBottomViewReact";
 import type { SimilarNote } from "@/domain/model/SimilarNote";
 import type { SimilarNoteSearchStatus } from "@/domain/service/SimilarNoteFinder";
 import log from "loglevel";
@@ -88,4 +88,32 @@ export function toSimilarNoteEntries(
         });
     }
     return entries;
+}
+
+export function panelEmptyReason({
+    status, rawCount, threshold, provider, pendingOthers, pendingTotal,
+}: {
+    status: SimilarNoteSearchStatus;
+    rawCount: number;
+    threshold: number;
+    provider: string;
+    pendingOthers: number;
+    pendingTotal: number;
+}): EmptyReason {
+    if (status === "empty-content") {
+        return { kind: "unwritten" };
+    }
+    if (status === "ad-hoc-disallowed") {
+        return { kind: "excluded-cloud", provider: provider === "gemini" ? "Gemini" : "OpenAI" };
+    }
+    if (status === "embedding-failed") {
+        return { kind: "embedding-failed" };
+    }
+    if (rawCount > 0) {
+        return { kind: "below-threshold", threshold };
+    }
+    if (pendingOthers > 0) {
+        return { kind: "indexing", remaining: pendingTotal };
+    }
+    return { kind: "none" };
 }

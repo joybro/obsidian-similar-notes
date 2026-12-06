@@ -1,5 +1,5 @@
 import log from "loglevel";
-import { requestUrl } from "obsidian";
+import { requestUrlWithTimeout } from "@/utils/requestWithTimeout";
 
 export interface OpenAIEmbeddingRequest {
     model: string;
@@ -76,7 +76,7 @@ export class OpenAIClient {
             log.debug(`[OpenAI] Generating embedding - text length: ${textLength} chars`);
 
             const startTime = Date.now();
-            const response = await requestUrl({
+            const response = await requestUrlWithTimeout({
                 url: `${this.baseUrl}/embeddings`,
                 method: "POST",
                 headers: this.buildHeaders(),
@@ -127,7 +127,7 @@ export class OpenAIClient {
             log.debug(`[OpenAI] Generating batch embeddings - ${texts.length} texts`);
 
             const startTime = Date.now();
-            const response = await requestUrl({
+            const response = await requestUrlWithTimeout({
                 url: `${this.baseUrl}/embeddings`,
                 method: "POST",
                 headers: this.buildHeaders(),

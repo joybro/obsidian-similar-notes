@@ -60,6 +60,9 @@ describe("SimilarNoteFinder ad-hoc embedding guard (frontmatter-exclusion spec Â
         };
         const embedding: Partial<EmbeddingService> = {
             embedText: vi.fn(async () => [1, 0, 0]),
+            embedTexts: vi.fn(async (texts: string[]) =>
+                texts.map(() => [1, 0, 0])
+            ),
         };
         const finder = new SimilarNoteFinder(
             repo as NoteChunkRepository,
@@ -77,13 +80,57 @@ describe("SimilarNoteFinder ad-hoc embedding guard (frontmatter-exclusion spec Â
         });
         expect(results).toEqual([]);
         expect(embedding.embedText).not.toHaveBeenCalled();
+        expect(embedding.embedTexts).not.toHaveBeenCalled();
     });
 
     it("still embeds on the fly by default", async () => {
         const { finder, embedding } = makeFinder([]);
         const note = new Note("New.md", "New", "body", []);
         await finder.findSimilarNotes(note, 5);
-        expect(embedding.embedText).toHaveBeenCalledTimes(1);
+        expect(embedding.embedTexts).toHaveBeenCalledTimes(1);
+        expect(embedding.embedText).not.toHaveBeenCalled();
+    });
+
+    it("embeds every chunk of an unindexed note in one batch call", async () => {
+        const repo: Partial<NoteChunkRepository> = {
+            getByPath: vi.fn(async () => []),
+            findSimilarChunks: vi.fn(async () => []),
+        };
+        const chunking: Partial<NoteChunkingService> = {
+            split: vi.fn(async (n: Note) => [
+                new NoteChunk(n.path, n.title, "first part", 0, 3, []),
+                new NoteChunk(n.path, n.title, "second part", 1, 3, []),
+                new NoteChunk(n.path, n.title, "third part", 2, 3, []),
+            ]),
+        };
+        const embedTexts = vi.fn(async (texts: string[]) =>
+            texts.map((_, i) => [i, 0, 0])
+        );
+        const embedText = vi.fn(async () => [9, 9, 9]);
+        const finder = new SimilarNoteFinder(
+            repo as NoteChunkRepository,
+            chunking as NoteChunkingService,
+            { embedText, embedTexts } as unknown as EmbeddingService
+        );
+        await finder.findSimilarNotes(new Note("Long.md", "Long", "x", []), 5);
+
+        expect(embedText).not.toHaveBeenCalled();
+        expect(embedTexts).toHaveBeenCalledTimes(1);
+        // Title rides only on the first chunk, order preserved.
+        expect(embedTexts.mock.calls[0][0]).toEqual([
+            "Long\n\nfirst part",
+            "second part",
+            "third part",
+        ]);
+        // Each chunk is searched with its own vector, in order.
+        const searched = (
+            repo.findSimilarChunks as ReturnType<typeof vi.fn>
+        ).mock.calls.map((c) => c[0]);
+        expect(searched).toEqual([
+            [0, 0, 0],
+            [1, 0, 0],
+            [2, 0, 0],
+        ]);
     });
 });
 
@@ -97,7 +144,9 @@ describe("SimilarNoteFinder search status (panel-empty-states spec)", () => {
             split: vi.fn(async (n: Note) => [chunk(n.path, n.content)]),
         };
         const embedding: Partial<EmbeddingService> = {
-            embedText: vi.fn(embedText),
+            embedTexts: vi.fn(async (texts: string[]) =>
+                Promise.all(texts.map(() => embedText()))
+            ),
         };
         return new SimilarNoteFinder(
             repo as NoteChunkRepository,
