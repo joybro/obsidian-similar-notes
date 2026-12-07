@@ -30,6 +30,7 @@ while fixed guidance and self-resolving states stay grey.
 | search-failed | The panel's note read, chunk-store lookup or vector search throws. Callers get the failed state for that note, not a rejected promise. The previous results are cleared and the error goes to the diagnostic log. A failure is not cached: reopening the note searches again. A background re-search meant for the current note posts nothing, not even the failure, once the user has moved to another note | Couldn't search for similar notes. Reopen the note to try again, or restart Obsidian if it keeps happening.
 | model-download-failed | the built-in model failed to load and the error is a network error (`NETWORK_ERROR_PATTERNS`: the message contains `network` or `fetch`, as a fetch that cannot reach the server says `Failed to fetch` in Chromium; the HTTP errors transformers.js throws for a missing or private model, such as `Unauthorized access to file`, do not match). `ModelLoadGate.fail` classifies; only the built-in provider's errors can be download failures. Held for every note until the next load; opening a note while it is held starts a new load (the same load that failed: plugin start, model change or GPU reload) | Couldn't download the model. Check your connection, then reopen the note. |
 | model-load-failed | any other failed model load (a model name that does not exist, a cloud or Ollama provider that fails to load, a broken file). Held for every note until the next load; changing the model in Settings starts that load, so no reopen is asked for | Couldn't load the model. Check the model in Settings. |
+| needs-api-key | the provider is OpenAI with the default server URL (`https://api.openai.com/v1`, or the URL left empty) and no API key, or Gemini with no API key. A key of only spaces counts as none. The model load sends no request and shows no Notice: the provider stops before it (`MissingApiKeyError`), and `ModelLoadGate.fail` turns that into this line. Grey, not red: nothing failed, a setting is missing. A new mobile install starts on OpenAI with no key, so this is its first panel. An OpenAI-compatible server at another URL (a local server) may need no key and is loaded as before. Held for every note until the next load; entering the key in Settings and applying it starts that load, so no reopen is asked for | Add your OpenAI API key in Settings to see similar notes. (provider name from the setting: OpenAI or Gemini) |
 | below-threshold | the search returned results but none reach Minimum similarity | No notes above the minimum similarity (0.50). (setting value, two decimals) |
 | indexing | the search ran, returned nothing, and notes other than the open one are queued for indexing | Indexing your vault: 1,240 notes left. Results fill in as notes are indexed. (count = the status bar's "N to index" source, `NoteIndexingService.getNoteChangeCount$`; "1 note left" for one) |
 | none | anything else | No similar notes found. |
@@ -44,7 +45,8 @@ end of the download and the model being ready). When the load
 ends the note on screen is searched and shows results if it worked. If the
 load failed, the index is not opened and a search would throw, so no search
 runs: the note on screen and every note opened later show the failure line for
-the load, `model-download-failed` or `model-load-failed`, until the next model
+the load, `model-download-failed` or `model-load-failed` (or the grey
+`needs-api-key` line when the load stopped for a missing key), until the next model
 load starts. The note-level `embedding-failed` line is not used for a load: a
 failed load is every note's problem, and its text (check the model, reopen the
 note) is wrong for a dropped connection and for a reopen that changes nothing.
@@ -135,6 +137,10 @@ current note.
 
 ## Not covered
 
+- In the `needs-api-key` state the semantic search modal and the `;;` link
+  suggest keep the general "search failed. Check your model settings" Notice
+  they give for any failed load (the model is not loaded); they do not name
+  the missing key. The panel line was not observed in a running Obsidian.
 - The semantic-search modal keeps its own "No similar notes found".
 - The OpenAI provider pointed at an OpenAI-compatible server still says
   "OpenAI" (the URL is not inspected, same as frontmatter-exclusion spec §2.1).
