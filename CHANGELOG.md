@@ -12,6 +12,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Typing an OpenAI or Gemini API key enables Apply Changes**: in the model settings, typing the API key, server URL, model or max tokens for OpenAI, or the API key or model for Gemini, left "Apply Changes" disabled until something else redrew the section, so a key you had just entered could not be applied. The button now turns on as you type, its description says what pressing it will do, and pressing it opens the confirm dialog that applies the change.
 
+-   **The Apply Changes dialog says what will happen**: adding the first API key or a server URL asked "Your embedding model will be changed and all notes will be reindexed" although the model stayed the same and nothing was indexed yet. When the index is empty the dialog now says "Similar Notes will index your notes with OpenAI." (or Gemini, Ollama), and when only the key or URL changes it says all notes will be reindexed with that provider. Switching to another model keeps the old wording.
+
 ## [1.9.1] - 2026-12-06
 
 ### Fixed
