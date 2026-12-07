@@ -11,6 +11,7 @@ import {
     useRowExpansion,
 } from "./SidebarToolbar";
 import { logRejection } from "@/utils/logRejection";
+import { openPluginSettings } from "./openPluginSettings";
 import { type EmptyReason, emptyStateText, isFailureReason } from "./emptyStateText";
 import { SimilarNotesHeader } from "./SimilarNotesHeader";
 
@@ -247,6 +248,7 @@ const SearchResultsContainer = ({
     noteDisplayMode,
     isRowCollapsed,
     onToggleRow,
+    onOpenSettings,
 }: {
     similarNotes: SimilarNoteEntry[];
     emptyReason?: EmptyReason;
@@ -258,6 +260,7 @@ const SearchResultsContainer = ({
     noteDisplayMode: "title" | "path" | "smart";
     isRowCollapsed: (path: string) => boolean;
     onToggleRow: (path: string) => void;
+    onOpenSettings: () => void;
 }) => {
     if (similarNotes.length === 0) {
         return (
@@ -273,6 +276,15 @@ const SearchResultsContainer = ({
                 >
                     {emptyStateText(emptyReason)}
                 </div>
+                {emptyReason?.kind === "needs-api-key" && (
+                    // The only way past this line is outside the panel, so it
+                    // gets a button, not just words (panel-empty-states spec).
+                    <div className="search-empty-state-action">
+                        <button type="button" onClick={onOpenSettings}>
+                            Open settings
+                        </button>
+                    </div>
+                )}
             </div>
         );
     }
@@ -440,6 +452,7 @@ const NoteBottomViewReact: React.FC<NoteBottomViewProps> = ({
                         noteDisplayMode={noteDisplayMode}
                         isRowCollapsed={isRowCollapsed}
                         onToggleRow={toggleRow}
+                        onOpenSettings={() => openPluginSettings(leaf.app)}
                     />
                 )}
             </div>
