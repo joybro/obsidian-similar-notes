@@ -80,6 +80,15 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
         }
     }
 
+    // Why nothing is loaded: a missing key (the load stopped before any
+    // request) reads as the key, so a search asks for it too.
+    private notLoadedError(): Error {
+        if (!hasApiKey(this.config.apiKey)) {
+            return new MissingApiKeyError("Gemini");
+        }
+        return new Error("Gemini model not loaded");
+    }
+
     async unloadModel(): Promise<void> {
         this.modelId = null;
         this.vectorSize = null;
@@ -101,7 +110,7 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
 
     async embedText(text: string): Promise<number[]> {
         if (!this.modelId) {
-            throw new Error("Gemini model not loaded");
+            throw this.notLoadedError();
         }
 
         this.modelBusy$.next(true);
@@ -127,7 +136,7 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
 
     async embedTexts(texts: string[]): Promise<number[][]> {
         if (!this.modelId) {
-            throw new Error("Gemini model not loaded");
+            throw this.notLoadedError();
         }
 
         this.modelBusy$.next(true);
@@ -167,7 +176,7 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
 
     getVectorSize(): number {
         if (!this.vectorSize) {
-            throw new Error("Gemini model not loaded");
+            throw this.notLoadedError();
         }
         return this.vectorSize;
     }
