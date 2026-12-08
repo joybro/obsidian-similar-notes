@@ -1,7 +1,6 @@
 import type {
     FeatureExtractionPipeline,
-    Pipeline,
-    PretrainedOptions,
+    PretrainedModelOptions,
     ProgressInfo,
 } from "@huggingface/transformers";
 import * as comlink from "comlink";
@@ -24,8 +23,8 @@ interface Transformers {
     pipeline(
         type: string,
         modelId: string,
-        options: PretrainedOptions
-    ): Promise<Pipeline>;
+        options: PretrainedModelOptions
+    ): Promise<FeatureExtractionPipeline>;
     // Only the bit we touch. `env.backends.onnx.wasm.numThreads` controls
     // onnxruntime-web's WASM threading; see handleLoad for why we pin it.
     env?: {
@@ -59,7 +58,7 @@ const createMockPipeline = () => {
     };
 
     return {
-        pipeline: async () => mockPipeline as unknown as Pipeline,
+        pipeline: async () => mockPipeline as unknown as FeatureExtractionPipeline,
     };
 };
 
@@ -80,8 +79,7 @@ async function importTransformers(): Promise<Transformers> {
             configurable: true,
         });
 
-        // @ts-expect-error - Dynamic import for transformers library
-        return await import("@huggingface/transformers");
+        return (await import("@huggingface/transformers")) as unknown as Transformers;
     } catch (error) {
         throw new Error(
             `Failed to load transformers library: ${
@@ -149,7 +147,6 @@ class TransformersWorker {
             "feature-extraction",
             modelId,
             {
-                // @ts-expect-error - dtype is a valid option but not in type definitions
                 dtype: "fp32",
                 device: useGPU ? "webgpu" : "wasm", // Use WebGPU if enabled, otherwise fall back to WASM
                 progress_callback: (progress: ProgressInfo) => {
