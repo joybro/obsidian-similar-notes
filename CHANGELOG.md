@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+-   **"Couldn't load the model" has an Open settings button too**: when the model fails to load, the panel line "Couldn't load the model. Check the model in Settings." now has the same "Open settings" button as the missing API key line, opening the plugin's settings tab. The button leaves with the line once the next model load starts.
+
 ### Fixed
 
 -   **A new install without an API key asks for the key instead of reporting a model error**: with OpenAI or Gemini selected and no API key (a new install on mobile starts on OpenAI), the plugin showed a "Failed to load OpenAI model" notice and the panel said "Couldn't load the model." It now sends no request, shows no notice, and the panel says "Add your OpenAI API key in Settings to see similar notes." (or Gemini) until you add the key in Settings, with an "Open settings" button under the line that opens the plugin's settings tab. Semantic search and `;;` link search in that state also ask for the key instead of a general "search failed" notice. An OpenAI-compatible server at another URL is still loaded without a key, as before.

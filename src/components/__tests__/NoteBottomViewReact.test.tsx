@@ -220,16 +220,37 @@ describe("SimilarNotesViewReact", () => {
         );
     });
 
-    test.each(["bottom", "sidebar"] as const)(
-        "the missing-key line offers one Open settings button that opens the plugin's tab (%s)",
-        async (viewType) => {
+    test.each([
+        {
+            viewType: "bottom",
+            emptyReason: { kind: "needs-api-key", provider: "OpenAI" },
+            line: "Add your OpenAI API key in Settings to see similar notes.",
+        },
+        {
+            viewType: "sidebar",
+            emptyReason: { kind: "needs-api-key", provider: "OpenAI" },
+            line: "Add your OpenAI API key in Settings to see similar notes.",
+        },
+        {
+            viewType: "bottom",
+            emptyReason: { kind: "model-load-failed" },
+            line: "Couldn't load the model. Check the model in Settings.",
+        },
+        {
+            viewType: "sidebar",
+            emptyReason: { kind: "model-load-failed" },
+            line: "Couldn't load the model. Check the model in Settings.",
+        },
+    ] as const)(
+        "a line that sends the user to Settings offers one Open settings button that opens the plugin's tab: %o",
+        async ({ viewType, emptyReason, line }) => {
             const open = vi.fn();
             const openTabById = vi.fn();
             Object.assign(mockLeaf, { app: { setting: { open, openTabById } } });
             bottomViewModelSubject$.next({
                 currentFile,
                 similarNoteEntries: [],
-                emptyReason: { kind: "needs-api-key", provider: "OpenAI" },
+                emptyReason: emptyReason,
                 noteDisplayMode: "title",
                 sidebarResultCount: 10,
                 bottomResultCount: 5,
@@ -243,7 +264,7 @@ describe("SimilarNotesViewReact", () => {
                     viewType={viewType}
                 />
             );
-            await screen.findByText("Add your OpenAI API key in Settings to see similar notes.");
+            await screen.findByText(line);
             const buttons = screen.getAllByRole("button", { name: "Open settings" });
             expect(buttons).toHaveLength(1);
             // A plain button, one step below the call-to-action weight.
@@ -288,7 +309,7 @@ describe("SimilarNotesViewReact", () => {
     });
 
     test.each([
-        { kind: "model-load-failed" },
+        { kind: "model-download-failed" },
         { kind: "none" },
         { kind: "unwritten" },
     ] as const)("no other empty line gets the Open settings button: %o", async (emptyReason) => {
