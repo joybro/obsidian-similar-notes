@@ -1,6 +1,7 @@
 import type { SimilarNotesSettings, SettingsService } from "@/application/SettingsService";
 import type { App } from "obsidian";
 import type MainPlugin from "../main";
+import { applyConfirmMessage } from "./applyConfirmMessage";
 import { LoadModelModal } from "./LoadModelModal";
 import { fetchAndCacheModelInfo } from "./modelInfoCache";
 import { logRejection } from "@/utils/logRejection";
@@ -21,6 +22,8 @@ export interface ModelChangesApplierParams {
     tempOpenaiMaxTokens?: number;
     tempGeminiApiKey?: string;
     tempGeminiModel?: string;
+    /** Notes in the current index, for the confirm text; undefined when unknown. */
+    indexedNoteCount?: number;
     onComplete: () => void;
 }
 
@@ -44,16 +47,11 @@ export async function applyModelChanges(params: ModelChangesApplierParams): Prom
         tempOpenaiMaxTokens,
         tempGeminiApiKey,
         tempGeminiModel,
+        indexedNoteCount,
         onComplete,
     } = params;
 
     if (!provider) return;
-
-    // Determine message and model ID based on provider
-    const isBuiltin = provider === "builtin";
-    const message = isBuiltin
-        ? "The model will be downloaded from Hugging Face (this might take a while) and all your notes will be reindexed. Do you want to continue?"
-        : "Your embedding model will be changed and all notes will be reindexed. Do you want to continue?";
 
     const getModelId = () => {
         if (provider === "builtin") return tempModelId || settings.modelId;
@@ -61,6 +59,13 @@ export async function applyModelChanges(params: ModelChangesApplierParams): Prom
         if (provider === "openai") return tempOpenaiModel || "text-embedding-3-small";
         return tempGeminiModel || "gemini-embedding-001";
     };
+
+    const message = applyConfirmMessage({
+        provider,
+        modelId: getModelId(),
+        settings,
+        indexedNoteCount,
+    });
 
     new LoadModelModal(
         app,
