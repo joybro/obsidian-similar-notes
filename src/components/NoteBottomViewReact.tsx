@@ -276,9 +276,11 @@ const SearchResultsContainer = ({
                 >
                     {emptyStateText(emptyReason)}
                 </div>
-                {emptyReason?.kind === "needs-api-key" && (
-                    // The only way past this line is outside the panel, so it
-                    // gets a button, not just words (panel-empty-states spec).
+                {(emptyReason?.kind === "needs-api-key" ||
+                    emptyReason?.kind === "model-load-failed") && (
+                    // The only way past these lines is in Settings, outside the
+                    // panel, so they get a button, not just words
+                    // (panel-empty-states spec).
                     <div className="search-empty-state-action">
                         <button type="button" onClick={onOpenSettings}>
                             Open settings
