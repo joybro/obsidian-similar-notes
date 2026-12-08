@@ -220,6 +220,99 @@ describe("SimilarNotesViewReact", () => {
         );
     });
 
+    test.each(["bottom", "sidebar"] as const)(
+        "the missing-key line offers one Open settings button that opens the plugin's tab (%s)",
+        async (viewType) => {
+            const open = vi.fn();
+            const openTabById = vi.fn();
+            Object.assign(mockLeaf, { app: { setting: { open, openTabById } } });
+            bottomViewModelSubject$.next({
+                currentFile,
+                similarNoteEntries: [],
+                emptyReason: { kind: "needs-api-key", provider: "OpenAI" },
+                noteDisplayMode: "title",
+                sidebarResultCount: 10,
+                bottomResultCount: 5,
+            } as never);
+            render(
+                <NoteBottomViewReact
+                    workspace={mockWorkspace as unknown as Workspace}
+                    leaf={mockLeaf}
+                    bottomViewModelSubject$={bottomViewModelSubject$}
+                    vaultName="test-vault"
+                    viewType={viewType}
+                />
+            );
+            await screen.findByText("Add your OpenAI API key in Settings to see similar notes.");
+            const buttons = screen.getAllByRole("button", { name: "Open settings" });
+            expect(buttons).toHaveLength(1);
+            // A plain button, one step below the call-to-action weight.
+            expect(buttons[0].classList.contains("mod-cta")).toBe(false);
+            fireEvent.click(buttons[0]);
+            expect(open).toHaveBeenCalledTimes(1);
+            expect(openTabById).toHaveBeenCalledWith("similar-notes");
+        }
+    );
+
+    test("the Open settings button leaves with the missing-key line once the key is applied", async () => {
+        bottomViewModelSubject$.next({
+            currentFile,
+            similarNoteEntries: [],
+            emptyReason: { kind: "needs-api-key", provider: "Gemini" },
+            noteDisplayMode: "title",
+            sidebarResultCount: 10,
+            bottomResultCount: 5,
+        } as never);
+        render(
+            <NoteBottomViewReact
+                workspace={mockWorkspace as unknown as Workspace}
+                leaf={mockLeaf}
+                bottomViewModelSubject$={bottomViewModelSubject$}
+                vaultName="test-vault"
+                viewType="bottom"
+            />
+        );
+        expect(await screen.findByRole("button", { name: "Open settings" })).toBeInTheDocument();
+        act(() => {
+            bottomViewModelSubject$.next({
+                currentFile,
+                similarNoteEntries: [],
+                emptyReason: { kind: "loading" },
+                noteDisplayMode: "title",
+                sidebarResultCount: 10,
+                bottomResultCount: 5,
+            } as never);
+        });
+        expect(await screen.findByText("Looking for similar notes…")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Open settings" })).not.toBeInTheDocument();
+    });
+
+    test.each([
+        { kind: "model-load-failed" },
+        { kind: "none" },
+        { kind: "unwritten" },
+    ] as const)("no other empty line gets the Open settings button: %o", async (emptyReason) => {
+        bottomViewModelSubject$.next({
+            currentFile,
+            similarNoteEntries: [],
+            emptyReason,
+            noteDisplayMode: "title",
+            sidebarResultCount: 10,
+            bottomResultCount: 5,
+        } as never);
+        render(
+            <NoteBottomViewReact
+                workspace={mockWorkspace as unknown as Workspace}
+                leaf={mockLeaf}
+                bottomViewModelSubject$={bottomViewModelSubject$}
+                vaultName="test-vault"
+                viewType="bottom"
+            />
+        );
+        await screen.findByText(/./, { selector: ".search-empty-state" });
+        expect(screen.queryByRole("button", { name: "Open settings" })).not.toBeInTheDocument();
+    });
+
     test("before the first result for its note arrives the panel says it is looking", async () => {
         // The latest model is for another note (or the coordinator's initial
         // value at startup), so this view has nothing to show yet.

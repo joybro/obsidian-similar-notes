@@ -22,6 +22,7 @@ import { SemanticLinkSuggest } from "./components/SemanticLinkSuggest";
 import { SimilarNotesSettingTab } from "./components/SimilarNotesSettingTab";
 import { SimilarNotesSidebarView } from "./components/SimilarNotesSidebarView";
 import { StatusBarView } from "./components/StatusBarView";
+import { openPluginSettings } from "./components/openPluginSettings";
 import { VIEW_TYPE_SIMILAR_NOTES_SIDEBAR } from "./constants/viewTypes";
 import { registerEditorDropHandler } from "./editor/registerEditorDropHandler";
 import type { NoteChunkRepository } from "./domain/repository/NoteChunkRepository";
@@ -259,10 +260,7 @@ export default class MainPlugin extends Plugin {
             onRetry: () => {
                 logRejection(this.init(this.settingsService.get().modelId, true, false), "retry model load");
             },
-            onOpenSettings: () => {
-                this.app.setting.open();
-                this.app.setting.openTabById("similar-notes");
-            },
+            onOpenSettings: () => openPluginSettings(this.app),
         });
 
         // Register sidebar view
