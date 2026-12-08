@@ -60,6 +60,11 @@ body.is-mobile .similar-notes-sidebar-toolbar .nav-action-button {
     color: var(--text-error);
 }
 
+/* The missing-key line's Open settings button: a plain button under the line */
+.similar-notes-pane .search-empty-state-action {
+    padding: 0 var(--size-4-2) var(--size-4-2);
+}
+
 /* Note title/path display with truncation */
 .similar-notes-pane .tree-item-inner {
     overflow: hidden;
