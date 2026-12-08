@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
--   **A new install without an API key asks for the key instead of reporting a model error**: with OpenAI or Gemini selected and no API key (a new install on mobile starts on OpenAI), the plugin showed a "Failed to load OpenAI model" notice and the panel said "Couldn't load the model." It now sends no request, shows no notice, and the panel says "Add your OpenAI API key in Settings to see similar notes." (or Gemini) until you add the key in Settings. An OpenAI-compatible server at another URL is still loaded without a key, as before.
+-   **A new install without an API key asks for the key instead of reporting a model error**: with OpenAI or Gemini selected and no API key (a new install on mobile starts on OpenAI), the plugin showed a "Failed to load OpenAI model" notice and the panel said "Couldn't load the model." It now sends no request, shows no notice, and the panel says "Add your OpenAI API key in Settings to see similar notes." (or Gemini) until you add the key in Settings. Semantic search and `;;` link search in that state also ask for the key instead of a general "search failed" notice. An OpenAI-compatible server at another URL is still loaded without a key, as before.
 
 ## [1.9.1] - 2026-12-06
 

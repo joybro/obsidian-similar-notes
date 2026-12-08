@@ -47,7 +47,11 @@ load failed, the index is not opened and a search would throw, so no search
 runs: the note on screen and every note opened later show the failure line for
 the load, `model-download-failed` or `model-load-failed` (or the grey
 `needs-api-key` line when the load stopped for a missing key), until the next model
-load starts. The note-level `embedding-failed` line is not used for a load: a
+load starts. In the `needs-api-key` state a search from the semantic search
+modal or the `;;` link suggest names the same cause in its Notice ("Similar
+Notes: search failed: add your OpenAI API key in Settings."): asked to embed
+with no model loaded, the OpenAI or Gemini provider reports the missing key
+(`MissingApiKeyError`) instead of "model not loaded". The note-level `embedding-failed` line is not used for a load: a
 failed load is every note's problem, and its text (check the model, reopen the
 note) is wrong for a dropped connection and for a reopen that changes nothing.
 After a download failure, opening a note starts the failed load again, so the
@@ -137,10 +141,11 @@ current note.
 
 ## Not covered
 
-- In the `needs-api-key` state the semantic search modal and the `;;` link
-  suggest keep the general "search failed. Check your model settings" Notice
-  they give for any failed load (the model is not loaded); they do not name
-  the missing key. The panel line was not observed in a running Obsidian.
+- The `needs-api-key` panel line was observed in a running desktop Obsidian
+  with the provider set to OpenAI and no key (the setting a new mobile install
+  gets): the grey line, no Notice, no request to OpenAI; the build before it
+  sent the request and showed the 401 Notice and `model-load-failed`. Not
+  observed: a phone, Gemini, and the search Notice in this state.
 - The semantic-search modal keeps its own "No similar notes found".
 - The OpenAI provider pointed at an OpenAI-compatible server still says
   "OpenAI" (the URL is not inspected, same as frontmatter-exclusion spec §2.1).

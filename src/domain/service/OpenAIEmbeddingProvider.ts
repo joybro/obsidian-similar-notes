@@ -92,6 +92,15 @@ export class OpenAIEmbeddingProvider implements EmbeddingProvider {
         }
     }
 
+    // Why nothing is loaded: a missing key (the load stopped before any
+    // request) reads as the key, so a search asks for it too.
+    private notLoadedError(): Error {
+        if (isDefaultOpenAIUrl(this.config.url) && !hasApiKey(this.config.apiKey)) {
+            return new MissingApiKeyError("OpenAI");
+        }
+        return new Error("OpenAI model not loaded");
+    }
+
     async unloadModel(): Promise<void> {
         this.modelId = null;
         this.vectorSize = null;
@@ -113,7 +122,7 @@ export class OpenAIEmbeddingProvider implements EmbeddingProvider {
 
     async embedText(text: string): Promise<number[]> {
         if (!this.modelId) {
-            throw new Error("OpenAI model not loaded");
+            throw this.notLoadedError();
         }
 
         this.modelBusy$.next(true);
@@ -141,7 +150,7 @@ export class OpenAIEmbeddingProvider implements EmbeddingProvider {
 
     async embedTexts(texts: string[]): Promise<number[][]> {
         if (!this.modelId) {
-            throw new Error("OpenAI model not loaded");
+            throw this.notLoadedError();
         }
 
         this.modelBusy$.next(true);
@@ -196,7 +205,7 @@ export class OpenAIEmbeddingProvider implements EmbeddingProvider {
 
     getVectorSize(): number {
         if (!this.vectorSize) {
-            throw new Error("OpenAI model not loaded");
+            throw this.notLoadedError();
         }
         return this.vectorSize;
     }

@@ -93,3 +93,28 @@ describe("a cloud provider without an API key", () => {
         expect(isDefaultOpenAIUrl("http://localhost:1234/v1")).toBe(false);
     });
 });
+
+// A search in that state (semantic search, `;;`) reaches the provider with no
+// model loaded: it must name the missing key, not "model not loaded".
+describe("a search before the key is added", () => {
+    test("OpenAI at its own URL reports the missing key", async () => {
+        const p = openai("https://api.openai.com/v1", "");
+        await expect(p.loadModel("text-embedding-3-small")).rejects.toBeInstanceOf(MissingApiKeyError);
+        await expect(p.embedText("query")).rejects.toEqual(new MissingApiKeyError("OpenAI"));
+        await expect(p.embedTexts(["a", "b"])).rejects.toEqual(new MissingApiKeyError("OpenAI"));
+        expect(request).not.toHaveBeenCalled();
+    });
+
+    test("Gemini without a key reports the missing key", async () => {
+        const p = new GeminiEmbeddingProvider({ apiKey: "", model: "gemini-embedding-001" });
+        await expect(p.embedText("query")).rejects.toEqual(new MissingApiKeyError("Gemini"));
+        expect(request).not.toHaveBeenCalled();
+    });
+
+    test("a provider with a key and no model loaded still says the model isn't loaded", async () => {
+        const p = openai("https://api.openai.com/v1", "sk-test");
+        await expect(p.embedText("query")).rejects.toThrow("OpenAI model not loaded");
+        const local = openai("http://localhost:1234/v1", "");
+        await expect(local.embedText("query")).rejects.toThrow("OpenAI model not loaded");
+    });
+});
