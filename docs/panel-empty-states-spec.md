@@ -144,8 +144,10 @@ current note.
 - The `needs-api-key` panel line was observed in a running desktop Obsidian
   with the provider set to OpenAI and no key (the setting a new mobile install
   gets): the grey line, no Notice, no request to OpenAI; the build before it
-  sent the request and showed the 401 Notice and `model-load-failed`. Not
-  observed: a phone, Gemini, and the search Notice in this state.
+  sent the request and showed the 401 Notice and `model-load-failed`. Gemini
+  with no key showed its grey line the same way, and a semantic search in the
+  OpenAI no-key state showed "Similar Notes: search failed: add your OpenAI
+  API key in Settings." with no request. Not observed: a phone.
 - The semantic-search modal keeps its own "No similar notes found".
 - The OpenAI provider pointed at an OpenAI-compatible server still says
   "OpenAI" (the URL is not inspected, same as frontmatter-exclusion spec §2.1).
