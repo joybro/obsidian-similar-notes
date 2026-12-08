@@ -30,6 +30,24 @@ const saved = {
 } as unknown as SimilarNotesSettings;
 
 describe("applyConfirmMessage", () => {
+    it.each([
+        ["", "OpenAI"],
+        ["https://api.openai.com/v1/", "OpenAI"],
+        ["http://localhost:3917/v1", "localhost:3917"],
+        ["https://openrouter.ai/api/v1", "openrouter.ai"],
+        ["not-a-url?secret=private", "configured server"],
+        ["https://user:secret@example.com:3917/v1?key=private", "example.com:3917"],
+    ])("names the server for %s without exposing other URL parts", (openaiUrl, label) => {
+        expect(applyConfirmMessage({
+            provider: "openai", modelId: "text-embedding-3-small", settings: saved,
+            indexedNoteCount: 0, openaiUrl,
+        })).toBe(`Similar Notes will index your notes with ${label}. Do you want to continue?`);
+        expect(applyConfirmMessage({
+            provider: "openai", modelId: "text-embedding-3-small", settings: saved,
+            indexedNoteCount: 12, openaiUrl,
+        })).toBe(`Similar Notes will reindex all your notes with ${label}. Do you want to continue?`);
+    });
+
     it("says it will index with the provider when the index is empty", () => {
         expect(
             applyConfirmMessage({ provider: "openai", modelId: "text-embedding-3-small", settings: saved, indexedNoteCount: 0 })
@@ -69,6 +87,22 @@ describe("applyConfirmMessage", () => {
 });
 
 describe("applyModelChanges confirm dialog", () => {
+    it("uses the pending URL instead of the saved URL", async () => {
+        opened.length = 0;
+        await applyModelChanges({
+            plugin: {} as never,
+            settingsService: {} as never,
+            app: {} as never,
+            settings: saved,
+            tempModelProvider: "openai",
+            tempOpenaiUrl: "http://localhost:3917/v1",
+            tempOpenaiModel: "text-embedding-3-small",
+            indexedNoteCount: 0,
+            onComplete: () => {},
+        });
+        expect(opened).toEqual(["Similar Notes will index your notes with localhost:3917. Do you want to continue?"]);
+    });
+
     it("first key on an empty index: the dialog says index with OpenAI", async () => {
         opened.length = 0;
         await applyModelChanges({

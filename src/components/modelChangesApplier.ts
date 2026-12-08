@@ -65,6 +65,7 @@ export async function applyModelChanges(params: ModelChangesApplierParams): Prom
         modelId: getModelId(),
         settings,
         indexedNoteCount,
+        openaiUrl: tempOpenaiUrl ?? settings.openaiUrl,
     });
 
     new LoadModelModal(
