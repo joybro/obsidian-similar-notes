@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 
 -   **A new install without an API key asks for the key instead of reporting a model error**: with OpenAI or Gemini selected and no API key (a new install on mobile starts on OpenAI), the plugin showed a "Failed to load OpenAI model" notice and the panel said "Couldn't load the model." It now sends no request, shows no notice, and the panel says "Add your OpenAI API key in Settings to see similar notes." (or Gemini) until you add the key in Settings, with an "Open settings" button under the line that opens the plugin's settings tab. Semantic search and `;;` link search in that state also ask for the key instead of a general "search failed" notice. An OpenAI-compatible server at another URL is still loaded without a key, as before.
 
+-   **Apply Changes works after changing only the Ollama server URL**: with Ollama already selected, typing a different server URL enabled "Apply Changes", but pressing it did nothing and the new URL was not saved. Pressing it now opens the confirm dialog that applies the change.
+
 -   **Typing an OpenAI or Gemini API key enables Apply Changes**: in the model settings, typing the API key, server URL, model or max tokens for OpenAI, or the API key or model for Gemini, left "Apply Changes" disabled until something else redrew the section, so a key you had just entered could not be applied. The button now turns on as you type, its description says what pressing it will do, and pressing it opens the confirm dialog that applies the change.
 
 ## [1.9.1] - 2026-12-06
