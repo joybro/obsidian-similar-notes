@@ -280,9 +280,11 @@ export class ModelSettingsSection {
             tempGeminiModel: this.tempGeminiModel,
             onGeminiApiKeyChange: (value: string) => {
                 this.tempGeminiApiKey = value;
+                this.updateApplyButtonState(settings);
             },
             onGeminiModelChange: (value: string) => {
                 this.tempGeminiModel = value;
+                this.updateApplyButtonState(settings);
             },
             onRender,
             getTempValues: () => ({
@@ -339,15 +341,19 @@ export class ModelSettingsSection {
             tempOpenaiMaxTokens: this.tempOpenaiMaxTokens,
             onOpenaiUrlChange: (value: string) => {
                 this.tempOpenaiUrl = value;
+                this.updateApplyButtonState(settings);
             },
             onOpenaiApiKeyChange: (value: string) => {
                 this.tempOpenaiApiKey = value;
+                this.updateApplyButtonState(settings);
             },
             onOpenaiModelChange: (value: string) => {
                 this.tempOpenaiModel = value;
+                this.updateApplyButtonState(settings);
             },
             onOpenaiMaxTokensChange: (value: number | undefined) => {
                 this.tempOpenaiMaxTokens = value;
+                this.updateApplyButtonState(settings);
             },
             onRender,
             getTempValues: () => ({
