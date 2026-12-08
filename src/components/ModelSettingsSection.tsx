@@ -25,6 +25,8 @@ interface ModelSettingsSectionProps {
     app: App;
     /** Re-renders the whole settings tab (update() on 1.13+, display() before). */
     rerender: () => void;
+    /** Notes in the current index, read when Apply is pressed (confirm text). */
+    getIndexedNoteCount?: () => number | undefined;
 }
 
 export class ModelSettingsSection {
@@ -391,6 +393,7 @@ export class ModelSettingsSection {
                     tempOpenaiMaxTokens: this.tempOpenaiMaxTokens,
                     tempGeminiApiKey: this.tempGeminiApiKey,
                     tempGeminiModel: this.tempGeminiModel,
+                    indexedNoteCount: this.props.getIndexedNoteCount?.(),
                     onComplete: () => {
                         this.clearTempState();
                         this.props.rerender();

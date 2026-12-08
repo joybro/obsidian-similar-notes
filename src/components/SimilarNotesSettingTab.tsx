@@ -220,6 +220,9 @@ export class SimilarNotesSettingTab extends PluginSettingTab {
                 },
                 app: this.app,
                 rerender: () => this.rerender(),
+                // Unknown until the index store is set (keeps the model-change text).
+                getIndexedNoteCount: () =>
+                    this.mTimeStore ? this.indexedNoteCount : undefined,
             });
         }
         if (!this.indexSettingsSection) {
