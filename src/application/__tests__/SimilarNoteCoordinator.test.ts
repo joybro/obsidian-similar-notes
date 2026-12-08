@@ -5,6 +5,7 @@ import { BehaviorSubject, Subject, firstValueFrom } from "rxjs";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { emptyStateText } from "@/components/emptyStateText";
 import { DOWNLOAD_GRACE_MS, ModelLoadGate } from "../ModelLoadGate";
+import { MissingApiKeyError } from "@/domain/service/missingApiKey";
 import { SimilarNoteCoordinator } from "../SimilarNoteCoordinator";
 import type {
     SettingsService,
@@ -1248,6 +1249,34 @@ describe("SimilarNoteCoordinator", () => {
                         "Couldn't load the model. Check the model in Settings."
                     );
                     expect(retry).not.toHaveBeenCalled();
+                }
+            });
+
+            test("a load stopped for a missing API key asks for the key for every note, without a search or a retry", async () => {
+                for (const provider of ["OpenAI", "Gemini"] as const) {
+                    searchThrows();
+                    const coord = make();
+                    const gate = new ModelLoadGate(coord);
+                    const retry = vi.fn(async () => gate.begin());
+                    gate.begin();
+                    await coord.onFileOpen(makeFile("open.md"));
+                    gate.fail(new MissingApiKeyError(provider), provider.toLowerCase(), retry);
+                    await vi.waitFor(async () => {
+                        expect(await currentReason(coord)).toEqual({
+                            kind: "needs-api-key",
+                            provider,
+                        });
+                    });
+                    gate.noteOpened();
+                    expect(await reasonAfterOpen(coord, "other.md")).toEqual({
+                        kind: "needs-api-key",
+                        provider,
+                    });
+                    expect(finderCalls()).toBe(0);
+                    expect(retry).not.toHaveBeenCalled();
+                    // Applying the key in Settings starts the next load.
+                    gate.begin();
+                    expect(await currentReason(coord)).toEqual({ kind: "loading" });
                 }
             });
 

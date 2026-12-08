@@ -1,4 +1,5 @@
 import type { EmptyReason } from "@/components/emptyStateText";
+import { MissingApiKeyError } from "@/domain/service/missingApiKey";
 import { isNetworkError } from "@/utils/errorHandling";
 import { logRejection } from "@/utils/logRejection";
 import { Subject, type Observable, type Subscription } from "rxjs";
@@ -99,6 +100,15 @@ export class ModelLoadGate {
      * failure line instead, for every note, until the next load begins.
      */
     end(options: { failed?: ModelLoadFailure } = {}): void {
+        const failed: Record<ModelLoadFailure, EmptyReason> = {
+            download: { kind: "model-download-failed" },
+            load: { kind: "model-load-failed" },
+        };
+        this.endWith(options.failed ? failed[options.failed] : null);
+    }
+
+    // End the load and hold `held` on the panel (null: search again).
+    private endWith(held: EmptyReason | null): void {
         if (!this.loading) {
             return;
         }
@@ -106,11 +116,7 @@ export class ModelLoadGate {
         this.loadEnded?.resolve();
         this.loadEnded = null;
         this.shownProgress$.next(100);
-        const failed: Record<ModelLoadFailure, EmptyReason> = {
-            download: { kind: "model-download-failed" },
-            load: { kind: "model-load-failed" },
-        };
-        this.panel.setWaiting(options.failed ? failed[options.failed] : null);
+        this.panel.setWaiting(held);
     }
 
     /**
@@ -125,6 +131,13 @@ export class ModelLoadGate {
         load: number | null = null
     ): void {
         if (!this.isCurrent(load)) {
+            return;
+        }
+        // No API key: nothing failed, the panel asks for the key. Applying
+        // the key in Settings starts the next load, so there is no retry.
+        if (error instanceof MissingApiKeyError) {
+            this.retry = null;
+            this.endWith({ kind: "needs-api-key", provider: error.provider });
             return;
         }
         const failure = modelLoadFailure(error, provider);

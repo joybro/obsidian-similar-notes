@@ -5,6 +5,7 @@ import { handleEmbeddingLoadError } from "@/utils/errorHandling";
 import log from "loglevel";
 import { type Observable, Subject } from "rxjs";
 import { type EmbeddingProvider, type ModelInfo } from "./EmbeddingProvider";
+import { hasApiKey, MissingApiKeyError } from "./missingApiKey";
 
 export interface GeminiConfig {
     apiKey?: string;
@@ -43,6 +44,12 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
         if (finalConfig.apiKey !== this.config.apiKey) {
             this.geminiClient.setApiKey(finalConfig.apiKey);
             this.config.apiKey = finalConfig.apiKey;
+        }
+
+        // Gemini always needs a key: ask for it instead of sending a request
+        // that can only fail.
+        if (!hasApiKey(finalConfig.apiKey)) {
+            throw new MissingApiKeyError("Gemini");
         }
 
         try {

@@ -172,6 +172,14 @@ describe("SimilarNotesViewReact", () => {
             "Couldn't load the model. Check the model in Settings.",
         ],
         [
+            { kind: "needs-api-key", provider: "OpenAI" },
+            "Add your OpenAI API key in Settings to see similar notes.",
+        ],
+        [
+            { kind: "needs-api-key", provider: "Gemini" },
+            "Add your Gemini API key in Settings to see similar notes.",
+        ],
+        [
             { kind: "below-threshold", threshold: 0.5 },
             "No notes above the minimum similarity (0.50).",
         ],
