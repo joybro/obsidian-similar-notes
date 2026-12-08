@@ -4,6 +4,7 @@ import { handleEmbeddingLoadError } from "@/utils/errorHandling";
 import log from "loglevel";
 import { type Observable, Subject } from "rxjs";
 import { type EmbeddingProvider, type ModelInfo } from "./EmbeddingProvider";
+import { hasApiKey, isDefaultOpenAIUrl, MissingApiKeyError } from "./missingApiKey";
 
 export interface OpenAIConfig {
     url: string;
@@ -54,6 +55,13 @@ export class OpenAIEmbeddingProvider implements EmbeddingProvider {
         }
         if (finalConfig.maxTokens) {
             this.maxTokens = finalConfig.maxTokens;
+        }
+
+        // OpenAI itself always needs a key: ask for it instead of sending a
+        // request that can only fail. A compatible server at another URL may
+        // need none and is tried as is.
+        if (isDefaultOpenAIUrl(finalConfig.url) && !hasApiKey(finalConfig.apiKey)) {
+            throw new MissingApiKeyError("OpenAI");
         }
 
         try {

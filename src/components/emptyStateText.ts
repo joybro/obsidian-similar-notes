@@ -13,6 +13,7 @@ export type EmptyReason =
     | { kind: "search-failed" }
     | { kind: "model-download-failed" }
     | { kind: "model-load-failed" }
+    | { kind: "needs-api-key"; provider: "OpenAI" | "Gemini" }
     | { kind: "below-threshold"; threshold: number }
     | { kind: "indexing"; remaining: number }
     | { kind: "none" };
@@ -48,6 +49,8 @@ export function emptyStateText(reason: EmptyReason | undefined): string {
             return "Couldn't download the model. Check your connection, then reopen the note.";
         case "model-load-failed":
             return "Couldn't load the model. Check the model in Settings.";
+        case "needs-api-key":
+            return `Add your ${reason.provider} API key in Settings to see similar notes.`;
         case "below-threshold":
             return `No notes above the minimum similarity (${reason.threshold.toFixed(2)}).`;
         case "indexing": {
