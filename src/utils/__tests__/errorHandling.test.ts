@@ -5,6 +5,7 @@ import {
     isNetworkError,
     TRANSFORMERS_ERROR_PATTERNS,
 } from "../errorHandling";
+import { MissingApiKeyError } from "@/domain/service/missingApiKey";
 
 describe("extractUserFriendlyMessage", () => {
     describe("#38: Custom transformers model without ONNX weights", () => {
@@ -144,5 +145,13 @@ describe("describeSearchFailure", () => {
     test("a non-Error value is unknown", () => {
         expect(describeSearchFailure("Failed to generate embedding: 401.")).toBeNull();
         expect(describeSearchFailure(undefined)).toBeNull();
+    });
+});
+
+describe("describeSearchFailure for a missing API key", () => {
+    test.each([["OpenAI"], ["Gemini"]] as const)("%s asks for the key", (provider) => {
+        expect(describeSearchFailure(new MissingApiKeyError(provider))).toBe(
+            `add your ${provider} API key in Settings.`
+        );
     });
 });

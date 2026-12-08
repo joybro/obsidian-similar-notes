@@ -1,5 +1,6 @@
 import { Notice } from "obsidian";
 import { Subject } from "rxjs";
+import { MissingApiKeyError } from "@/domain/service/missingApiKey";
 
 const PLUGIN_NAME = "Similar Notes";
 
@@ -110,6 +111,10 @@ export const GEMINI_ERROR_PATTERNS: ErrorPattern[] = [
  */
 export function describeSearchFailure(error: unknown): string | null {
     if (!(error instanceof Error)) return null;
+    // The model load stopped for a missing key: same cause as the panel line.
+    if (error instanceof MissingApiKeyError) {
+        return `add your ${error.provider} API key in Settings.`;
+    }
     const message = error.message;
 
     const status = /^Failed to generate embeddings?: (?:HTTP )?(\d{3})\b/.exec(message)?.[1];
