@@ -2,9 +2,10 @@ import type { SettingsService } from "@/application/SettingsService";
 import type { SimilarNotesSettings } from "@/application/SettingsService";
 import type { EmbeddingService } from "@/domain/service/EmbeddingService";
 import { Platform } from "obsidian";
-import type { App, ButtonComponent } from "obsidian";
+import type { App, ButtonComponent, Setting } from "obsidian";
 import type MainPlugin from "../main";
 import {
+    applyButtonDescription,
     getApplyButtonBuilder,
     getBuiltinModelSettingBuilders,
 } from "./BuiltinModelSettingsSection";
@@ -48,8 +49,9 @@ export class ModelSettingsSection {
     private tempGeminiApiKey?: string;
     private tempGeminiModel?: string;
 
-    // Apply button reference for direct updates
+    // Apply button and its row, for direct updates as fields are typed
     private applyButton?: ButtonComponent;
+    private applyButtonSetting?: Setting;
 
     constructor(private props: ModelSettingsSectionProps) {
         this.usageStatsSection = new UsageStatsSection({
@@ -372,6 +374,7 @@ export class ModelSettingsSection {
             hasChanges,
             tempModelProvider: this.tempModelProvider,
             onApply: async () => {
+                if (!this.hasModelChanges(settings)) return;
                 await applyModelChanges({
                     plugin: this.props.plugin,
                     settingsService: this.props.settingsService,
@@ -394,8 +397,9 @@ export class ModelSettingsSection {
                     },
                 });
             },
-            onButtonCreated: (button: ButtonComponent) => {
+            onButtonCreated: (button: ButtonComponent, setting: Setting) => {
                 this.applyButton = button;
+                this.applyButtonSetting = setting;
             },
         });
     }
@@ -449,6 +453,7 @@ export class ModelSettingsSection {
                 : "Apply Changes";
 
         this.applyButton.setButtonText(buttonText).setDisabled(!hasChanges);
+        this.applyButtonSetting?.setDesc(applyButtonDescription(hasChanges));
 
         // Update CTA styling
         if (hasChanges) {
