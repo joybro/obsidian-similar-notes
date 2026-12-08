@@ -104,10 +104,18 @@ export function getBuiltinModelSettingBuilders(
 }
 
 interface ApplyButtonProps {
+    /** Initial state only: the caller refreshes the button and the description as fields change. */
     hasChanges: boolean;
     tempModelProvider: "builtin" | "ollama" | "openai" | "gemini" | undefined;
+    /** Called on every click; the caller checks for changes at click time. */
     onApply: () => Promise<void>;
-    onButtonCreated: (button: ButtonComponent) => void;
+    onButtonCreated: (button: ButtonComponent, setting: Setting) => void;
+}
+
+export function applyButtonDescription(hasChanges: boolean): string {
+    return hasChanges
+        ? "Apply the selected model configuration. This will rebuild the similarity index."
+        : "No changes to apply. Modify settings above to enable this button.";
 }
 
 export function getApplyButtonBuilder(props: ApplyButtonProps): SettingRow {
@@ -120,24 +128,20 @@ export function getApplyButtonBuilder(props: ApplyButtonProps): SettingRow {
 
     const buttonText =
         tempModelProvider === "builtin" ? "Load & Apply" : "Apply Changes";
-    const buttonDesc = hasChanges
-        ? "Apply the selected model configuration. This will rebuild the similarity index."
-        : "No changes to apply. Modify settings above to enable this button.";
+    const buttonDesc = applyButtonDescription(hasChanges);
 
     return { name: "Apply model changes", render: (setting) => {
         setting
             .setName("Apply model changes")
             .setDesc(buttonDesc)
             .addButton((button) => {
-                onButtonCreated(button); // Store reference for updates
+                onButtonCreated(button, setting); // Store references for updates
+                // No hasChanges check here: that value is from the last render, and
+                // typing into a field enables the button without a re-render.
                 button
                     .setButtonText(buttonText)
                     .setDisabled(!hasChanges)
-                    .onClick(async () => {
-                        if (hasChanges) {
-                            await onApply();
-                        }
-                    });
+                    .onClick(onApply);
 
                 if (hasChanges) {
                     button.setCta();
