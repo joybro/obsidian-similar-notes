@@ -317,9 +317,12 @@ export function showNoteErrorNotice(notePath: string, error: unknown): void {
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
     const userFriendlyMessage = extractUserFriendlyMessage(errorMessage);
 
-    // Use note path as throttle key to avoid spam for same note
+    // Throttle by the failure, not the note: a provider that refuses every
+    // request fails each note with the same message, and one Notice per note
+    // would cover a large vault in Notices. The failed notes are still counted
+    // as errored and can be retried, so the first note's name is enough here.
     throttledNoticeManager.showThrottled(
-        `note-error:${notePath}`,
+        `note-error:${userFriendlyMessage}`,
         `${PLUGIN_NAME}: Failed to process '${noteName}': ${userFriendlyMessage}`,
         8000
     );

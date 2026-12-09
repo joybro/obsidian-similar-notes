@@ -272,7 +272,10 @@ note change → pollFileChanges (removed from queue)
 
 - All embedding/processing exceptions are caught and routed through the
   attempts machinery; the existing first-failure Notice (`showNoteErrorNotice`)
-  stays, but no longer implies the note will silently retry forever. The
+  stays, but no longer implies the note will silently retry forever. That
+  Notice is throttled by its message, not by note: a provider that refuses
+  every request fails each note with the same message, so the vault shows one
+  Notice a minute for it (naming the first note), not one per note. The
   failure routing (`processChange`'s catch, §5) must own **all** processing
   exceptions — nothing downstream may swallow them, or a note can get stuck
   without ever reaching the attempts machinery.

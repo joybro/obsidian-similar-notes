@@ -164,8 +164,9 @@ export class NoteIndexingService {
         const message = error instanceof Error ? error.message : String(error);
 
         // Surface the failure to the user on its first occurrence. (Throttled
-        // per-path inside showNoteErrorNotice; the durable record is the Errored
-        // list once attempts reach MAX_ATTEMPTS.)
+        // per failure message inside showNoteErrorNotice, so one provider
+        // failure across many notes is one Notice; the durable record is the
+        // Errored list once attempts reach MAX_ATTEMPTS.)
         if (attempts === 1) {
             showNoteErrorNotice(change.path, error);
         }
