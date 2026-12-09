@@ -241,6 +241,16 @@ describe("SimilarNotesViewReact", () => {
             emptyReason: { kind: "model-load-failed" },
             line: "Couldn't load the model. Check the model in Settings.",
         },
+        {
+            viewType: "bottom",
+            emptyReason: { kind: "embedding-failed" },
+            line: "Couldn't analyze this note. Check the model in Settings, then reopen the note.",
+        },
+        {
+            viewType: "sidebar",
+            emptyReason: { kind: "embedding-failed" },
+            line: "Couldn't analyze this note. Check the model in Settings, then reopen the note.",
+        },
     ] as const)(
         "a line that sends the user to Settings offers one Open settings button that opens the plugin's tab: %o",
         async ({ viewType, emptyReason, line }) => {
@@ -310,6 +320,7 @@ describe("SimilarNotesViewReact", () => {
 
     test.each([
         { kind: "model-download-failed" },
+        { kind: "search-failed" },
         { kind: "none" },
         { kind: "unwritten" },
     ] as const)("no other empty line gets the Open settings button: %o", async (emptyReason) => {
