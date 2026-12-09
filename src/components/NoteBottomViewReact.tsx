@@ -277,7 +277,8 @@ const SearchResultsContainer = ({
                     {emptyStateText(emptyReason)}
                 </div>
                 {(emptyReason?.kind === "needs-api-key" ||
-                    emptyReason?.kind === "model-load-failed") && (
+                    emptyReason?.kind === "model-load-failed" ||
+                    emptyReason?.kind === "embedding-failed") && (
                     // The only way past these lines is in Settings, outside the
                     // panel, so they get a button, not just words
                     // (panel-empty-states spec).
