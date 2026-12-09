@@ -273,9 +273,16 @@ note change → pollFileChanges (removed from queue)
 - All embedding/processing exceptions are caught and routed through the
   attempts machinery; the existing first-failure Notice (`showNoteErrorNotice`)
   stays, but no longer implies the note will silently retry forever. That
-  Notice is throttled by its message, not by note: a provider that refuses
-  every request fails each note with the same message, so the vault shows one
-  Notice a minute for it (naming the first note), not one per note. The
+  Notice is throttled by its reason, not by note: a provider that refuses
+  every request fails each note with the same reason, so the vault shows one
+  Notice a minute for it, not one per note. With one failed note the Notice
+  names it (`Failed to process '<note>': <reason>`); when another note fails
+  with the same reason while it is up, it changes to `Couldn't index N notes:
+  <reason>`, and notes that fail after it closed are counted in the next
+  Notice once the minute is over. `<reason>` (`describeIndexFailure`) is a
+  known cause from the error pattern table or the search failure causes, else
+  `Check the model in Settings.` with the HTTP status when there is one; never
+  the raw error, which can carry a whole JSON response body. The
   failure routing (`processChange`'s catch, §5) must own **all** processing
   exceptions — nothing downstream may swallow them, or a note can get stuck
   without ever reaching the attempts machinery.
