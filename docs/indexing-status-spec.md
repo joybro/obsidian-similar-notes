@@ -282,7 +282,10 @@ note change → pollFileChanges (removed from queue)
   Notice once the minute is over. `<reason>` (`describeIndexFailure`) is a
   known cause from the error pattern table or the search failure causes, else
   `Check the model in Settings.` with the HTTP status when there is one; never
-  the raw error, which can carry a whole JSON response body. The
+  the raw error, which can carry a whole JSON response body. The model load
+  failure Notice and the provider runtime Notice (`handleEmbeddingLoadError`,
+  `handleEmbeddingRuntimeError`) give their reason by the same function, with
+  the provider's own patterns (e.g. missing ONNX weights) checked first. The
   failure routing (`processChange`'s catch, §5) must own **all** processing
   exceptions — nothing downstream may swallow them, or a note can get stuck
   without ever reaching the attempts machinery.

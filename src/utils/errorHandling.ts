@@ -218,10 +218,9 @@ export function handleEmbeddingLoadError(
     error: unknown,
     config: ErrorHandlerConfig
 ): never {
-    const errorMessage = error instanceof Error ? error.message : "Unknown error occurred";
-
-    const userFriendlyMessage = extractUserFriendlyMessage(
-        errorMessage,
+    // Never the raw error: a provider's answer can be a whole JSON body.
+    const userFriendlyMessage = describeIndexFailure(
+        error,
         config.customPatterns
     );
 
@@ -281,10 +280,9 @@ export function handleEmbeddingRuntimeError(
     error: unknown,
     config: ErrorHandlerConfig
 ): void {
-    const errorMessage = error instanceof Error ? error.message : "Unknown error occurred";
-
-    const userFriendlyMessage = extractUserFriendlyMessage(
-        errorMessage,
+    // Never the raw error: a provider's answer can be a whole JSON body.
+    const userFriendlyMessage = describeIndexFailure(
+        error,
         config.customPatterns
     );
 
@@ -312,14 +310,19 @@ const NOTE_FAILURE_NOTICE_DURATION = 8000;
 const NOTE_FAILURE_COOLDOWN = 60000; // 1 minute
 
 /**
- * The reason a note failed to index, for the user: a known cause from the
- * pattern table or describeSearchFailure, else a general pointer to the model
- * settings with the HTTP status when there is one. Never the raw error, which
+ * The reason an embedding call failed, for the user (note indexing, model
+ * load and runtime Notices): a known cause from the pattern table (with the
+ * provider's own patterns first) or describeSearchFailure, else a general
+ * pointer to the model settings with the HTTP status when there is one. Never the raw error, which
  * can carry a whole JSON response body (the raw error stays in the console).
  */
-export function describeIndexFailure(error: unknown): string {
+export function describeIndexFailure(
+    error: unknown,
+    customPatterns: ErrorPattern[] = []
+): string {
     const message = error instanceof Error ? error.message : String(error);
     const allPatterns = [
+        ...customPatterns,
         ...GPU_ERROR_PATTERNS,
         ...NETWORK_ERROR_PATTERNS,
         ...OLLAMA_ERROR_PATTERNS,
