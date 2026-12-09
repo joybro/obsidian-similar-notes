@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 -   **"Couldn't load the model" has an Open settings button too**: when the model fails to load, the panel line "Couldn't load the model. Check the model in Settings." now has the same "Open settings" button as the missing API key line, opening the plugin's settings tab. The button leaves with the line once the next model load starts.
+-   **"Couldn't analyze this note" has an Open settings button too**: when analyzing the open note fails, the panel line "Couldn't analyze this note. Check the model in Settings, then reopen the note." now has the same "Open settings" button, opening the plugin's settings tab.
 
 ### Fixed
 
