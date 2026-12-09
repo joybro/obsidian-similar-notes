@@ -308,22 +308,107 @@ function extractNoteName(notePath: string): string {
     return parts[parts.length - 1];
 }
 
+const NOTE_FAILURE_NOTICE_DURATION = 8000;
+const NOTE_FAILURE_COOLDOWN = 60000; // 1 minute
+
 /**
- * Show a throttled error notice for note processing failures
- * Includes the note name for easy identification
+ * The reason a note failed to index, for the user: a known cause from the
+ * pattern table or describeSearchFailure, else a general pointer to the model
+ * settings with the HTTP status when there is one. Never the raw error, which
+ * can carry a whole JSON response body (the raw error stays in the console).
+ */
+export function describeIndexFailure(error: unknown): string {
+    const message = error instanceof Error ? error.message : String(error);
+    const allPatterns = [
+        ...GPU_ERROR_PATTERNS,
+        ...NETWORK_ERROR_PATTERNS,
+        ...OLLAMA_ERROR_PATTERNS,
+        ...GEMINI_ERROR_PATTERNS,
+    ];
+    for (const pattern of allPatterns) {
+        if (pattern.patterns.some((text) => message.includes(text))) {
+            return pattern.message;
+        }
+    }
+    const cause = describeSearchFailure(error);
+    if (cause) return cause;
+    const status = /^Failed to generate embeddings?: (?:HTTP )?(\d{3})\b/.exec(message)?.[1];
+    return status
+        ? `HTTP ${status}. Check the model in Settings.`
+        : "Check the model in Settings.";
+}
+
+interface NoteFailureWindow {
+    shownAt: number;
+    notice: Notice;
+    /** Notes the visible Notice speaks for. */
+    notes: Set<string>;
+    /** Notes that failed after the Notice closed, inside the cooldown. */
+    pending: Set<string>;
+}
+
+/**
+ * One Notice per failure reason a minute, however many notes fail with it.
+ *
+ * A provider that refuses every request fails each note with the same reason.
+ * The first note's Notice names it; when another note fails with the same
+ * reason while that Notice is still up, the Notice changes to a count
+ * ("Couldn't index N notes") so it does not read as one note's problem. Notes
+ * that fail after it closed are carried into the next Notice's count once the
+ * cooldown ends. The panel line and status bar keep saying it meanwhile, and
+ * the failed notes are counted as errored and can be retried.
+ */
+class NoteFailureNotices {
+    private windows = new Map<string, NoteFailureWindow>();
+
+    show(notePath: string, reason: string): void {
+        const now = Date.now();
+        const current = this.windows.get(reason);
+
+        if (current && now - current.shownAt <= NOTE_FAILURE_COOLDOWN) {
+            if (current.notes.has(notePath)) return;
+            if (now - current.shownAt < NOTE_FAILURE_NOTICE_DURATION) {
+                current.notes.add(notePath);
+                current.notice.setMessage(
+                    noteFailureText(current.notes, reason)
+                );
+            } else {
+                current.pending.add(notePath);
+            }
+            return;
+        }
+
+        const notes = new Set([...(current?.pending ?? []), notePath]);
+        this.windows.set(reason, {
+            shownAt: now,
+            notice: new Notice(
+                noteFailureText(notes, reason),
+                NOTE_FAILURE_NOTICE_DURATION
+            ),
+            notes,
+            pending: new Set(),
+        });
+    }
+
+    reset(): void {
+        this.windows.clear();
+    }
+}
+
+function noteFailureText(notes: Set<string>, reason: string): string {
+    if (notes.size === 1) {
+        const [notePath] = notes;
+        return `${PLUGIN_NAME}: Failed to process '${extractNoteName(notePath)}': ${reason}`;
+    }
+    return `${PLUGIN_NAME}: Couldn't index ${notes.size} notes: ${reason}`;
+}
+
+export const noteFailureNotices = new NoteFailureNotices();
+
+/**
+ * Show the failure notice for a note that failed to index (see
+ * NoteFailureNotices for how failures across notes share one Notice).
  */
 export function showNoteErrorNotice(notePath: string, error: unknown): void {
-    const noteName = extractNoteName(notePath);
-    const errorMessage = error instanceof Error ? error.message : "Unknown error";
-    const userFriendlyMessage = extractUserFriendlyMessage(errorMessage);
-
-    // Throttle by the failure, not the note: a provider that refuses every
-    // request fails each note with the same message, and one Notice per note
-    // would cover a large vault in Notices. The failed notes are still counted
-    // as errored and can be retried, so the first note's name is enough here.
-    throttledNoticeManager.showThrottled(
-        `note-error:${userFriendlyMessage}`,
-        `${PLUGIN_NAME}: Failed to process '${noteName}': ${userFriendlyMessage}`,
-        8000
-    );
+    noteFailureNotices.show(notePath, describeIndexFailure(error));
 }
