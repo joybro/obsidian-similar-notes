@@ -173,13 +173,13 @@ beforeEach(() => {
 // So a note is either stored whole or routed to retry/Errored, never marked
 // processed with rows missing.
 describe("provider batch integrity: a note is stored whole or fails visibly", () => {
-    // Known bug: OpenAIClient.embedTexts (and GeminiClient.embedTexts) do not
-    // check the embedding count against the input count, as OllamaClient
-    // does. The missing vectors become chunks without an embedding, which
-    // OramaDatabase.putMulti skips with a log line, and the note is marked
-    // processed. Observed as plain test: storedWhole false, processed 1,
+    // OpenAIClient.embedTexts (and GeminiClient.embedTexts) do not check the
+    // embedding count against the input count, as OllamaClient does. The
+    // missing vectors become chunks without an embedding, which
+    // OramaDatabase.putMulti now rejects, so the note fails visibly. Before
+    // that it skipped them with a log line: storedWhole false, processed 1,
     // failedVisibly false.
-    test.fails(
+    test(
         "OpenAI-compatible server answering a batch with fewer embeddings than inputs",
         async () => {
             serve((body) => {
@@ -204,11 +204,10 @@ describe("provider batch integrity: a note is stored whole or fails visibly", ()
         }
     );
 
-    // Known bug: OramaDatabase.putMulti drops chunks whose vector length does
-    // not match the index instead of throwing, so the note is marked
-    // processed with no rows. Observed as plain test: storedRows 0,
-    // markedProcessed 1, failedVisibly false.
-    test.fails(
+    // OramaDatabase.putMulti used to drop chunks whose vector length did not
+    // match the index instead of throwing: storedRows 0, markedProcessed 1,
+    // failedVisibly false.
+    test(
         "OpenAI-compatible server whose vector size changed after the model was loaded",
         async () => {
             let dim = 4;

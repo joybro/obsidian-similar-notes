@@ -148,14 +148,19 @@ export class OramaWorker {
             throw new Error("Database not loaded");
         }
 
-        // Filter out invalid chunks
-        const validChunks = chunks.filter(chunk => {
-            const isValid = this.isValidChunk(chunk);
-            if (!isValid) {
-                log.error(`Skipping invalid chunk: ${chunk.path} (chunk ${chunk.chunkIndex})`);
-            }
-            return isValid;
-        });
+        // Reject the whole batch on any invalid chunk, before writing a row.
+        // Skipping them (the old behavior) let a note whose provider returned
+        // too few or wrong-sized vectors be marked processed with rows missing
+        // (indexing-status spec §6: nothing downstream may swallow a failure).
+        const invalid = chunks.filter((chunk) => !this.isValidChunk(chunk));
+        if (invalid.length > 0) {
+            // No note path in the message: describeIndexFailure matches loose
+            // substrings, and a folder name must not pick the shown reason.
+            throw new Error(
+                `Embedding batch invalid: ${invalid.length} of ${chunks.length} chunks have no vector or a vector size other than ${this.vectorSize}`
+            );
+        }
+        const validChunks = chunks;
 
         if (validChunks.length === 0) {
             log.warn("No valid chunks to insert");
