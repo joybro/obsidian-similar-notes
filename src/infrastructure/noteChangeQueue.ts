@@ -365,8 +365,22 @@ export class NoteChangeQueue {
      * restarts before the hash store is updated.
      */
     pollFileChanges(maxCount: number): NoteChange[] {
-        const changes = this.queue.slice(0, maxCount);
-        this.queue = this.queue.slice(maxCount);
+        // A batch may be processed in parallel, so two changes that touch the
+        // same path (e.g. a queued delete and a re-create of that path, or a
+        // rename source and a new note at that source) must never share one:
+        // they would race on the same rows and hash. Stop the batch at the
+        // first change whose paths are already taken, keeping queue order.
+        const taken = new Set<string>();
+        let count = 0;
+        for (const change of this.queue) {
+            if (count >= maxCount) break;
+            const paths = change.oldPath ? [change.path, change.oldPath] : [change.path];
+            if (paths.some((path) => taken.has(path))) break;
+            paths.forEach((path) => taken.add(path));
+            count++;
+        }
+        const changes = this.queue.slice(0, count);
+        this.queue = this.queue.slice(count);
         return changes;
     }
 
@@ -470,6 +484,16 @@ export class NoteChangeQueue {
                 // Check if existing indexed file needs update
                 const storedMtime = this.mTimeStore.getMTime(filePath);
                 if (storedMtime !== mtime) {
+                    // An indexed note whose later edit errored keeps its old
+                    // mtime and stale embedding. Same rule as above: unchanged
+                    // since the error -> do not re-crash on it every launch.
+                    const errored = this.erroredNoteStore.get(filePath);
+                    if (errored) {
+                        if (errored.mtime === mtime) {
+                            continue;
+                        }
+                        void this.erroredNoteStore.delete(filePath);
+                    }
                     toUpdate.push({ path: filePath, mtime });
                 }
             }

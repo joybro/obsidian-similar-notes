@@ -680,7 +680,8 @@ describe("FileChangeQueue", () => {
                 mockVault as unknown as Vault,
                 mockMetadataCache,
                 mockMTimeStore,
-                mockSettingsService
+                mockSettingsService,
+                mockErroredStore
             );
             await fileChangeQueue.initialize();
             let changes = fileChangeQueue.pollFileChanges(5);
@@ -692,7 +693,8 @@ describe("FileChangeQueue", () => {
                 mockVault as unknown as Vault,
                 mockMetadataCache,
                 mockMTimeStore,
-                mockSettingsService
+                mockSettingsService,
+                mockErroredStore
             );
             await fileChangeQueue.initialize();
             // the queue should have changes from the previous run
