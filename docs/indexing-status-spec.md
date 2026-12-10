@@ -169,6 +169,11 @@ In `analyzeSyncNeeds`, before adding a non-indexed file to `toAdd`:
   is what breaks the "re-crash every launch" loop (#45).
 - If it's in the ErroredNoteStore but the vault mtime differs → it was edited
   offline → **clear from ErroredNoteStore** and add to `toAdd`.
+- The same two rules apply to an **already-indexed** file whose vault mtime
+  differs from its stored mtime (the stale-embedding case above: the stored
+  mtime is from before the failing edit): unchanged since the error → skip
+  `toUpdate`; edited since → clear the entry and add to `toUpdate`. Without
+  this the previously-indexed errored note re-crashed every launch.
 
 `NoteChangeQueue` gains an `ErroredNoteStore` dependency (constructor), same
 as it already takes `IndexedNoteMTimeStore`.

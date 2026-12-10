@@ -91,3 +91,6 @@ results fresh under the newer stat and serve them indefinitely.
 
 Existing cross-note parallelism remains unchanged. Queue debouncing normally
 prevents same-path overlap; adding a per-path lock is outside this change.
+(Later: a delete followed by a create of the same path is not debounced, so
+polling now keeps same-path changes out of one batch; see
+`indexing-wakeup-spec.md` §2.)
