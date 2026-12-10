@@ -294,6 +294,12 @@ note change → pollFileChanges (removed from queue)
   failure routing (`processChange`'s catch, §5) must own **all** processing
   exceptions — nothing downstream may swallow them, or a note can get stuck
   without ever reaching the attempts machinery.
+- The chunk store is part of that rule. `OramaDatabase.putMulti` rejects the
+  whole batch, before writing any row, when a chunk has no embedding or a vector
+  whose length differs from the index (a provider answering with fewer vectors
+  than inputs, or a different model served under the same name). Skipping those
+  chunks instead marked the note processed with rows missing, so it looked
+  Indexed while it was absent from results.
 - ErroredNoteStore writes are awaited; a failure to persist an errored entry
   logs but does not crash the loop.
 
