@@ -27,6 +27,8 @@ All notable changes to this project will be documented in this file.
 
 -   **A note that keeps failing after an edit is not retried on every launch**: when an indexed note's later edit failed three times, it was counted as errored but indexed again at every Obsidian start, failing the same way each time. Like a note that never indexed, it now waits until it is edited again or "Retry errored notes" is run, and keeps its earlier search results in the meantime.
 
+-   **A note is no longer marked indexed when the embedding server answers with the wrong vectors**: when an OpenAI-compatible or Gemini server answered a note with fewer vectors than sections, or with vectors of a different size than the loaded model (for example another model now served under the same name), the note's sections were dropped without a notice or an errored entry, so the note looked indexed but never appeared in similar notes. Such a note now fails like any other indexing error: it shows the "Failed to process '<note>': Check the model in Settings." notice, is retried, and is counted as errored if it keeps failing.
+
 ## [1.9.1] - 2026-12-06
 
 ### Fixed
