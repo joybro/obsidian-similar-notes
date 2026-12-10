@@ -18,6 +18,10 @@ The one-second idle/error poll remains a fallback. While a pass is active,
 notifications do not start another pass: the existing drain loop picks up
 the work after the pass completes. Provider concurrency remains one for
 local inference and five for providers supporting parallel processing.
+A batch never holds two changes for the same path (a rename's old path
+counts too): polling stops at the first change whose path is already in the
+batch, so a queued delete and a re-create of that path, which debouncing does
+not merge, run one after another instead of racing on the same rows and hash.
 
 ## 3. Lifecycle
 

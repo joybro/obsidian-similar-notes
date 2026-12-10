@@ -217,18 +217,23 @@ export class OramaWorker {
             throw new Error("Database not loaded");
         }
         const pathHash = await this.calculatePathHash(path);
-        const results = await search(this.db, {
-            term: pathHash,
-            properties: ["pathHash"],
-            exact: true,
-            limit: 100,
-        });
 
-        // Remove from Orama
-        if (results.hits.length > 0) {
+        // Remove from Orama. A search returns at most `limit` hits, and a long
+        // note can have more chunks than that: repeat until none are left.
+        for (;;) {
+            const results = await search(this.db, {
+                term: pathHash,
+                properties: ["pathHash"],
+                exact: true,
+                limit: 100,
+            });
+            if (results.hits.length === 0) break;
+            let removed = 0;
             for (const hit of results.hits) {
-                await remove(this.db, hit.id);
+                if (await remove(this.db, hit.id)) removed++;
             }
+            // Guard against a hit that cannot be removed looping forever.
+            if (removed === 0) break;
         }
 
         // Remove from IndexedDB
