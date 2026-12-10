@@ -76,10 +76,37 @@ another.
 
 ```
 chunkSize = min( SEMANTIC_CHUNK_TOKENS,  getMaxTokens() )
-                 └─ retrieval granularity  └─ model/transport ceiling (never exceed)
+                 └─ retrieval granularity  └─ model/transport ceiling (bounds chunk text)
 ```
 
 with **`SEMANTIC_CHUNK_TOKENS = 512`**.
+
+### Chunk 0 and its title prefix
+
+The ceiling bounds each chunk's own text, measured without the title. Chunk 0 is
+embedded as `${title}\n\n${content}` (`NoteIndexingService`), so its embedding
+input can exceed `getMaxTokens()` by the title prefix when chunk 0 is nearly full.
+This is accepted, not a bug: every provider that can hit it truncates the tail
+instead of rejecting the input, so the cost is the last few words of chunk 0
+weighing less in its vector.
+
+- Built-in (transformers.js): the feature-extraction pipeline tokenizes with
+  `truncation: true` at the tokenizer's `model_max_length`. Measured with
+  `all-MiniLM-L6-v2` (limit 512): a 523-token input embeds without error, and its
+  vector matches the vector of the same text cut to 512 tokens (cosine 0.9999;
+  the same text without the title gives 0.992). `paraphrase-multilingual-MiniLM-L12-v2`
+  (limit 512) cuts a 528-token input to 512 the same way.
+- Ollama: `getMaxTokens()` is capped at half the model's context, so the prefix
+  overflows only if the title alone is longer than half the context, and
+  `/api/embed` runs with `truncate: true` as the backstop.
+- OpenAI and Gemini: the ceiling (8191 / 2048) is far above the 512 target, so a
+  title prefix does not reach it. An OpenAI-compatible server configured with a
+  max-token value at or below 512 is not measured.
+
+Fitting the prefix inside the ceiling (shrinking chunk 0, or trimming the title
+only when it overflows) would change chunk boundaries or embedded text, which
+needs a re-index (markdown-splitter spec); it is not worth that for a tail that
+is truncated anyway. `embeddingInputLimit.test.ts` pins this behavior.
 
 - For large-context models (bge-m3, OpenAI, Gemini) the semantic target binds, so
   chunks are now ~512 units regardless of an 8 K context — finer, focused vectors.

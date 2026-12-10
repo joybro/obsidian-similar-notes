@@ -5,9 +5,10 @@ import { MarkdownNoteChunkingService } from "@/infrastructure/MarkdownNoteChunki
 import type { NoteChange } from "@/infrastructure/noteChangeQueue";
 
 // semantic-chunk-size spec: chunkSize = min(SEMANTIC_CHUNK_TOKENS, getMaxTokens())
-// so that no embedding input exceeds what the model can embed. Chunk 0 is sent
-// with the title prefixed (`${title}\n\n${content}`); this checks the text
-// actually handed to embedTexts, not the chunk alone.
+// bounds each chunk's own text. Chunk 0 is then sent with the title prefixed
+// (`${title}\n\n${content}`), so its embedding input may exceed getMaxTokens()
+// by the prefix; the provider truncates that tail (spec: "Chunk 0 and its
+// title prefix"). This pins both halves against the text handed to embedTexts.
 
 const MAX_TOKENS = 200;
 
@@ -77,31 +78,28 @@ function makeWorld(path: string, content: string) {
     return { chunking, embedded, process };
 }
 
-describe("embedding inputs stay within the model limit", () => {
-    // Known gap, not fixed yet: the chunker sizes chunk 0 without the title
-    // prefix, so the prefixed text sent to embedTexts can exceed
-    // getMaxTokens(). Fixing it changes chunk boundaries or embedded
-    // text, which needs a re-index decision (markdown-splitter spec). Flip to
-    // `test` when fixed.
-    test.fails("chunk 0 with its title prefix does not exceed getMaxTokens", async () => {
-        // One paragraph just under the chunk size: the splitter keeps it as a
-        // single chunk of 189 tokens, inside the 200-token limit on its own.
-        const body = ("word ".repeat(38)).trim(); // 189 chars
-        const { chunking, embedded, process } = makeWorld(
-            "A fairly long note title.md",
-            body
-        );
+describe("embedding inputs vs the model limit", () => {
+    test("chunks stay within getMaxTokens; chunk 0 exceeds it only by its title prefix", async () => {
+        // ~300 tokens: more than one chunk at the 200-token limit, so the cap
+        // binds (a chunker that ignored getMaxTokens would emit one chunk).
+        const body = ("word ".repeat(60)).trim(); // 299 chars
+        const title = "A fairly long note title";
+        const { chunking, embedded, process } = makeWorld(`${title}.md`, body);
         await chunking.init();
-        await process({
-            path: "A fairly long note title.md",
-            reason: "new",
-            mtime: 1,
-        });
+        await process({ path: `${title}.md`, reason: "new", mtime: 1 });
 
         expect(embedded).toHaveLength(1);
-        const lengths = embedded[0].map((t) => t.length);
-        for (const len of lengths) {
-            expect(len).toBeLessThanOrEqual(MAX_TOKENS);
+        const prefix = `${title}\n\n`;
+        // Chunk inputs plus the title vector, which rides last in the batch.
+        const inputs = embedded[0];
+        expect(inputs.length).toBeGreaterThanOrEqual(3);
+        expect(inputs[inputs.length - 1]).toBe(title);
+        const chunkInputs = inputs.slice(0, -1);
+        expect(chunkInputs[0].startsWith(prefix)).toBe(true);
+        const contents = [chunkInputs[0].slice(prefix.length), ...chunkInputs.slice(1)];
+        for (const c of contents) {
+            expect(c.length).toBeLessThanOrEqual(MAX_TOKENS);
         }
+        expect(chunkInputs[0].length).toBeLessThanOrEqual(MAX_TOKENS + prefix.length);
     });
 });
