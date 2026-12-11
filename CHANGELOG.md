@@ -37,7 +37,7 @@ All notable changes to this project will be documented in this file.
 
 -   **Semantic search shows the results of the query in the box**: with a slow embedding server, a search for an earlier query that answered after a newer one replaced the newer query's results and stayed there, so the list no longer matched what you had typed. Erasing the query below three characters while a search was running also filled the list under the "Type at least 3 characters to search" hint. Late answers for an earlier query are now dropped.
 
--   **Insert as link in a note shown in reading view explains why nothing happened**: with the target note in reading view, Alt+Enter or Alt+click in semantic search added no link and showed no notice. It now shows the same "open a note in edit mode to insert a link" notice as when no note is open, like the panel's Link button.
+-   **Insert as link in a note shown in reading view explains why nothing happened**: with the target note in reading view, Alt+Enter or Alt+click in semantic search added no link and showed no notice. It now shows the same "open a note in edit mode to insert a link" notice as when no note is open.
 
 ## [1.9.1] - 2026-12-06
 
