@@ -29,6 +29,10 @@ All notable changes to this project will be documented in this file.
 
 -   **A note is no longer marked indexed when the embedding server answers with the wrong vectors**: when an OpenAI-compatible or Gemini server answered a note with fewer vectors than sections, or with vectors of a different size than the loaded model (for example another model now served under the same name), the note's sections were dropped without a notice or an errored entry, so the note looked indexed but never appeared in similar notes. Such a note now fails like any other indexing error: it shows the "Failed to process '<note>': Check the model in Settings." notice, is retried, and is counted as errored if it keeps failing.
 
+-   **Apply Changes with the same model now uses the new server URL**: with an OpenAI-compatible server already loaded, applying only a new server URL reindexed every note through the previous server. Applying a new server URL, API key or max tokens for the same model (OpenAI-compatible, Ollama or Gemini) now reconnects with them before the reindex.
+
+-   **Indexing no longer stops after a model change that failed to load**: switching to a model with a different vector size while it could not be loaded (for example the server was not running), and then loading it on the next start, left the index empty with no notice, and no note was sent to the new model. The plugin now discards the old index on that start and indexes every note with the new model.
+
 ## [1.9.1] - 2026-12-06
 
 ### Fixed
