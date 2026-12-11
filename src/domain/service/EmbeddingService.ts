@@ -41,35 +41,10 @@ export class EmbeddingService {
     async switchProvider(settings: SimilarNotesSettings): Promise<void> {
         const newProviderType = settings.modelProvider;
 
-        // If same provider type and model, check if GPU settings changed for builtin provider
-        if (
-            this.currentProviderType === newProviderType &&
-            this.provider?.isModelLoaded()
-        ) {
-            const currentModelId = this.provider.getCurrentModelId();
-            const targetModelId =
-                newProviderType === "builtin"
-                    ? settings.modelId
-                    : newProviderType === "ollama"
-                        ? settings.ollamaModel
-                        : newProviderType === "openai"
-                            ? settings.openaiModel
-                            : settings.geminiModel;
-
-            if (currentModelId === targetModelId) {
-                // For builtin provider, GPU settings change requires reload
-                if (newProviderType === "builtin") {
-                    log.info(
-                        "Same model but GPU settings may have changed, continuing with provider switch"
-                    );
-                } else {
-                    log.info(
-                        "Same provider and model already loaded, skipping switch"
-                    );
-                    return;
-                }
-            }
-        }
+        // Always rebuild the provider. switchProvider runs only on start,
+        // Apply and model reload; an Apply with the same model can still
+        // carry a new URL, API key, max tokens or GPU setting, and the
+        // reindex that follows must use them (model-apply-confirmation-spec).
 
         // Dispose current provider
         if (this.provider) {

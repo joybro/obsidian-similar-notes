@@ -462,18 +462,12 @@ export default class MainPlugin extends Plugin {
         const oldDbPath = `${this.app.vault.configDir}/${dbFileName}`;
         await migrateDataFile(this.app.vault.adapter, oldDbPath, dbPath);
 
-        if (firstTime) {
-            await this.noteChunkRepository.init(
-                vectorSize,
-                vaultId,
-                true // loadExistingData
-            );
-        } else {
-            await this.noteChunkRepository.init(
-                vectorSize,
-                vaultId,
-                false // loadExistingData - reindex from scratch
-            );
+        // Start keeps the stored index; a reindex starts empty. An index of
+        // another vector size (a model change whose load failed) is
+        // discarded on open, and then every note is indexed again.
+        const loaded = await this.noteChunkRepository.init(vectorSize, vaultId, firstTime);
+        if (!loaded) {
+            if (firstTime) await this.indexedNotesMTimeStore.clear();
             logRejection(this.noteChangeQueue.enqueueAllNotes(), "queue all notes for reindex");
         }
 

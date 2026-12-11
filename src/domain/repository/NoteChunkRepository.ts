@@ -6,7 +6,12 @@ export interface NoteChunkRepository {
      * Sets the log level for the repository
      */
     setLogLevel?(level: LogLevelDesc): void;
-    init(vectorSize: number, vaultId: string, loadExistingData: boolean): Promise<void>;
+    /**
+     * Opens the index. Resolves true when stored chunks were loaded; false
+     * when it starts empty (a reindex, or stored vectors of another size
+     * were discarded), so the caller must queue every note.
+     */
+    init(vectorSize: number, vaultId: string, loadExistingData: boolean): Promise<boolean>;
 
     /**
      * Puts a NoteChunk.
