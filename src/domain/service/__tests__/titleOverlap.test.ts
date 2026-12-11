@@ -23,6 +23,11 @@ describe("titleOverlap (title-vector spec: title overlap bonus)", () => {
         expect(titleOverlap("a b", "a b c")).toBe(0);
         expect(titleOverlap("", "anything")).toBe(0);
     });
+
+    it("keeps combining marks inside the word", () => {
+        expect(titleOverlap("किताब", "किताब सूची")).toBe(1);
+        expect(titleOverlap("किताब", "पुस्तक")).toBe(0);
+    });
 });
 
 function row(path: string, chunkIndex: number, content: string): NoteChunk {
@@ -59,6 +64,24 @@ describe("TextSearchService title overlap bonus", () => {
         expect(similarNotes.map((n) => n.path)).toEqual(["6. 루프.md", "0. 절대 규칙.md"]);
         expect(similarNotes[0].similarity).toBe(0.77);
         expect(similarNotes[1].similarity).toBe(0.83);
+    });
+
+    it("boosts a title sharing the query's characters in a script with combining vowel signs (Hindi)", async () => {
+        // "किताब" (book) is क ि त ा ब: the vowel signs are combining marks, part
+        // of the word, not punctuation. "पुस्तक" also means book.
+        const other = row("पुस्तक.md", -1, "पुस्तक");
+        const own = row("किताब सूची.md", -1, "किताब सूची");
+        const service = serviceWith(
+            [
+                { chunk: other, score: 0.8 },
+                { chunk: own, score: 0.77 },
+            ],
+            [row("पुस्तक.md", 0, "body a"), row("किताब सूची.md", 0, "body b")]
+        );
+
+        const { similarNotes } = await service.findSimilarNotesFromText("किताब");
+
+        expect(similarNotes.map((n) => n.path)).toEqual(["किताब सूची.md", "पुस्तक.md"]);
     });
 
     it("does not boost body rows", async () => {
