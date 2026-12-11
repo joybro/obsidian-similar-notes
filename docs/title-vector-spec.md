@@ -57,7 +57,10 @@ Helpers: `TITLE_CHUNK_INDEX`, `isTitleChunk`, `titleFromPath` and
   ranking key is its similarity plus `0.1 × overlap`, where `overlap` is the
   share of the query's character bigrams (taken inside each word, after
   lowercasing and turning punctuation into spaces; words of one character
-  are skipped) that also occur in the title. Body rows keep their plain
+  are skipped) that also occur in the title. Combining marks (Unicode
+  category M, such as Devanagari vowel signs) are part of the word, not
+  punctuation: removing them cut a word like "किताब" into one-letter pieces
+  with no bigrams, so such titles never got the bonus. Body rows keep their plain
   similarity. Results are grouped and sorted by this key, but the score shown
   to the user stays the plain similarity of the winning row. The bonus only
   reorders the candidates the vector search already returned (`limit * 3`

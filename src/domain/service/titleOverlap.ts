@@ -9,7 +9,9 @@ export const TITLE_OVERLAP_WEIGHT = 0.1;
 function words(text: string): string[] {
     return text
         .toLowerCase()
-        .replace(/[^\p{L}\p{N} ]/gu, " ")
+        // Combining marks (\p{M}, e.g. Devanagari vowel signs) belong to the
+        // word; dropping them would cut such words into one-letter pieces.
+        .replace(/[^\p{L}\p{M}\p{N} ]/gu, " ")
         .split(/\s+/)
         .filter((w) => w.length > 1);
 }
