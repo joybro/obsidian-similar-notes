@@ -79,6 +79,7 @@ Obsidian CLI (`CLAUDE.md` § Manual Verification), and each pair is marked
   - 행동: type, move selection, open, create a note from the query
   - 오류에서 (error-search): Notice "Similar Notes: search failed. Check your model settings and try again." (or, when describeSearchFailure knows the cause, "Similar Notes: search failed: <cause>"; a status alone names only what it means: 401 authentication, 403 refused access, 404 model or API address, 429 usage limit; the key, the model alone, or "wait and retry" only when the response body says so; never the raw error) once per open modal (again after a search succeeds or on reopen, never a global cooldown), the modal stays open; edit the query or close. empty-no-results does not show for a query whose search failed
   - empty-no-results shows only after the search for the current query has finished; while a newer query waits for its search, the previous results (or nothing) stay
+  - results always belong to the query in the box: an earlier query's search that answers after a newer query was searched, or after the query was cut below the minimum length, is dropped (no results, notice or empty line from it)
   - → search-modal (back): Esc
   - → sidebar (back): Esc when opened from the sidebar button; focus returns to that button
 

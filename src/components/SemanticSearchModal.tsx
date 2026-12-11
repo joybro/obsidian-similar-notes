@@ -138,12 +138,18 @@ function useSemanticSearch(textSearchService: TextSearchService) {
     // succeeds. No global cooldown: reopening after a settings change must be
     // able to say it again.
     const failureNoticeShownRef = useRef(false);
+    // Each search started (or a query cut below the minimum) takes a new id.
+    // Only the latest one may touch the state: a slower earlier search that
+    // answers last must not replace the results of the query in the box.
+    const latestSearchRef = useRef(0);
 
     const performSearch = useCallback(
         async (searchQuery: string) => {
+            const searchId = ++latestSearchRef.current;
             if (searchQuery.length < MIN_SEARCH_LENGTH) {
                 setResults([]);
                 setTokenWarning(null);
+                setIsSearching(false);
                 return;
             }
 
@@ -151,6 +157,7 @@ function useSemanticSearch(textSearchService: TextSearchService) {
             try {
                 const searchResult =
                     await textSearchService.findSimilarNotesFromText(searchQuery);
+                if (searchId !== latestSearchRef.current) return;
 
                 if (searchResult.isOverLimit) {
                     setTokenWarning(
@@ -165,6 +172,7 @@ function useSemanticSearch(textSearchService: TextSearchService) {
                 failureNoticeShownRef.current = false;
             } catch (error) {
                 console.error("Search error:", error);
+                if (searchId !== latestSearchRef.current) return;
                 setResults([]);
                 // A failed search found nothing out about this query, so it
                 // must not read as "No similar notes found": leave
@@ -175,7 +183,9 @@ function useSemanticSearch(textSearchService: TextSearchService) {
                     new Notice(searchFailureNoticeText(error));
                 }
             } finally {
-                setIsSearching(false);
+                if (searchId === latestSearchRef.current) {
+                    setIsSearching(false);
+                }
             }
         },
         [textSearchService]
