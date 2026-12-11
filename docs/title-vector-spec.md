@@ -115,6 +115,12 @@ change queue with reason `title-backfill`, which embeds only the title. The
 status bar counts them like other queued notes. Full reindex also produces
 them.
 
+Writing the title row replaces the note's rows in one atomic store write
+(`replaceByPath`): if it fails or the app quits mid-write, the note keeps its
+old rows and the backfill fails like any other indexing error. A separate
+remove followed by a write could leave the note with no rows while its stored
+mtime still counted it as indexed.
+
 제목 백필은 상태줄의 대기 수에는 포함하지만, 100개 단위 진행 팝업의
 계산에서는 제외한다. 백필과 일반 변경이 섞이면 팝업은 백필을 제외한
 대기 수만 사용한다. 일반 색인의 기존 임계값과 오류 알림은 유지한다.

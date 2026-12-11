@@ -206,6 +206,30 @@ export class OramaWorker {
     }
 
     /**
+     * Replaces all chunks of a path. The stored write is one transaction and
+     * runs first, so a failure leaves both the store and memory unchanged.
+     */
+    async replaceByPath(path: string, chunks: NoteChunkDTO[]): Promise<void> {
+        if (!this.db) {
+            throw new Error("Database not loaded");
+        }
+        if (chunks.some((chunk) => !this.isValidChunk(chunk))) {
+            throw new Error(
+                `Embedding batch invalid: a chunk has no vector or a vector size other than ${this.vectorSize}`
+            );
+        }
+        const pathHash = await this.calculatePathHash(path);
+        const internalChunks: NoteChunkInternal[] = chunks.map((chunk) => ({
+            ...chunk,
+            pathHash,
+            lastUpdated: Date.now(),
+        }));
+        await this.storage.replaceByPath(path, internalChunks);
+        await this.removeFromMemory(pathHash);
+        await insertMultiple(this.db, internalChunks as Doc[]);
+    }
+
+    /**
      * Validate chunk data before inserting into database
      * Ensures embedding is a non-empty array to prevent schema validation errors
      */
@@ -246,8 +270,16 @@ export class OramaWorker {
         if (!this.db) {
             throw new Error("Database not loaded");
         }
-        const pathHash = await this.calculatePathHash(path);
+        await this.removeFromMemory(await this.calculatePathHash(path));
 
+        // Remove from IndexedDB
+        const removedCount = await this.storage.removeByPath(path);
+
+        return removedCount > 0;
+    }
+
+    private async removeFromMemory(pathHash: string): Promise<void> {
+        if (!this.db) return;
         // Remove from Orama. A search returns at most `limit` hits, and a long
         // note can have more chunks than that: repeat until none are left.
         for (;;) {
@@ -265,11 +297,6 @@ export class OramaWorker {
             // Guard against a hit that cannot be removed looping forever.
             if (removed === 0) break;
         }
-
-        // Remove from IndexedDB
-        const removedCount = await this.storage.removeByPath(path);
-
-        return removedCount > 0;
     }
 
     async renamePath(oldPath: string, newPath: string): Promise<boolean> {

@@ -38,6 +38,9 @@ class InMemoryChunkRepository {
     async put(chunk: NoteChunk) {
         this.rows.push(chunk);
     }
+    async replaceByPath(path: string, chunks: NoteChunk[]) {
+        this.rows = [...this.rows.filter((r) => r.path !== path), ...chunks];
+    }
     async removeByPath(path: string) {
         const before = this.rows.length;
         this.rows = this.rows.filter((r) => r.path !== path);

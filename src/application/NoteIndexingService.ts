@@ -244,8 +244,9 @@ export class NoteIndexingService {
             : existingTitle && existingTitle.content === titleText
                 ? existingTitle.embedding
                 : (await this.embeddingService.embedTexts([titleText]))[0];
-        await this.noteChunkRepository.removeByPath(path);
-        await this.noteChunkRepository.putMulti([
+        // One atomic replace: a remove followed by a failed or interrupted
+        // write left the note with no rows, still recorded as indexed.
+        await this.noteChunkRepository.replaceByPath(path, [
             ...body.map(
                 (row) =>
                     new NoteChunk(
