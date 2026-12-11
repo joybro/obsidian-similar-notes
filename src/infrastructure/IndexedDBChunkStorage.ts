@@ -246,6 +246,47 @@ export class IndexedDBChunkStorage {
     }
 
     /**
+     * Replaces every chunk of a path in one transaction: either the old rows
+     * stay or the new ones are written, never neither (an interrupted
+     * remove-then-add left a note with no rows, still recorded as indexed).
+     */
+    async replaceByPath(path: string, chunks: NoteChunkInternal[]): Promise<void> {
+        this.ensureInitialized();
+        const db = this.db;
+        if (!db) {
+            throw new Error("Database not initialized");
+        }
+
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction(
+                [this.chunksStoreName],
+                "readwrite"
+            );
+            const store = transaction.objectStore(this.chunksStoreName);
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => {
+                log.error("Failed to replace chunks by path:", transaction.error);
+                reject(idbError(transaction.error));
+            };
+            transaction.onabort = () => reject(idbError(transaction.error));
+
+            const request = store.index("path").openCursor(IDBKeyRange.only(path));
+            request.onsuccess = (event) => {
+                const cursor = (event.target as IDBRequest<IDBCursorWithValue>)
+                    .result;
+                if (cursor) {
+                    cursor.delete();
+                    cursor.continue();
+                    return;
+                }
+                for (const chunk of chunks) {
+                    store.add(chunk);
+                }
+            };
+        });
+    }
+
+    /**
      * Get the total number of chunks in the database
      */
     async count(): Promise<number> {

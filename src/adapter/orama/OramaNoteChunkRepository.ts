@@ -45,6 +45,12 @@ export class OramaNoteChunkRepository implements NoteChunkRepository {
         await worker.putMulti(chunks.map((chunk) => chunk.toDTO()));
     }
 
+    async replaceByPath(path: string, chunks: NoteChunk[]): Promise<void> {
+        this.workerManager.ensureInitialized();
+        const worker = this.workerManager.getWorker();
+        await worker.replaceByPath(path, chunks.map((chunk) => chunk.toDTO()));
+    }
+
     async removeByPath(path: string): Promise<boolean> {
         this.workerManager.ensureInitialized();
         const worker = this.workerManager.getWorker();

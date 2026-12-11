@@ -29,6 +29,8 @@ export interface NoteChunkRepository {
      * @returns A boolean indicating whether any chunks were actually removed
      */
     removeByPath(path: string): Promise<boolean>;
+    /** Replaces all chunks of a path atomically: old rows stay if it fails. */
+    replaceByPath(path: string, noteChunks: NoteChunk[]): Promise<void>;
 
     /**
      * Transfers all chunks indexed under `oldPath` to `newPath`, preserving

@@ -27,6 +27,9 @@ class ChunkRepository {
         return true;
     }
     async putMulti(rows: NoteChunk[]) { this.rows.push(...rows); }
+    async replaceByPath(path: string, rows: NoteChunk[]) {
+        this.rows = [...this.rows.filter((row) => row.path !== path), ...rows];
+    }
     async count() { return this.rows.filter((row) => row.chunkIndex >= 0).length; }
 }
 
