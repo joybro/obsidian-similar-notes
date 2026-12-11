@@ -23,10 +23,10 @@ export class OramaNoteChunkRepository implements NoteChunkRepository {
         vectorSize: number,
         vaultId: string,
         loadExistingData: boolean
-    ): Promise<void> {
+    ): Promise<boolean> {
         const worker = await this.workerManager.initialize(InlineWorker);
 
-        await worker.init(
+        return await worker.init(
             vectorSize,
             vaultId,
             loadExistingData

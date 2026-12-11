@@ -46,7 +46,7 @@ export class OramaWorker {
         vectorSize: number,
         vaultId: string,
         loadExistingData: boolean
-    ): Promise<void> {
+    ): Promise<boolean> {
         this.vectorSize = vectorSize;
         this.db = null;
         this.pathsWithoutTitleChunk = [];
@@ -78,47 +78,72 @@ export class OramaWorker {
             });
             this.db = db;
 
-            if (loadExistingData) {
-                // Load data from IndexedDB in batches
-                log.info("Loading chunks from IndexedDB...");
-                let loadedCount = 0;
-                const bodyPaths = new Set<string>();
-                const titledPaths = new Set<string>();
-                await this.storage.loadInBatches(
-                    100,
-                    async (batch) => {
-                        for (const chunk of batch) {
-                            (chunk.chunkIndex < 0 ? titledPaths : bodyPaths).add(
-                                chunk.path
-                            );
-                        }
-                        await insertMultiple(db, batch as Doc[]);
-                    },
-                    (processed, total) => {
-                        loadedCount = processed;
-                        if (processed % 500 === 0 || processed === total) {
-                            log.info(
-                                `Loaded ${processed}/${total} chunks from IndexedDB`
-                            );
-                        }
-                    }
-                );
-
-                log.info(
-                    `Successfully loaded ${loadedCount} chunks from IndexedDB`
-                );
-                this.pathsWithoutTitleChunk = [...bodyPaths].filter(
-                    (path) => !titledPaths.has(path)
-                );
-            } else {
+            if (!loadExistingData) {
                 log.info("Starting with empty database for reindexing");
+                return false;
             }
+            return await this.loadStoredChunks(db);
         } catch (error) {
             log.error("Failed to initialize database", error);
             throw error;
         }
     }
 
+    /**
+     * Loads stored chunks into db. Returns false when they hold vectors of
+     * another size (a model change whose load failed): the stored index is
+     * then cleared and db starts empty, so every note must be indexed again.
+     */
+    private async loadStoredChunks(db: Orama<Schema>): Promise<boolean> {
+        // Load data from IndexedDB in batches
+        log.info("Loading chunks from IndexedDB...");
+        let loadedCount = 0;
+        const bodyPaths = new Set<string>();
+        const titledPaths = new Set<string>();
+        let staleSize = false;
+        await this.storage.loadInBatches(
+            100,
+            async (batch) => {
+                if (staleSize) return;
+                // Vectors of another size come from a model change
+                // whose load failed; Orama cannot hold them.
+                if (batch.some((c) => c.embedding?.length !== this.vectorSize)) {
+                    staleSize = true;
+                    return;
+                }
+                for (const chunk of batch) {
+                    (chunk.chunkIndex < 0 ? titledPaths : bodyPaths).add(
+                        chunk.path
+                    );
+                }
+                await insertMultiple(db, batch as Doc[]);
+            },
+            (processed, total) => {
+                loadedCount = processed;
+                if (processed % 500 === 0 || processed === total) {
+                    log.info(
+                        `Loaded ${processed}/${total} chunks from IndexedDB`
+                    );
+                }
+            }
+        );
+
+        if (staleSize) {
+            log.warn(
+                `Stored vectors do not match size ${this.vectorSize}; discarding the index for a full reindex`
+            );
+            await this.storage.clear();
+            this.db = create({ schema: this.schema });
+            return false;
+        }
+        log.info(
+            `Successfully loaded ${loadedCount} chunks from IndexedDB`
+        );
+        this.pathsWithoutTitleChunk = [...bodyPaths].filter(
+            (path) => !titledPaths.has(path)
+        );
+        return true;
+    }
 
     async put(noteChunk: NoteChunkDTO): Promise<void> {
         if (!this.db) {
