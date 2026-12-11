@@ -60,11 +60,12 @@ export function resolveWikilink(
  * Insert a wiki-link to the given note path at the target editor's cursor
  * (see getTargetMarkdownView), followed by a single space so successive inserts
  * are space-separated. Returns false (caller surfaces a Notice) when there is
- * no markdown editor to insert into.
+ * no markdown editor to insert into, including a note shown in reading view:
+ * its hidden editor still accepts text at a cursor the user cannot see.
  */
 export function insertLinkForNote(app: App, notePath: string): boolean {
     const view = getTargetMarkdownView(app.workspace);
-    if (!view?.editor) return false;
+    if (!view?.editor || view.getMode() !== "source") return false;
 
     const sourcePath = view.file?.path ?? "";
     const wikilink = resolveWikilink(app, notePath, sourcePath);

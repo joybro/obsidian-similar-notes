@@ -114,7 +114,11 @@ function makeEditorApp(view: unknown, recentLeaf: unknown = null) {
 describe("insertLinkForNote (spec item 3)", () => {
     it("inserts [[link]] with a trailing space at the cursor and returns true", () => {
         const replaceSelection = vi.fn();
-        const app = makeEditorApp({ editor: { replaceSelection }, file: { path: "src.md" } });
+        const app = makeEditorApp({
+            editor: { replaceSelection },
+            file: { path: "src.md" },
+            getMode: () => "source",
+        });
 
         const inserted = insertLinkForNote(app, "Target.md");
 
@@ -134,11 +138,26 @@ describe("insertLinkForNote (spec item 3)", () => {
         const recent = Object.assign(new MarkdownView(), {
             editor: { replaceSelection },
             file: { path: "src.md" },
+            getMode: () => "source",
         });
         const app = makeEditorApp(null, { view: recent });
 
         expect(insertLinkForNote(app, "Target.md")).toBe(true);
         expect(replaceSelection).toHaveBeenCalledWith("[[Target]] ");
+    });
+
+    it("returns false and leaves the note untouched when the target note is in reading view", () => {
+        // In reading view Obsidian keeps the hidden editor and its last cursor:
+        // writing there would change the note where the user cannot see it.
+        const replaceSelection = vi.fn();
+        const app = makeEditorApp({
+            editor: { replaceSelection },
+            file: { path: "src.md" },
+            getMode: () => "preview",
+        });
+
+        expect(insertLinkForNote(app, "Target.md")).toBe(false);
+        expect(replaceSelection).not.toHaveBeenCalled();
     });
 
     it("returns false when the most recent main-area leaf is not a markdown editor", () => {
