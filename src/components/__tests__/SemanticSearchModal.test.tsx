@@ -3,6 +3,7 @@ import { act } from "react";
 import type { App } from "obsidian";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { TextSearchService } from "@/domain/service/TextSearchService";
+import { SimilarNote } from "@/domain/model/SimilarNote";
 import { SemanticSearchModal } from "../SemanticSearchModal";
 
 const notices = vi.hoisted(() => [] as string[]);
@@ -214,5 +215,73 @@ describe("SemanticSearchModal empty state", () => {
         await type(reopened.modalEl.querySelector("input")!, "river");
         expect(notices).toEqual([FAILED, FAILED, FAILED]);
         consoleError.mockRestore();
+    });
+});
+
+describe("SemanticSearchModal keyboard open", () => {
+    // jsdom has no layout, so the selected-row scroll is a no-op here.
+    Element.prototype.scrollIntoView = vi.fn();
+
+    afterEach(() => {
+        vi.useRealTimers();
+        document.body.replaceChildren();
+    });
+
+    const results = [
+        new SimilarNote("Alpha", "Alpha.md", 0.9, "alpha body", "query"),
+        new SimilarNote("Beta", "Beta.md", 0.8, "beta body", "query"),
+    ];
+
+    const openWithResults = () => {
+        const openLinkText = vi.fn(async () => undefined);
+        const app = {
+            vault: { getAbstractFileByPath: () => null },
+            workspace: { openLinkText },
+        } as unknown as App;
+        const findSimilarNotesFromText = vi.fn(async () => ({
+            similarNotes: results,
+            tokenCount: 0,
+            maxTokens: 0,
+            isOverLimit: false,
+        }));
+        const modal = new SemanticSearchModal(
+            app,
+            { findSimilarNotesFromText } as unknown as TextSearchService,
+            "title"
+        );
+        withObsidianHelpers(modal.modalEl);
+        withObsidianHelpers(modal.contentEl);
+        document.body.appendChild(modal.modalEl);
+        modal.close = () => modal.onClose();
+        act(() => modal.onOpen());
+        return { modal, openLinkText, input: modal.modalEl.querySelector("input")! };
+    };
+
+    test("asks for more characters below the minimum query length", () => {
+        const { modal, input } = openWithResults();
+        act(() => {
+            fireEvent.change(input, { target: { value: "ci" } });
+        });
+        expect(modal.modalEl.textContent).toContain("Type at least 3 characters to search");
+    });
+
+    test("ArrowUp on the first result stays there, Enter opens it in the same tab", async () => {
+        vi.useFakeTimers();
+        const { input, openLinkText } = openWithResults();
+        act(() => {
+            fireEvent.change(input, { target: { value: "city" } });
+        });
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(300);
+        });
+
+        act(() => {
+            fireEvent.keyDown(input, { key: "ArrowUp" });
+        });
+        act(() => {
+            fireEvent.keyDown(input, { key: "Enter" });
+        });
+
+        expect(openLinkText).toHaveBeenCalledWith("Alpha.md", "", false);
     });
 });
