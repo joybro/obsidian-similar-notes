@@ -1,13 +1,12 @@
 import log from "loglevel";
-import { isNoteExcluded } from "@/utils/noteExclusion";
 import { Notice, Plugin } from "obsidian";
-import { OramaNoteChunkRepository } from "./adapter/orama/OramaNoteChunkRepository";
-import { LeafViewCoordinator } from "./application/LeafViewCoordinator";
-import { NoteIndexingService } from "./application/NoteIndexingService";
+import type { LeafViewCoordinator } from "./application/LeafViewCoordinator";
+import type { NoteIndexingService } from "./application/NoteIndexingService";
 import { SettingsService } from "./application/SettingsService";
 import { ModelLoadGate } from "./application/ModelLoadGate";
+import { buildPluginServices } from "./application/pluginServices";
 import { migrateDataFile } from "./utils/migrateDataFile";
-import { SimilarNoteCoordinator } from "./application/SimilarNoteCoordinator";
+import type { SimilarNoteCoordinator } from "./application/SimilarNoteCoordinator";
 import type { Command } from "./commands";
 import {
     ExportActiveNoteSimilarNotesCommand,
@@ -27,16 +26,14 @@ import { VIEW_TYPE_SIMILAR_NOTES_SIDEBAR } from "./constants/viewTypes";
 import { registerEditorDropHandler } from "./editor/registerEditorDropHandler";
 import type { NoteChunkRepository } from "./domain/repository/NoteChunkRepository";
 import type { NoteRepository } from "./domain/repository/NoteRepository";
-import { EmbeddingService } from "./domain/service/EmbeddingService";
+import type { EmbeddingService } from "./domain/service/EmbeddingService";
 import type { NoteChunkingService } from "./domain/service/NoteChunkingService";
-import { SimilarNoteFinder } from "./domain/service/SimilarNoteFinder";
-import { TextSearchService } from "./domain/service/TextSearchService";
-import { ErroredNoteStore } from "./infrastructure/ErroredNoteStore";
-import { IndexedNoteMTimeStore } from "./infrastructure/IndexedNoteMTimeStore";
-import { MarkdownNoteChunkingService } from "./infrastructure/MarkdownNoteChunkingService";
-import { VaultNoteRepository } from "./infrastructure/VaultNoteRepository";
+import type { SimilarNoteFinder } from "./domain/service/SimilarNoteFinder";
+import type { TextSearchService } from "./domain/service/TextSearchService";
+import type { ErroredNoteStore } from "./infrastructure/ErroredNoteStore";
+import type { IndexedNoteMTimeStore } from "./infrastructure/IndexedNoteMTimeStore";
 import { needsReindexForUpgrade } from "./lifecycle/versionUpgrade";
-import { NoteChangeQueue } from "./infrastructure/noteChangeQueue";
+import type { NoteChangeQueue } from "./infrastructure/noteChangeQueue";
 import { logRejection } from "@/utils/logRejection";
 
 const dbFileName = "similar-notes.json";
@@ -137,97 +134,39 @@ export default class MainPlugin extends Plugin {
     }
 
     private async initializeServices(needsReindex = false) {
-        // Create core repositories
-        this.noteRepository = new VaultNoteRepository(this.app);
-        this.indexedNotesMTimeStore = new IndexedNoteMTimeStore();
-        this.erroredNoteStore = new ErroredNoteStore();
+        const services = await buildPluginServices(this.app, this.settingsService, this.settingTab);
+        this.noteRepository = services.noteRepository;
+        this.indexedNotesMTimeStore = services.indexedNotesMTimeStore;
+        this.erroredNoteStore = services.erroredNoteStore;
+        this.modelService = services.modelService;
+        this.noteChunkRepository = services.noteChunkRepository;
+        this.noteChunkingService = services.noteChunkingService;
+        this.similarNoteFinder = services.similarNoteFinder;
+        this.textSearchService = services.textSearchService;
+        this.similarNoteCoordinator = services.similarNoteCoordinator;
+        this.leafViewCoordinator = services.leafViewCoordinator;
+        this.noteChangeQueue = services.noteChangeQueue;
+        this.noteIndexingService = services.noteIndexingService;
 
-        // Now that mTimeStore is initialized, set it in the settings tab
-        this.settingTab.setMTimeStore(this.indexedNotesMTimeStore);
-        this.settingTab.setErroredStore(this.erroredNoteStore);
+        this.watchIndexAndModelLoad();
+        this.statusBarView = this.createStatusBarView(services.isExcluded);
+        this.registerSidebarAndEditorParts();
 
-        // Create services in proper dependency order
-        this.modelService = new EmbeddingService(this.settingsService);
-        this.noteChunkRepository = new OramaNoteChunkRepository(this.app.vault);
+        // Complete initialization
+        // If needsReindex is true, trigger a reindex to migrate from JSON to IndexedDB
+        // Notes restored with the workspace fired file-open and
+        // active-leaf-change before these services existed, so nothing
+        // rendered for them (obsidian-host-integration-spec section 4).
+        // Render them now on the waiting line; the gate searches for the
+        // active note once the model and the index are usable.
+        this.modelLoadGate.begin();
+        logRejection(this.leafViewCoordinator.renderNotesOpenAtStartup(), "render notes at startup");
 
-        // Set the model service in the settings tab
-        this.settingTab.setModelService(this.modelService);
+        await this.init(this.settingsService.get().modelId, true, needsReindex);
+    }
 
-        // Initialize IndexedNoteMTimeStore with vault ID
-        const vaultId = this.app.appId;
-        await this.indexedNotesMTimeStore.init(vaultId);
-        await this.erroredNoteStore.init(vaultId);
-
-        // Initialize dependent services
-        this.noteChunkingService = new MarkdownNoteChunkingService(
-            this.modelService
-        );
-
-        this.similarNoteFinder = new SimilarNoteFinder(
-            this.noteChunkRepository,
-            this.noteChunkingService,
-            this.modelService
-        );
-
-        const isExcluded = (path: string): boolean =>
-            isNoteExcluded(
-                path,
-                {
-                    excludeFolderPatterns:
-                        this.settingsService.get().excludeFolderPatterns,
-                    excludeFrontmatterRules:
-                        this.settingsService.get().excludeFrontmatterRules ?? [],
-                },
-                (p) => {
-                    const f = this.app.vault.getFileByPath(p);
-                    return f
-                        ? this.app.metadataCache.getFileCache(f)?.frontmatter
-                        : undefined;
-                }
-            );
-
-        this.textSearchService = new TextSearchService(
-            this.noteChunkRepository,
-            this.modelService,
-            isExcluded
-        );
-
-        this.similarNoteCoordinator = new SimilarNoteCoordinator(
-            this.app.vault,
-            this.noteRepository,
-            this.similarNoteFinder,
-            this.settingsService,
-            isExcluded
-        );
-
-        this.leafViewCoordinator = new LeafViewCoordinator(
-            this.app,
-            this.similarNoteCoordinator,
-            this.settingsService
-        );
-
-        // Initialize file change queue
-        this.noteChangeQueue = new NoteChangeQueue(
-            this.app.vault,
-            this.app.metadataCache,
-            this.indexedNotesMTimeStore,
-            this.settingsService,
-            this.erroredNoteStore
-        );
-        await this.noteChangeQueue.initialize();
-
-        this.noteIndexingService = new NoteIndexingService(
-            this.noteRepository,
-            this.noteChunkRepository,
-            this.noteChangeQueue,
-            this.noteChunkingService,
-            this.modelService,
-            this.similarNoteCoordinator,
-            this.settingsService,
-            this.app,
-            this.erroredNoteStore
-        );
-
+    /** Pending index counts for the panel, and the model load gate. */
+    private watchIndexAndModelLoad() {
         // noteIndexingService is now initialized
         this.register(
             (() => {
@@ -242,8 +181,10 @@ export default class MainPlugin extends Plugin {
         this.modelLoadGate = new ModelLoadGate(this.similarNoteCoordinator);
         const progressSub = this.modelLoadGate.watch(this.modelService.getDownloadProgress$());
         this.register(() => progressSub.unsubscribe());
+    }
 
-        this.statusBarView = new StatusBarView({
+    private createStatusBarView(isExcluded: (path: string) => boolean): StatusBarView {
+        return new StatusBarView({
             plugin: this,
             app: this.app,
             noteChangeCount$: this.noteIndexingService.getNoteChangeCount$(),
@@ -262,7 +203,10 @@ export default class MainPlugin extends Plugin {
             },
             onOpenSettings: () => openPluginSettings(this.app),
         });
+    }
 
+    /** Sidebar view, commands, Page Preview source, link suggester, drop handler. */
+    private registerSidebarAndEditorParts() {
         // Register sidebar view
         this.registerView(
             VIEW_TYPE_SIMILAR_NOTES_SIDEBAR,
@@ -297,18 +241,6 @@ export default class MainPlugin extends Plugin {
 
         // Register editor-drop event handler
         registerEditorDropHandler(this);
-
-        // Complete initialization
-        // If needsReindex is true, trigger a reindex to migrate from JSON to IndexedDB
-        // Notes restored with the workspace fired file-open and
-        // active-leaf-change before these services existed, so nothing
-        // rendered for them (obsidian-host-integration-spec section 4).
-        // Render them now on the waiting line; the gate searches for the
-        // active note once the model and the index are usable.
-        this.modelLoadGate.begin();
-        logRejection(this.leafViewCoordinator.renderNotesOpenAtStartup(), "render notes at startup");
-
-        await this.init(this.settingsService.get().modelId, true, needsReindex);
     }
 
     private registerCommands() {
