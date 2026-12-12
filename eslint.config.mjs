@@ -58,17 +58,12 @@ export default defineConfig([
         // lowered from 150. They keep the old limit so they cannot grow further;
         // remove a path from this list once its functions fit in 80 lines.
         files: [
-            "src/application/NoteIndexingService.ts",
             "src/application/SimilarNoteCoordinator.ts",
-            "src/components/GeminiSettingsSection.tsx",
             "src/components/NoteBottomViewReact.tsx",
             "src/components/OllamaSettingsSection.tsx",
             "src/components/OpenAISettingsSection.tsx",
             "src/components/SemanticSearchModal.tsx",
             "src/components/SimilarNotesSettingTab.tsx",
-            "src/components/StatusBarView.ts",
-            "src/domain/service/EmbeddingService.ts",
-            "src/domain/service/SimilarNoteFinder.ts",
             "src/infrastructure/noteChangeQueue.ts",
             "src/main.ts",
         ],

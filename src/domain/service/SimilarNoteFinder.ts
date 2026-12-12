@@ -75,41 +75,67 @@ export class SimilarNoteFinder {
                 log.info(`[SimilarNoteFinder] No indexed chunks and ad-hoc embedding disallowed for: ${note.path}`);
                 return { notes: [], status: "ad-hoc-disallowed" };
             }
-            log.info(`[SimilarNoteFinder] No indexed chunks found, generating new embeddings for: ${note.path}`);
-            const splitted = await this.noteChunkingService.split(note);
-            if (splitted.length === 0) {
-                return { notes: [], status: "empty-content" };
+            const adHoc = await this.embedAdHoc(note);
+            if (typeof adHoc === "string") {
+                return { notes: [], status: adHoc };
             }
-
-            try {
-                // One batch call, like the indexing path: a long unindexed
-                // note must not fan out into one request per chunk (rate
-                // limits on remote providers, busy flag flicker).
-                const textsToEmbed = splitted.map((chunk) =>
-                    // Include title in first chunk to make it searchable
-                    chunk.chunkIndex === 0
-                        ? `${chunk.title}\n\n${chunk.content}`
-                        : chunk.content
-                );
-                const embeddings =
-                    await this.modelService.embedTexts(textsToEmbed);
-                if (embeddings.length !== splitted.length) {
-                    throw new Error(
-                        `Expected ${splitted.length} embeddings, got ${embeddings.length}`
-                    );
-                }
-                noteChunks = splitted.map((chunk, index) =>
-                    chunk.withEmbedding(embeddings[index])
-                );
-            } catch (error) {
-                log.error("Failed to generate embeddings for note:", note.path, error);
-                showNoteErrorNotice(note.path, error);
-                return { notes: [], status: "embedding-failed" };
-            }
+            noteChunks = adHoc;
         } else {
             log.debug(`[SimilarNoteFinder] Using ${noteChunks.length} pre-indexed chunks for: ${note.path}`);
         }
 
+        const similarNotes = await this.rankSimilarNotes(note, noteChunks);
+        return { notes: similarNotes.slice(0, limit), status: "ok" };
+    }
+
+    /**
+     * Embeds a note that has no indexed chunks, in one batch call. Returns the
+     * search status instead when nothing could be embedded.
+     */
+    private async embedAdHoc(
+        note: Note
+    ): Promise<NoteChunk[] | "empty-content" | "embedding-failed"> {
+        log.info(`[SimilarNoteFinder] No indexed chunks found, generating new embeddings for: ${note.path}`);
+        const splitted = await this.noteChunkingService.split(note);
+        if (splitted.length === 0) {
+            return "empty-content";
+        }
+
+        try {
+            // One batch call, like the indexing path: a long unindexed
+            // note must not fan out into one request per chunk (rate
+            // limits on remote providers, busy flag flicker).
+            const textsToEmbed = splitted.map((chunk) =>
+                // Include title in first chunk to make it searchable
+                chunk.chunkIndex === 0
+                    ? `${chunk.title}\n\n${chunk.content}`
+                    : chunk.content
+            );
+            const embeddings =
+                await this.modelService.embedTexts(textsToEmbed);
+            if (embeddings.length !== splitted.length) {
+                throw new Error(
+                    `Expected ${splitted.length} embeddings, got ${embeddings.length}`
+                );
+            }
+            return splitted.map((chunk, index) =>
+                chunk.withEmbedding(embeddings[index])
+            );
+        } catch (error) {
+            log.error("Failed to generate embeddings for note:", note.path, error);
+            showNoteErrorNotice(note.path, error);
+            return "embedding-failed";
+        }
+    }
+
+    /**
+     * Searches with every query chunk, keeps each note's best-scoring match
+     * and returns the notes sorted by score (highest first).
+     */
+    private async rankSimilarNotes(
+        note: Note,
+        noteChunks: NoteChunk[]
+    ): Promise<SimilarNote[]> {
         const linkedPaths = new Set(note.links);
 
         // Get search results for each embedding and flatten them into a single array
@@ -171,6 +197,6 @@ export class SimilarNoteFinder {
                 )
         );
 
-        return { notes: similarNotes.slice(0, limit), status: "ok" };
+        return similarNotes;
     }
 }
