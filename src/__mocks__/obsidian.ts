@@ -116,6 +116,19 @@ export class Modal {
     }
 }
 
+// Mock Menu class (tests that call vi.mock("obsidian") get these as spies)
+export class Menu {
+    addItem(_cb: (item: unknown) => void): this {
+        return this;
+    }
+    addSeparator(): this {
+        return this;
+    }
+    showAtMouseEvent(_e: MouseEvent): void {
+        // Mock implementation
+    }
+}
+
 // Mock Notice class
 export class Notice {
     constructor(_message: string, _duration?: number) {
