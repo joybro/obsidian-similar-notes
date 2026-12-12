@@ -58,7 +58,6 @@ export default defineConfig([
         // lowered from 150. They keep the old limit so they cannot grow further;
         // remove a path from this list once its functions fit in 80 lines.
         files: [
-            "src/infrastructure/noteChangeQueue.ts",
             "src/main.ts",
         ],
         rules: {

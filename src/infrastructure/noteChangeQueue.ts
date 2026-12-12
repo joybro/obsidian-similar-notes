@@ -7,6 +7,8 @@ import log from "loglevel";
 import { Subject, type Observable } from "rxjs";
 import { TFile } from "obsidian";
 import type { EventRef, MetadataCache, TAbstractFile, Vault } from "obsidian";
+import { analyzeSyncNeeds, createSyncChanges, type SyncAnalysis } from "./noteSyncAnalysis";
+import { planRename, sourceDeletions } from "./noteRenamePlan";
 
 export type NoteChange = {
     path: string;
@@ -23,18 +25,6 @@ export type NoteChange = {
     // Explicit reindex requests must bypass the unchanged-content hash check.
     forceReindex?: boolean;
 };
-
-interface FileInfo {
-    path: string;
-    mtime: number;
-}
-
-interface SyncAnalysis {
-    toAdd: FileInfo[];      // Files that need to be added to the index
-    toRemove: string[];     // Files that need to be removed from the index
-    toUpdate: FileInfo[];   // Files that have changed mtime and need updating
-    counts: { added: number; removed: number; updated: number };
-}
 
 /**
  * Class for managing file changes in an Obsidian vault
@@ -97,7 +87,7 @@ export class NoteChangeQueue {
         
         // Create changes from analysis
         this.queue = [];
-        this.enqueue(this.createChanges(analysis));
+        this.enqueue(createSyncChanges(analysis));
         
         log.info("queue size", this.queue.length);
         log.info(`Sync analysis: ${analysis.counts.added} to add, ${analysis.counts.removed} to remove, ${analysis.counts.updated} to update`);
@@ -113,145 +103,89 @@ export class NoteChangeQueue {
         // Clear any existing event refs
         this.unregisterFileChangeCallbacks();
 
-        // Register callback for file creation
-        const createRef = this.vault.on("create", async (file: TFile) => {
-            if (file.extension === "md") {
-                const settings = this.settingsService.get();
-                // Check if file should be excluded
-                const files = filterMarkdownFiles([file], settings.excludeFolderPatterns);
-                if (files.length > 0) {
-                    // A fresh create supersedes any prior terminal error.
-                    void this.erroredNoteStore.delete(file.path);
-                    // Add to queue with hash
-                    this.enqueue([{
-                        path: file.path,
-                        reason: "new" as const,
-                        mtime: file.stat.mtime,
-                    }]);
-                }
-            }
+        this.eventRefs.push(
+            this.vault.on("create", (file: TFile) => this.onCreate(file)),
+            // File modification is debounced
+            this.vault.on("modify", (file: TFile) => this.onModify(file)),
+            this.vault.on("delete", (file: TFile) => this.onDelete(file)),
+            this.vault.on("rename", (file: TAbstractFile, oldPath: string) =>
+                this.onRename(file, oldPath)
+            )
+        );
+    }
+
+    /** Path-only exclusion check for live events (see isFileIncluded). */
+    private isLiveEventIncluded(file: TFile): boolean {
+        const settings = this.settingsService.get();
+        return filterMarkdownFiles([file], settings.excludeFolderPatterns).length > 0;
+    }
+
+    private onCreate(file: TFile): void {
+        if (file.extension !== "md" || !this.isLiveEventIncluded(file)) return;
+        // A fresh create supersedes any prior terminal error.
+        void this.erroredNoteStore.delete(file.path);
+        this.enqueue([{
+            path: file.path,
+            reason: "new" as const,
+            mtime: file.stat.mtime,
+        }]);
+    }
+
+    private onModify(file: TFile): void {
+        if (file.extension !== "md" || !this.isLiveEventIncluded(file)) return;
+        // Clear existing pending timeout for this file
+        this.cancelPendingModification(file.path);
+
+        // Set debounced queue addition
+        const delayMs = (this.settingsService.get().indexingDelaySeconds ?? 1) * 1000;
+        const timeout = window.setTimeout(() => {
+            this.pendingModifications.delete(file.path);
+
+            const superseded = this.takeQueuedChanges([file.path]);
+
+            // A fresh edit supersedes any prior terminal error.
+            void this.erroredNoteStore.delete(file.path);
+            this.enqueue([...sourceDeletions(superseded, file.path), {
+                path: file.path,
+                reason: "modified" as const,
+                mtime: file.stat.mtime,
+            }]);
+        }, delayMs);
+
+        this.pendingModifications.set(file.path, timeout);
+    }
+
+    private onDelete(file: TFile): void {
+        if (file.extension !== "md") return;
+        this.cancelPendingModification(file.path);
+        const superseded = this.takeQueuedChanges([file.path]);
+
+        // Add to queue (no hash for deleted files)
+        this.enqueue([...sourceDeletions(superseded, file.path), {
+            path: file.path,
+            reason: "deleted" as const,
+        }]);
+    }
+
+    private onRename(file: TAbstractFile, oldPath: string): void {
+        if (!(file instanceof TFile) || file.extension !== "md") return;
+        this.cancelPendingModification(oldPath);
+        this.cancelPendingModification(file.path);
+        const plan = planRename({
+            oldPath,
+            newPath: file.path,
+            mtime: file.stat.mtime,
+            superseded: this.takeQueuedChanges([oldPath, file.path]),
+            isNewPathIncluded: this.isLiveEventIncluded(file),
+            indexedMtime: (path) => this.mTimeStore.getMTime(path),
         });
-        this.eventRefs.push(createRef);
-
-        // Register callback for file modification (with debounce)
-        const modifyRef = this.vault.on("modify", async (file: TFile) => {
-            if (file.extension === "md") {
-                const settings = this.settingsService.get();
-                // Check if file should be excluded
-                const files = filterMarkdownFiles([file], settings.excludeFolderPatterns);
-                if (files.length > 0) {
-                    // Clear existing pending timeout for this file
-                    this.cancelPendingModification(file.path);
-
-                    // Set debounced queue addition
-                    const delayMs = (settings.indexingDelaySeconds ?? 1) * 1000;
-                    const timeout = window.setTimeout(() => {
-                        this.pendingModifications.delete(file.path);
-
-                        const superseded = this.takeQueuedChanges([file.path]);
-
-                        // A fresh edit supersedes any prior terminal error.
-                        void this.erroredNoteStore.delete(file.path);
-                        // Add to queue
-                        this.enqueue([...this.sourceDeletions(superseded, file.path), {
-                            path: file.path,
-                            reason: "modified" as const,
-                            mtime: file.stat.mtime,
-                        }]);
-                    }, delayMs);
-
-                    this.pendingModifications.set(file.path, timeout);
-                }
-            }
-        });
-        this.eventRefs.push(modifyRef);
-
-        // Register callback for file deletion
-        const deleteRef = this.vault.on("delete", (file: TFile) => {
-            if (file.extension === "md") {
-                this.cancelPendingModification(file.path);
-                const superseded = this.takeQueuedChanges([file.path]);
-
-                // Add to queue (no hash for deleted files)
-                this.enqueue([...this.sourceDeletions(superseded, file.path), {
-                    path: file.path,
-                    reason: "deleted" as const,
-                }]);
-            }
-        });
-        this.eventRefs.push(deleteRef);
-
-        // Register callback for file rename/move
-        const renameRef = this.vault.on("rename", (file: TAbstractFile, oldPath: string) => {
-            if (file instanceof TFile && file.extension === "md") {
-                const settings = this.settingsService.get();
-
-                this.cancelPendingModification(oldPath);
-                this.cancelPendingModification(file.path);
-                const superseded = this.takeQueuedChanges([oldPath, file.path]);
-                // A second rename must carry from the original indexed path,
-                // not from an intermediate name that never reached the index.
-                const sourcePath = superseded.find(
-                    (change) => change.path === oldPath && change.reason === "renamed"
-                )?.oldPath ?? oldPath;
-                const cleanup = this.sourceDeletions(superseded, file.path);
-                // A retry may have already moved rows to the intermediate
-                // path before its title embed failed. Never strand those rows
-                // when coalescing the retry with a subsequent rename.
-                if (sourcePath !== oldPath && oldPath !== file.path) {
-                    cleanup.push({ path: oldPath, reason: "deleted" });
-                }
-                // A note deleted at the destination before its deletion was
-                // processed still has rows there. Taking the queued deletion
-                // must not lose it, or the moved note's rows join the deleted
-                // note's rows under the same path.
-                if (superseded.some(
-                    (change) => change.path === file.path && change.reason === "deleted"
-                )) {
-                    cleanup.push({ path: file.path, reason: "deleted" });
-                }
-
-                const isNewPathIncluded =
-                    filterMarkdownFiles([file], settings.excludeFolderPatterns)
-                        .length > 0;
-
-                if (!isNewPathIncluded) {
-                    // New location is excluded — drop the old index entry and stop.
-                    this.enqueue([...cleanup, { path: oldPath, reason: "deleted" }]);
-                    log.info(`File renamed/moved to excluded location: ${oldPath} -> ${file.path}`);
-                    return;
-                }
-
-                // Obsidian's rename doesn't touch file content, so the mtime
-                // we previously indexed should still match. If it does, the
-                // embedding is still valid — carry it over to the new path
-                // instead of re-embedding (issue #39, sub-issue 5).
-                const indexedMtime = this.mTimeStore.getMTime(sourcePath);
-                if (indexedMtime !== undefined && indexedMtime === file.stat.mtime) {
-                    this.enqueue([
-                        ...cleanup.filter((change) => change.path !== sourcePath),
-                        {
-                            path: file.path,
-                            reason: "renamed",
-                            oldPath: sourcePath,
-                            mtime: file.stat.mtime,
-                        }]);
-                    log.info(`File renamed/moved (embedding preserved): ${oldPath} -> ${file.path}`);
-                    return;
-                }
-
-                // Mtime changed, or the old path was never indexed — fall back
-                // to full re-embed.
-                this.enqueue([...cleanup, { path: oldPath, reason: "deleted" }]);
-                this.enqueue([{
-                    path: file.path,
-                    reason: "new",
-                    mtime: file.stat.mtime,
-                }]);
-                log.info(`File renamed/moved (content changed, re-embedding): ${oldPath} -> ${file.path}`);
-            }
-        });
-        this.eventRefs.push(renameRef);
+        plan.batches.forEach((batch) => this.enqueue(batch));
+        const outcome = {
+            excluded: "File renamed/moved to excluded location",
+            carried: "File renamed/moved (embedding preserved)",
+            "re-embed": "File renamed/moved (content changed, re-embedding)",
+        }[plan.kind];
+        log.info(`${outcome}: ${oldPath} -> ${file.path}`);
     }
 
     private cancelPendingModification(path: string): void {
@@ -266,16 +200,6 @@ export class NoteChangeQueue {
         const removed = this.queue.filter((change) => selected.has(change.path));
         this.queue = this.queue.filter((change) => !selected.has(change.path));
         return removed;
-    }
-
-    private sourceDeletions(changes: NoteChange[], destination: string): NoteChange[] {
-        const sources = new Set<string>();
-        for (const change of changes) {
-            if (change.reason === "renamed" && change.oldPath && change.oldPath !== destination) {
-                sources.add(change.oldPath);
-            }
-        }
-        return [...sources].map((path) => ({ path, reason: "deleted" }));
     }
 
     /**
@@ -438,119 +362,18 @@ export class NoteChangeQueue {
     }
 
     /**
-     * Analyzes what files need to be synchronized between vault and index
-     * 
-     * @param checkMtime Whether to check modification times for existing indexed files
-     * @returns Analysis of files that need to be added, removed, or updated
+     * Analyzes what files need to be synchronized between vault and index,
+     * using the current exclusion rules (path patterns + frontmatter rules).
      */
     private analyzeSyncNeeds(checkMtime = true): SyncAnalysis {
-        // Get all markdown files and apply current exclusion rules (path
-        // patterns + frontmatter rules)
-        const allFiles = this.vault.getMarkdownFiles();
-        const filteredFiles = allFiles.filter((file) =>
+        const includedFiles = this.vault.getMarkdownFiles().filter((file) =>
             this.isFileIncluded(file)
         );
-
-        // Create map of files that should be indexed (according to current rules)
-        const shouldBeIndexed = new Map<string, number>();
-        for (const file of filteredFiles) {
-            shouldBeIndexed.set(file.path, file.stat.mtime);
-        }
-        
-        // Get currently indexed files
-        const currentlyIndexed = new Set(this.mTimeStore.getAllPaths());
-        
-        const toAdd: FileInfo[] = [];
-        const toRemove: string[] = [];
-        const toUpdate: FileInfo[] = [];
-        
-        // Find files that should be added (not currently indexed but should be)
-        for (const [filePath, mtime] of shouldBeIndexed) {
-            if (!currentlyIndexed.has(filePath)) {
-                const errored = this.erroredNoteStore.get(filePath);
-                if (errored) {
-                    if (errored.mtime === mtime) {
-                        // Same content that previously errored — do NOT re-queue,
-                        // otherwise we re-crash on the same note every launch (#45).
-                        continue;
-                    }
-                    // File was edited since it errored — give it a fresh attempt.
-                    // delete() updates the in-memory cache + count synchronously;
-                    // the IndexedDB write completes async (fine for this sync pass).
-                    void this.erroredNoteStore.delete(filePath);
-                }
-                toAdd.push({ path: filePath, mtime });
-            } else if (checkMtime) {
-                // Check if existing indexed file needs update
-                const storedMtime = this.mTimeStore.getMTime(filePath);
-                if (storedMtime !== mtime) {
-                    // An indexed note whose later edit errored keeps its old
-                    // mtime and stale embedding. Same rule as above: unchanged
-                    // since the error -> do not re-crash on it every launch.
-                    const errored = this.erroredNoteStore.get(filePath);
-                    if (errored) {
-                        if (errored.mtime === mtime) {
-                            continue;
-                        }
-                        void this.erroredNoteStore.delete(filePath);
-                    }
-                    toUpdate.push({ path: filePath, mtime });
-                }
-            }
-        }
-        
-        // Find files that should be removed (currently indexed but should not be)
-        for (const indexedPath of currentlyIndexed) {
-            if (!shouldBeIndexed.has(indexedPath)) {
-                toRemove.push(indexedPath);
-            }
-        }
-        
-        return {
-            toAdd,
-            toRemove,
-            toUpdate,
-            counts: {
-                added: toAdd.length,
-                removed: toRemove.length,
-                updated: toUpdate.length
-            }
-        };
-    }
-
-    /**
-     * Creates NoteChange objects from sync analysis
-     */
-    private createChanges(analysis: SyncAnalysis): NoteChange[] {
-        const changes: NoteChange[] = [];
-        
-        // Add new files
-        for (const fileInfo of analysis.toAdd) {
-            changes.push({
-                path: fileInfo.path,
-                reason: "new",
-                mtime: fileInfo.mtime
-            });
-        }
-        
-        // Update modified files
-        for (const fileInfo of analysis.toUpdate) {
-            changes.push({
-                path: fileInfo.path,
-                reason: "modified", 
-                mtime: fileInfo.mtime
-            });
-        }
-        
-        // Remove deleted/excluded files
-        for (const filePath of analysis.toRemove) {
-            changes.push({
-                path: filePath,
-                reason: "deleted"
-            });
-        }
-        
-        return changes;
+        return analyzeSyncNeeds(
+            includedFiles,
+            { mTimeStore: this.mTimeStore, erroredNoteStore: this.erroredNoteStore },
+            checkMtime
+        );
     }
 
     /**
@@ -606,7 +429,7 @@ export class NoteChangeQueue {
         const analysis = this.analyzeSyncNeeds(false);
         
         // Create changes from analysis
-        const changes = this.createChanges(analysis);
+        const changes = createSyncChanges(analysis);
         
         // Add all changes to queue for processing
         this.enqueue(changes);
