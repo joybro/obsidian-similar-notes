@@ -54,17 +54,6 @@ export default defineConfig([
         },
     },
     {
-        // Functions that were already longer than 80 lines when the limit was
-        // lowered from 150. They keep the old limit so they cannot grow further;
-        // remove a path from this list once its functions fit in 80 lines.
-        files: [
-            "src/main.ts",
-        ],
-        rules: {
-            "max-lines-per-function": ["error", { max: 150, skipBlankLines: true, skipComments: true }],
-        },
-    },
-    {
         files: testFiles,
         languageOptions: { globals: { ...globals.node } },
         // Tests poke at mocks and private members; the type-safety rules the
