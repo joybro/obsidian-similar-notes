@@ -202,3 +202,85 @@ describe("Ollama Test connection uses the values currently in the form", () => {
         testModel.mockRestore();
     });
 });
+
+describe("Ollama model list (fetchModels fills the dropdown)", () => {
+    function fakeDropdown() {
+        const options: { value: string; text: string; disabled: boolean }[] = [];
+        const dropdown = {
+            value: "",
+            selectEl: {
+                empty: () => {
+                    options.length = 0;
+                },
+                querySelectorAll: () => options,
+            },
+            addOption: (value: string, text: string) => {
+                options.push({ value, text, disabled: false });
+                return dropdown;
+            },
+            setValue: (value: string) => {
+                dropdown.value = value;
+                return dropdown;
+            },
+        };
+        return { dropdown, options };
+    }
+
+    function buildWith(dropdown: unknown, tempOllamaModel: string | undefined) {
+        const result = getOllamaSettingBuilders({
+            settings: { ollamaUrl: "http://localhost:11434" } as SimilarNotesSettings,
+            tempOllamaUrl: undefined,
+            tempOllamaModel,
+            onOllamaUrlChange: vi.fn(),
+            onOllamaModelChange: vi.fn(),
+            updateApplyButtonState: vi.fn(),
+            onDropdownCreated: vi.fn(),
+        });
+        const setting = {
+            setName: () => setting,
+            setDesc: () => setting,
+            addText: () => setting,
+            addButton: () => setting,
+            addDropdown: (cb: (d: unknown) => void) => {
+                cb({ ...(dropdown as object), onChange: () => undefined });
+                return setting;
+            },
+        };
+        // builders[1] is the "Model" row; rendering it registers the dropdown.
+        result.builders[1].render(setting as never, undefined as never);
+        return result;
+    }
+
+    it("lists every model, disables non-embedding ones and keeps the current pick", async () => {
+        const spy = vi
+            .spyOn(OllamaClient.prototype, "getModelsWithEmbeddingInfo")
+            .mockResolvedValue([
+                { name: "nomic-embed-text", isEmbeddingModel: true },
+                { name: "llama3", isEmbeddingModel: false },
+            ] as never);
+        const { dropdown, options } = fakeDropdown();
+        const result = buildWith(dropdown, "nomic-embed-text");
+
+        await result.fetchModels();
+
+        expect(options).toEqual([
+            { value: "", text: "Select a model", disabled: false },
+            { value: "nomic-embed-text", text: "nomic-embed-text", disabled: false },
+            { value: "llama3", text: "llama3 (not embed)", disabled: true },
+        ]);
+        spy.mockRestore();
+    });
+
+    it("shows the load error as the only option", async () => {
+        const spy = vi
+            .spyOn(OllamaClient.prototype, "getModelsWithEmbeddingInfo")
+            .mockRejectedValue(new Error("Cannot connect"));
+        const { dropdown, options } = fakeDropdown();
+        const result = buildWith(dropdown, undefined);
+
+        await result.fetchModels();
+
+        expect(options.map((o) => o.text)).toEqual(["Error: Cannot connect"]);
+        spy.mockRestore();
+    });
+});
