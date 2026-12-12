@@ -195,3 +195,40 @@ describe("SimilarNoteFinder search status (panel-empty-states spec)", () => {
         expect(r).toEqual({ notes: [], status: "ok" });
     });
 });
+
+describe("SimilarNoteFinder ranking across query chunks", () => {
+    it("keeps each note's best match once and sorts notes by that score", async () => {
+        const queryChunks = [
+            new NoteChunk("Active.md", "Active", "first part", 0, 2, [1, 0, 0]),
+            new NoteChunk("Active.md", "Active", "second part", 1, 2, [0, 1, 0]),
+        ];
+        // Each query chunk matches the same two notes with different scores.
+        const byQuery: Record<string, { chunk: NoteChunk; score: number }[]> = {
+            "1,0,0": [
+                { chunk: chunk("A.md", "a body"), score: 0.4 },
+                { chunk: chunk("B.md", "b body"), score: 0.8 },
+            ],
+            "0,1,0": [
+                { chunk: chunk("A.md", "a body"), score: 0.9 },
+                { chunk: chunk("B.md", "b body"), score: 0.3 },
+            ],
+        };
+        const repo: Partial<NoteChunkRepository> = {
+            getByPath: vi.fn(async () => queryChunks),
+            findSimilarChunks: vi.fn(async (emb: number[]) => byQuery[emb.join(",")]),
+        };
+        const finder = new SimilarNoteFinder(
+            repo as NoteChunkRepository,
+            { split: vi.fn() } as unknown as NoteChunkingService,
+            {} as EmbeddingService
+        );
+
+        const note = new Note("Active.md", "Active", "first part second part", []);
+        const results = await finder.findSimilarNotes(note, 5);
+
+        expect(results.map((r) => [r.path, r.similarity, r.sourceChunk])).toEqual([
+            ["A.md", 0.9, "second part"],
+            ["B.md", 0.8, "first part"],
+        ]);
+    });
+});
