@@ -182,94 +182,9 @@ export class StatusBarView {
         menu.addSeparator();
 
         if (this.currentState === "error" && this.lastError) {
-            // Error state menu - keep error message and retry together
-            menu.addItem((item) =>
-                item.setTitle(`⚠ ${this.lastError}`).setIsLabel(true)
-            );
-
-            // Show Retry only for Ollama connection errors
-            if (this.isOllamaConnectionError(this.lastError)) {
-                menu.addItem((item) =>
-                    item
-                        .setTitle("Retry")
-                        .setIcon("refresh-cw")
-                        .onClick(() => {
-                            this.config.onRetry();
-                        })
-                );
-            }
-
-            menu.addSeparator();
+            this.addErrorItems(menu, this.lastError);
         } else {
-            // Normal state menu - show stats
-            // Same count as the Indexed line in settings: a note indexed
-            // before an exclusion rule matched it keeps its mtime entry until
-            // the rules are applied, so the raw store size could exceed the
-            // total of non-excluded notes.
-            const isExcluded = this.config.isExcluded ?? (() => false);
-            const status = computeIndexStatus(
-                this.config.app.vault.getMarkdownFiles().map((f) => f.path),
-                isExcluded,
-                this.config.indexedNotesMTimeStore.getAllPaths(),
-                this.config.erroredNoteStore?.getAllPaths() ?? []
-            );
-            const indexedNoteCount = status.indexed;
-            const totalNoteCount = status.total - status.excluded;
-
-            let chunkCount = 0;
-            try {
-                chunkCount = await this.config.noteChunkRepository.count();
-            } catch {
-                // Ignore errors when getting chunk count
-            }
-
-            const modelId = this.config.modelService.getCurrentModelId();
-            const providerType = this.config.modelService.getCurrentProviderType();
-
-            const erroredSuffix =
-                this.erroredCount > 0 ? ` (${this.erroredCount} errored)` : "";
-            menu.addItem((item) =>
-                item
-                    .setTitle(
-                        `Indexed: ${indexedNoteCount}/${totalNoteCount} notes (${chunkCount} chunks)${erroredSuffix}`
-                    )
-                    .setIsLabel(true)
-            );
-
-            if (modelId) {
-                const providerLabel = providerType
-                    ? PROVIDER_LABELS[providerType]
-                    : PROVIDER_LABELS.builtin;
-                menu.addItem((item) =>
-                    item.setTitle(`Model: ${modelId} (${providerLabel})`).setIsLabel(true)
-                );
-            }
-
-            menu.addSeparator();
-
-            menu.addItem((item) =>
-                item
-                    .setTitle("Reindex all")
-                    .setIcon("refresh-cw")
-                    .onClick(() => {
-                        this.config.app.commands.executeCommandById(
-                            "similar-notes:reindex-all-notes"
-                        );
-                    })
-            );
-
-            if (this.erroredCount > 0) {
-                menu.addItem((item) =>
-                    item
-                        .setTitle("Retry errored")
-                        .setIcon("refresh-cw")
-                        .onClick(() => {
-                            this.config.app.commands.executeCommandById(
-                                "similar-notes:retry-errored-notes"
-                            );
-                        })
-                );
-            }
+            await this.addStatsItems(menu);
         }
 
         menu.addItem((item) =>
@@ -282,6 +197,99 @@ export class StatusBarView {
         );
 
         menu.showAtMouseEvent(evt);
+    }
+
+    private addErrorItems(menu: Menu, lastError: string): void {
+        // Error state menu - keep error message and retry together
+        menu.addItem((item) =>
+            item.setTitle(`⚠ ${lastError}`).setIsLabel(true)
+        );
+
+        // Show Retry only for Ollama connection errors
+        if (this.isOllamaConnectionError(lastError)) {
+            menu.addItem((item) =>
+                item
+                    .setTitle("Retry")
+                    .setIcon("refresh-cw")
+                    .onClick(() => {
+                        this.config.onRetry();
+                    })
+            );
+        }
+
+        menu.addSeparator();
+    }
+
+    private async addStatsItems(menu: Menu): Promise<void> {
+        // Normal state menu - show stats
+        // Same count as the Indexed line in settings: a note indexed
+        // before an exclusion rule matched it keeps its mtime entry until
+        // the rules are applied, so the raw store size could exceed the
+        // total of non-excluded notes.
+        const isExcluded = this.config.isExcluded ?? (() => false);
+        const status = computeIndexStatus(
+            this.config.app.vault.getMarkdownFiles().map((f) => f.path),
+            isExcluded,
+            this.config.indexedNotesMTimeStore.getAllPaths(),
+            this.config.erroredNoteStore?.getAllPaths() ?? []
+        );
+        const indexedNoteCount = status.indexed;
+        const totalNoteCount = status.total - status.excluded;
+
+        let chunkCount = 0;
+        try {
+            chunkCount = await this.config.noteChunkRepository.count();
+        } catch {
+            // Ignore errors when getting chunk count
+        }
+
+        const modelId = this.config.modelService.getCurrentModelId();
+        const providerType = this.config.modelService.getCurrentProviderType();
+
+        const erroredSuffix =
+            this.erroredCount > 0 ? ` (${this.erroredCount} errored)` : "";
+        menu.addItem((item) =>
+            item
+                .setTitle(
+                    `Indexed: ${indexedNoteCount}/${totalNoteCount} notes (${chunkCount} chunks)${erroredSuffix}`
+                )
+                .setIsLabel(true)
+        );
+
+        if (modelId) {
+            const providerLabel = providerType
+                ? PROVIDER_LABELS[providerType]
+                : PROVIDER_LABELS.builtin;
+            menu.addItem((item) =>
+                item.setTitle(`Model: ${modelId} (${providerLabel})`).setIsLabel(true)
+            );
+        }
+
+        menu.addSeparator();
+
+        menu.addItem((item) =>
+            item
+                .setTitle("Reindex all")
+                .setIcon("refresh-cw")
+                .onClick(() => {
+                    this.config.app.commands.executeCommandById(
+                        "similar-notes:reindex-all-notes"
+                    );
+                })
+        );
+
+        if (this.erroredCount > 0) {
+            menu.addItem((item) =>
+                item
+                    .setTitle("Retry errored")
+                    .setIcon("refresh-cw")
+                    .onClick(() => {
+                        this.config.app.commands.executeCommandById(
+                            "similar-notes:retry-errored-notes"
+                        );
+                    })
+            );
+        }
     }
 
     private isOllamaConnectionError(error: string): boolean {

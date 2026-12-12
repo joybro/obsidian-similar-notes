@@ -97,8 +97,17 @@ export function getGeminiSettingBuilders(props: GeminiSettingsSectionProps): Set
         } });
     }
 
-    // Test connection
-    builders.push({ name: "Test connection", render: (setting) => {
+    builders.push(geminiTestConnectionRow(settings, getTempValues));
+
+    return builders;
+}
+
+// Test connection: reads the latest unsaved key and model through the getter.
+function geminiTestConnectionRow(
+    settings: SimilarNotesSettings,
+    getTempValues: GeminiSettingsSectionProps["getTempValues"]
+): SettingRow {
+    return { name: "Test connection", render: (setting) => {
         setting
             .setName("Test connection")
             .setDesc("Test the connection to the Gemini API")
@@ -136,7 +145,5 @@ export function getGeminiSettingBuilders(props: GeminiSettingsSectionProps): Set
                     }
                 });
             });
-    } });
-
-    return builders;
+    } };
 }

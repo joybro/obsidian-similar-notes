@@ -20,6 +20,7 @@ import log from "loglevel";
 import type { App } from "obsidian";
 import { type Observable, BehaviorSubject } from "rxjs";
 import { NoteIndexingLoop } from "./NoteIndexingLoop";
+import { attachEmbeddings, buildEmbeddingTexts } from "./noteEmbeddingBatch";
 import type { SimilarNoteCoordinator } from "./SimilarNoteCoordinator";
 
 const MAX_ATTEMPTS = 3;
@@ -387,42 +388,23 @@ export class NoteIndexingService {
 
         log.info(`[NoteIndexingService] Generating embeddings for ${splitted.length} chunks (for indexing)`);
 
-        // Prepare all texts for batch embedding
-        const textsToEmbed = splitted.map((chunk) =>
-            // Include title in first chunk to make it searchable
-            chunk.chunkIndex === 0
-                ? `${chunk.title}\n\n${chunk.content}`
-                : chunk.content
-        );
-
         // The title vector rides in the same batch, last (title-vector spec).
         // Derived from the path with the same helper rename and backfill use,
         // so all three write the same title text (trimmed basename).
         const title = titleTextFromPath(note.path);
-        if (title) {
-            textsToEmbed.push(title);
-        }
+        const textsToEmbed = buildEmbeddingTexts(splitted, title);
 
         // Single batch API call for all chunks. A failure here MUST propagate to
         // processChange's catch → handleChangeFailure (retry, then terminal
         // Errored). Do NOT swallow it: swallowing made a failed note take the
         // success path and get recorded as Indexed with zero chunks (#45/#46).
         const embeddings = await this.embeddingService.embedTexts(textsToEmbed);
-
-        // Map embeddings back to chunks by index
-        const noteChunks = splitted.map((chunk, index) =>
-            chunk.withEmbedding(embeddings[index])
+        const noteChunks = attachEmbeddings(
+            note.path,
+            splitted,
+            title,
+            embeddings
         );
-        if (title) {
-            noteChunks.push(
-                NoteChunk.titleChunk(
-                    note.path,
-                    title,
-                    splitted.length,
-                    embeddings[splitted.length]
-                )
-            );
-        }
 
         log.info(`[NoteIndexingService] Successfully generated embeddings, saving to repository`);
 
@@ -434,14 +416,8 @@ export class NoteIndexingService {
             await this.noteChunkRepository.count()
         );
 
-        // Only calculate similar notes if this is the currently active file
-        const activeFile = this.app.workspace.getActiveFile();
-        if (activeFile && activeFile.path === note.path) {
-            log.info(`[NoteIndexingService] File is currently active, triggering similar note search`);
-            this.refreshActiveNote(note.path);
-        } else {
-            log.info(`[NoteIndexingService] File is not currently active, skipping similar note search`);
-        }
+        // Only recalculate similar notes if this is the currently active file.
+        this.refreshActiveNote(note.path);
 
         return indexableTextHash;
     }
