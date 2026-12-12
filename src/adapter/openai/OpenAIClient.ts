@@ -1,5 +1,15 @@
 import log from "loglevel";
+import { splitIntoBatches } from "@/utils/batching";
 import { requestUrlWithTimeout } from "@/utils/requestWithTimeout";
+
+/**
+ * Inputs per /embeddings request. OpenAI allows at most 2048 inputs and
+ * 300,000 tokens summed across them; chunks are at most 512 tokens (semantic
+ * chunk size), so 256 inputs stay near 131k tokens, leaving room for token
+ * estimates that undercount. Compatible servers with smaller limits also
+ * benefit. See docs/cloud-embedding-batch-cap-spec.md.
+ */
+export const OPENAI_MAX_BATCH_INPUTS = 256;
 
 export interface OpenAIEmbeddingRequest {
     model: string;
@@ -123,6 +133,24 @@ export class OpenAIClient {
             return { embeddings: [] };
         }
 
+        // Sequential sub-batches; any failure rejects the whole call so the
+        // note goes through the normal retry path, never half-indexed.
+        const embeddings: number[][] = [];
+        let usage: OpenAIUsage | undefined;
+        for (const batch of splitIntoBatches(texts, OPENAI_MAX_BATCH_INPUTS)) {
+            const result = await this.embedBatch(model, batch);
+            embeddings.push(...result.embeddings);
+            if (result.usage) {
+                usage = {
+                    prompt_tokens: (usage?.prompt_tokens ?? 0) + result.usage.prompt_tokens,
+                    total_tokens: (usage?.total_tokens ?? 0) + result.usage.total_tokens,
+                };
+            }
+        }
+        return { embeddings, usage };
+    }
+
+    private async embedBatch(model: string, texts: string[]): Promise<OpenAIBatchEmbeddingResult> {
         try {
             log.debug(`[OpenAI] Generating batch embeddings - ${texts.length} texts`);
 
