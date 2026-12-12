@@ -532,6 +532,35 @@ describe("FileChangeQueue", () => {
             expect(changes[0].reason).toBe("deleted");
         });
 
+        test("a note created or edited inside an excluded folder is not queued", () => {
+            mockSettingsService.get = vi.fn().mockReturnValue({
+                excludeFolderPatterns: ["excluded/**"],
+                indexingDelaySeconds: 0,
+            });
+            const excluded = createMockTFile("excluded/new.md", 5000);
+
+            createCallback(excluded);
+            modifyCallback(excluded);
+            vi.runAllTimers();
+
+            expect(fileChangeQueue.getFileChangeCount()).toBe(0);
+            expect(mockErroredStore.delete).not.toHaveBeenCalledWith("excluded/new.md");
+        });
+
+        test("deleting a note drops its pending debounced edit", () => {
+            mockSettingsService.get = vi.fn().mockReturnValue({
+                excludeFolderPatterns: [],
+                indexingDelaySeconds: 1,
+            });
+
+            modifyCallback(testFile1);
+            deleteCallback(testFile1);
+            vi.runAllTimers();
+
+            const changes = fileChangeQueue.pollFileChanges(10);
+            expect(changes.map((change) => change.reason)).toEqual(["deleted"]);
+        });
+
         test("should unregister callbacks on cleanup", async () => {
             // Clean up the queue
             fileChangeQueue.cleanup();
@@ -539,6 +568,16 @@ describe("FileChangeQueue", () => {
             // Should have called vault.offref for each event ref
             expect(mockVault.offref).toHaveBeenCalledTimes(4);
         });
+    });
+
+    test("applying exclusion patterns ignores notes whose only change is their mtime", async () => {
+        mockMTimeStore.getAllPaths = vi.fn(() => ["file1.md", "file2.md"]);
+        // file1 was edited since it was indexed; that is not an exclusion change
+        mockMTimeStore.getMTime = vi.fn((path: string) => (path === "file1.md" ? 999 : 2000));
+
+        expect(fileChangeQueue.previewExclusionApplication()).toEqual({ removed: 0, added: 0 });
+        await fileChangeQueue.applyExclusionPatterns();
+        expect(fileChangeQueue.getFileChangeCount()).toBe(0);
     });
 
     describe("markFileChangeProcessed", () => {
