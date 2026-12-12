@@ -48,51 +48,17 @@ export function getOllamaSettingBuilders(props: OllamaSettingsSectionProps): Oll
 
     // Function to fetch Ollama models
     const fetchOllamaModels = async () => {
-        modelLoadError = null;
-
-        try {
-            ollamaModels = await ollamaClient.getModelsWithEmbeddingInfo();
-        } catch (error) {
-            modelLoadError =
-                error instanceof Error
-                    ? error.message
-                    : "Failed to fetch models";
-            ollamaModels = [];
-        }
+        ({ models: ollamaModels, error: modelLoadError } =
+            await loadOllamaModels(ollamaClient));
 
         // Update dropdown if it exists
         if (dropdownComponent) {
-            const dropdown = dropdownComponent;
-            dropdown.selectEl.empty();
-
-            if (modelLoadError) {
-                dropdown.addOption("", `Error: ${modelLoadError}`);
-            } else if (ollamaModels.length === 0) {
-                dropdown.addOption("", "No models found");
-            } else {
-                dropdown.addOption("", "Select a model");
-                ollamaModels.forEach((model) => {
-                    const displayText = model.isEmbeddingModel
-                        ? model.name
-                        : `${model.name} (not embed)`;
-                    dropdown.addOption(model.name, displayText);
-                });
-
-                // Disable non-embedding model options via DOM
-                const options = dropdown.selectEl.querySelectorAll("option");
-                ollamaModels.forEach((model, index) => {
-                    const optionEl = options[index + 1]; // +1: skip "Select a model"
-                    if (optionEl && !model.isEmbeddingModel) {
-                        optionEl.disabled = true;
-                    }
-                });
-
-                // Set current value if it exists in the list
-                const modelNames = ollamaModels.map(m => m.name);
-                if (currentModel && modelNames.includes(currentModel)) {
-                    dropdown.setValue(currentModel);
-                }
-            }
+            fillOllamaModelDropdown(
+                dropdownComponent,
+                ollamaModels,
+                modelLoadError,
+                currentModel
+            );
         }
     };
 
@@ -118,33 +84,21 @@ export function getOllamaSettingBuilders(props: OllamaSettingsSectionProps): Oll
                         });
                 });
         } },
-        // Model dropdown
-        { name: "Model", render: (setting) => {
-            setting
-                .setName("Model")
-                .setDesc("Select an Ollama model for embeddings")
-                .addDropdown((dropdown) => {
-                    dropdownComponent = dropdown;
-                    onDropdownCreated(dropdown);
-                    dropdown.addOption("", "Loading models...");
-                    dropdown.setValue(tempOllamaModel || "");
-                    dropdown.onChange((value) => {
-                        currentModel = value;
-                        onOllamaModelChange(value);
-                        // Update only the apply button; a full re-render would
-                        // re-fetch the model list and reset the dropdown.
-                        updateApplyButtonState();
-                    });
-                })
-                .addButton((button) => {
-                    button
-                        .setButtonText("Refresh")
-                        .setTooltip("Refresh model list")
-                        .onClick(async () => {
-                            await fetchOllamaModels();
-                        });
-                });
-        } },
+        ollamaModelRow(
+            tempOllamaModel,
+            (dropdown) => {
+                dropdownComponent = dropdown;
+                onDropdownCreated(dropdown);
+            },
+            (value) => {
+                currentModel = value;
+                onOllamaModelChange(value);
+                // Update only the apply button; a full re-render would
+                // re-fetch the model list and reset the dropdown.
+                updateApplyButtonState();
+            },
+            fetchOllamaModels
+        ),
         // Test connection
         { name: "Test connection", render: (setting) => {
             setting
@@ -152,28 +106,11 @@ export function getOllamaSettingBuilders(props: OllamaSettingsSectionProps): Oll
                 .setDesc("Test the connection to Ollama server and selected model")
                 .addButton((button) => {
                     button.setButtonText("Test").onClick(async () => {
-                        const model = currentModel;
-                        if (!model) {
-                            new Notice("Please select a model first");
-                            return;
-                        }
-
-                        new Notice(
-                            `Testing connection to ${currentUrl} with model ${model}...`
+                        await testOllamaConnection(
+                            ollamaClient,
+                            currentUrl,
+                            currentModel
                         );
-
-                        try {
-                            const success = await ollamaClient.testModel(model);
-                            if (success) {
-                                new Notice(
-                                    "Connection successful! Model is ready for embeddings."
-                                );
-                            } else {
-                                new Notice(`Connection failed: Model test failed`);
-                            }
-                        } catch (error) {
-                            new Notice(`Connection failed: ${error}`);
-                        }
                     });
                 });
         } },
@@ -183,4 +120,113 @@ export function getOllamaSettingBuilders(props: OllamaSettingsSectionProps): Oll
         builders,
         fetchModels: fetchOllamaModels,
     };
+}
+
+async function loadOllamaModels(
+    client: OllamaClient
+): Promise<{ models: OllamaModelWithEmbeddingInfo[]; error: string | null }> {
+    try {
+        return { models: await client.getModelsWithEmbeddingInfo(), error: null };
+    } catch (error) {
+        return {
+            models: [],
+            error: error instanceof Error ? error.message : "Failed to fetch models",
+        };
+    }
+}
+
+// Rebuilds the model dropdown: an error or empty line, or every model with
+// non-embedding models listed but disabled.
+function fillOllamaModelDropdown(
+    dropdown: DropdownComponent,
+    ollamaModels: OllamaModelWithEmbeddingInfo[],
+    modelLoadError: string | null,
+    currentModel: string | undefined
+): void {
+    dropdown.selectEl.empty();
+
+    if (modelLoadError) {
+        dropdown.addOption("", `Error: ${modelLoadError}`);
+        return;
+    }
+    if (ollamaModels.length === 0) {
+        dropdown.addOption("", "No models found");
+        return;
+    }
+
+    dropdown.addOption("", "Select a model");
+    ollamaModels.forEach((model) => {
+        const displayText = model.isEmbeddingModel
+            ? model.name
+            : `${model.name} (not embed)`;
+        dropdown.addOption(model.name, displayText);
+    });
+
+    // Disable non-embedding model options via DOM
+    const options = dropdown.selectEl.querySelectorAll("option");
+    ollamaModels.forEach((model, index) => {
+        const optionEl = options[index + 1]; // +1: skip "Select a model"
+        if (optionEl && !model.isEmbeddingModel) {
+            optionEl.disabled = true;
+        }
+    });
+
+    // Set current value if it exists in the list
+    const modelNames = ollamaModels.map(m => m.name);
+    if (currentModel && modelNames.includes(currentModel)) {
+        dropdown.setValue(currentModel);
+    }
+}
+
+async function testOllamaConnection(
+    client: OllamaClient,
+    url: string,
+    model: string | undefined
+): Promise<void> {
+    if (!model) {
+        new Notice("Please select a model first");
+        return;
+    }
+
+    new Notice(`Testing connection to ${url} with model ${model}...`);
+
+    try {
+        const success = await client.testModel(model);
+        if (success) {
+            new Notice("Connection successful! Model is ready for embeddings.");
+        } else {
+            new Notice(`Connection failed: Model test failed`);
+        }
+    } catch (error) {
+        new Notice(`Connection failed: ${error}`);
+    }
+}
+
+// Model dropdown with a Refresh button. The list fills in later
+// (fillOllamaModelDropdown), so it starts with a loading line.
+function ollamaModelRow(
+    initialModel: string | undefined,
+    onCreated: (dropdown: DropdownComponent) => void,
+    onChange: (value: string) => void,
+    onRefresh: () => Promise<void>
+): SettingRow {
+    return { name: "Model", render: (setting) => {
+        setting
+            .setName("Model")
+            .setDesc("Select an Ollama model for embeddings")
+            .addDropdown((dropdown) => {
+                onCreated(dropdown);
+                dropdown.addOption("", "Loading models...");
+                dropdown.setValue(initialModel || "");
+                dropdown.onChange(onChange);
+            })
+            .addButton((button) => {
+                button
+                    .setButtonText("Refresh")
+                    .setTooltip("Refresh model list")
+                    .onClick(async () => {
+                        await onRefresh();
+                    });
+            });
+    } };
 }

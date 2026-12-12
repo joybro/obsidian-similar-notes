@@ -60,8 +60,6 @@ export default defineConfig([
         files: [
             "src/application/SimilarNoteCoordinator.ts",
             "src/components/NoteBottomViewReact.tsx",
-            "src/components/OllamaSettingsSection.tsx",
-            "src/components/OpenAISettingsSection.tsx",
             "src/components/SemanticSearchModal.tsx",
             "src/components/SimilarNotesSettingTab.tsx",
             "src/infrastructure/noteChangeQueue.ts",
