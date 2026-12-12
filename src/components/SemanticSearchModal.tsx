@@ -202,21 +202,8 @@ function useSemanticSearch(textSearchService: TextSearchService) {
     return { query, setQuery, results, selectedIndex, setSelectedIndex, isSearching, searchedQuery, tokenWarning };
 }
 
-const SemanticSearchContent: React.FC<SemanticSearchContentProps> = ({
-    app,
-    textSearchService,
-    noteDisplayMode,
-    onClose,
-    onDismiss,
-}) => {
-    const { query, setQuery, results, selectedIndex, setSelectedIndex, isSearching, searchedQuery, tokenWarning } =
-        useSemanticSearch(textSearchService);
-    const inputRef = useRef<HTMLInputElement>(null);
-
-    useEffect(() => {
-        inputRef.current?.focus();
-    }, []);
-
+// The result notes that still exist as files (for smart display names).
+function useResultFiles(app: App, results: SimilarNote[]): TFile[] {
     const resultFiles = useMemo(() => {
         return results.map((note) => {
             const file = app.vault.getAbstractFileByPath(note.path);
@@ -224,10 +211,18 @@ const SemanticSearchContent: React.FC<SemanticSearchContentProps> = ({
         });
     }, [results, app.vault]);
 
-    const allFiles = useMemo(() => {
+    return useMemo(() => {
         return resultFiles.filter((f): f is TFile => f !== null);
     }, [resultFiles]);
+}
 
+// Result actions of the search modal: open, insert a link, create a note.
+function useSearchActions(
+    app: App,
+    results: SimilarNote[],
+    query: string,
+    onClose: () => void
+) {
     const openNote = useCallback(
         (index: number, newTab: boolean) => {
             const note = results[index];
@@ -259,17 +254,70 @@ const SemanticSearchContent: React.FC<SemanticSearchContentProps> = ({
         if (created) onClose();
     }, [app, query, onClose]);
 
+    return { openNote, insertLink, createNote };
+}
+
+function clampSelection(next: number, resultCount: number): number {
+    if (next < 0) return 0;
+    if (next > resultCount - 1) return resultCount - 1;
+    return next;
+}
+
+// The line shown instead of results: query too short, or searched with no match.
+function SearchEmptyState({
+    query,
+    isSearching,
+    searchedQuery,
+    resultCount,
+}: {
+    query: string;
+    isSearching: boolean;
+    searchedQuery: string | null;
+    resultCount: number;
+}) {
+    if (query.length > 0 && query.length < MIN_SEARCH_LENGTH) {
+        return (
+            <div className="prompt-empty-state">
+                Type at least {MIN_SEARCH_LENGTH} characters to search
+            </div>
+        );
+    }
+    if (
+        query.length >= MIN_SEARCH_LENGTH &&
+        !isSearching &&
+        searchedQuery === query &&
+        resultCount === 0
+    ) {
+        return <div className="prompt-empty-state">No similar notes found</div>;
+    }
+    return null;
+}
+
+const SemanticSearchContent: React.FC<SemanticSearchContentProps> = ({
+    app,
+    textSearchService,
+    noteDisplayMode,
+    onClose,
+    onDismiss,
+}) => {
+    const { query, setQuery, results, selectedIndex, setSelectedIndex, isSearching, searchedQuery, tokenWarning } =
+        useSemanticSearch(textSearchService);
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        inputRef.current?.focus();
+    }, []);
+
+    const allFiles = useResultFiles(app, results);
+
+    const { openNote, insertLink, createNote } = useSearchActions(app, results, query, onClose);
+
     const handleKeyDown = useCallback(
         (e: React.KeyboardEvent) => {
             handleSemanticSearchKey(e, {
                 resultCount: results.length,
                 moveSelection: (delta) =>
-                    setSelectedIndex((prev) => {
-                        const next = prev + delta;
-                        if (next < 0) return 0;
-                        if (next > results.length - 1) return results.length - 1;
-                        return next;
-                    }),
+                    setSelectedIndex((prev) => clampSelection(prev + delta, results.length)),
                 open: (newTab) => openNote(selectedIndex, newTab),
                 insertLink: () => insertLink(selectedIndex),
                 createNote: () => {
@@ -300,17 +348,12 @@ const SemanticSearchContent: React.FC<SemanticSearchContentProps> = ({
             )}
 
             <div className="prompt-results">
-                {query.length > 0 && query.length < MIN_SEARCH_LENGTH && (
-                    <div className="prompt-empty-state">
-                        Type at least {MIN_SEARCH_LENGTH} characters to search
-                    </div>
-                )}
-                {query.length >= MIN_SEARCH_LENGTH &&
-                    !isSearching &&
-                    searchedQuery === query &&
-                    results.length === 0 && (
-                    <div className="prompt-empty-state">No similar notes found</div>
-                )}
+                <SearchEmptyState
+                    query={query}
+                    isSearching={isSearching}
+                    searchedQuery={searchedQuery}
+                    resultCount={results.length}
+                />
                 {results.map((note, index) => {
                     const found = app.vault.getAbstractFileByPath(note.path);
                     const file = found instanceof TFile ? found : null;

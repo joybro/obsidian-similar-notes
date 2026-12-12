@@ -60,7 +60,6 @@ export default defineConfig([
         files: [
             "src/application/SimilarNoteCoordinator.ts",
             "src/components/NoteBottomViewReact.tsx",
-            "src/components/SemanticSearchModal.tsx",
             "src/infrastructure/noteChangeQueue.ts",
             "src/main.ts",
         ],
