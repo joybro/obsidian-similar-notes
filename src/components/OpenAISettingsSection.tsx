@@ -109,38 +109,65 @@ export function getOpenAISettingBuilders(props: OpenAISettingsSectionProps): Set
 
     // Show custom model input if custom is selected
     if (isCustomModel) {
-        builders.push({ name: "Custom model ID", render: (setting) => {
-            setting
-                .setName("Custom model ID")
-                .setDesc("Enter the model ID for your OpenAI-compatible server")
-                .addText((text) => {
-                    text.setPlaceholder("model-name")
-                        .setValue(openaiModel)
-                        .onChange((value) => {
-                            onOpenaiModelChange(value);
-                        });
-                });
-        } });
-
-        // Max tokens input for custom models
-        const openaiMaxTokens = tempOpenaiMaxTokens ?? settings.openaiMaxTokens;
-        builders.push({ name: "Max tokens", render: (setting) => {
-            setting
-                .setName("Max tokens")
-                .setDesc("Maximum input tokens this model accepts. Note chunks and search text are kept within this limit.")
-                .addText((text) => {
-                    text.setPlaceholder("8191")
-                        .setValue(openaiMaxTokens?.toString() ?? "")
-                        .onChange((value) => {
-                            const parsed = parseInt(value, 10);
-                            onOpenaiMaxTokensChange(isNaN(parsed) ? undefined : parsed);
-                        });
-                });
-        } });
+        builders.push(
+            ...openaiCustomModelRows(
+                openaiModel,
+                tempOpenaiMaxTokens ?? settings.openaiMaxTokens,
+                onOpenaiModelChange,
+                onOpenaiMaxTokensChange
+            )
+        );
     }
 
-    // Test connection
-    builders.push({ name: "Test connection", render: (setting) => {
+    builders.push(openaiTestConnectionRow(settings, getTempValues));
+
+    return builders;
+}
+
+// Custom model ID and its max tokens, shown only for a model outside the list.
+function openaiCustomModelRows(
+    openaiModel: string,
+    openaiMaxTokens: number | undefined,
+    onOpenaiModelChange: (value: string) => void,
+    onOpenaiMaxTokensChange: (value: number | undefined) => void
+): SettingRow[] {
+    const rows: SettingRow[] = [];
+    rows.push({ name: "Custom model ID", render: (setting) => {
+        setting
+            .setName("Custom model ID")
+            .setDesc("Enter the model ID for your OpenAI-compatible server")
+            .addText((text) => {
+                text.setPlaceholder("model-name")
+                    .setValue(openaiModel)
+                    .onChange((value) => {
+                        onOpenaiModelChange(value);
+                    });
+            });
+    } });
+
+    // Max tokens input for custom models
+    rows.push({ name: "Max tokens", render: (setting) => {
+        setting
+            .setName("Max tokens")
+            .setDesc("Maximum input tokens this model accepts. Note chunks and search text are kept within this limit.")
+            .addText((text) => {
+                text.setPlaceholder("8191")
+                    .setValue(openaiMaxTokens?.toString() ?? "")
+                    .onChange((value) => {
+                        const parsed = parseInt(value, 10);
+                        onOpenaiMaxTokensChange(isNaN(parsed) ? undefined : parsed);
+                    });
+            });
+    } });
+    return rows;
+}
+
+// Test connection: reads the latest unsaved values through the getter.
+function openaiTestConnectionRow(
+    settings: SimilarNotesSettings,
+    getTempValues: OpenAISettingsSectionProps["getTempValues"]
+): SettingRow {
+    return { name: "Test connection", render: (setting) => {
         setting
             .setName("Test connection")
             .setDesc("Test the connection to the server and model")
@@ -174,7 +201,5 @@ export function getOpenAISettingBuilders(props: OpenAISettingsSectionProps): Set
                     }
                 });
             });
-    } });
-
-    return builders;
+    } };
 }
