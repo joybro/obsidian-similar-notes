@@ -1,5 +1,15 @@
 import log from "loglevel";
+import { splitIntoBatches } from "@/utils/batching";
 import { requestUrlWithTimeout } from "@/utils/requestWithTimeout";
+
+/**
+ * Gemini rejects a batchEmbedContents call with more than 100 requests
+ * (400 INVALID_ARGUMENT "at most 100 requests can be in one batch"), and the
+ * whole batch fails. A note sends all its chunks in one embedTexts call, so a
+ * note over 100 chunks would never index. See
+ * docs/cloud-embedding-batch-cap-spec.md.
+ */
+export const GEMINI_MAX_BATCH_REQUESTS = 100;
 
 export interface GeminiEmbedRequest {
     content: {
@@ -133,6 +143,17 @@ export class GeminiClient {
             return { embeddings: [] };
         }
 
+        // Sequential sub-batches; any failure rejects the whole call so the
+        // note goes through the normal retry path, never half-indexed.
+        const embeddings: number[][] = [];
+        for (const batch of splitIntoBatches(texts, GEMINI_MAX_BATCH_REQUESTS)) {
+            const result = await this.embedBatch(model, batch);
+            embeddings.push(...result);
+        }
+        return { embeddings };
+    }
+
+    private async embedBatch(model: string, texts: string[]): Promise<number[][]> {
         try {
             log.debug(`[Gemini] Generating batch embeddings - ${texts.length} texts`);
 
@@ -166,11 +187,7 @@ export class GeminiClient {
                 throw new Error("Invalid embedding response from Gemini: missing embeddings array");
             }
 
-            const embeddings = data.embeddings.map((e) => e.values);
-
-            return {
-                embeddings,
-            };
+            return data.embeddings.map((e) => e.values);
         } catch (error) {
             log.error("Failed to generate batch embeddings with Gemini:", error);
             throw error;
