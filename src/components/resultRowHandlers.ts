@@ -1,0 +1,68 @@
+import type { HoverParent, TFile, Workspace } from "obsidian";
+import { Menu } from "obsidian";
+import { useRef } from "react";
+import { logRejection } from "@/utils/logRejection";
+import { triggerHoverLink } from "./hoverLinkPreview";
+import type { ResultRowHandlers } from "./SearchResultRow";
+
+const openNote = (workspace: Workspace, file: TFile, newTab = false) => {
+    logRejection(workspace.openLinkText(file.path, "", newTab), "open note");
+};
+
+const showNoteContextMenu = (
+    workspace: Workspace,
+    vaultName: string,
+    e: React.MouseEvent,
+    file: TFile
+) => {
+    e.preventDefault();
+    const menu = new Menu();
+    menu.addItem((item) =>
+        item.setTitle("Open link").onClick(() => {
+            openNote(workspace, file, false);
+        })
+    );
+    menu.addItem((item) =>
+        item.setTitle("Open in new tab").onClick(() => {
+            openNote(workspace, file, true);
+        })
+    );
+    menu.addSeparator();
+    menu.addItem((item) =>
+        item.setTitle("Copy Obsidian URL").onClick(() => {
+            const uri = `obsidian://open?vault=${vaultName}&file=${file.path}`;
+            logRejection(navigator.clipboard.writeText(uri), "copy Obsidian URL");
+        })
+    );
+    menu.showAtMouseEvent(e.nativeEvent);
+};
+
+/**
+ * Click, hover and context-menu handlers for the result rows. The Link
+ * button handler is added by the view, since it depends on view state.
+ */
+export const useResultRowHandlers = (
+    workspace: Workspace,
+    vaultName: string
+): Omit<ResultRowHandlers, "onAddLink"> => {
+    // Page Preview only reads/writes `.hoverPopover` on the parent, so a plain
+    // stable object is a sufficient HoverParent for this React component.
+    const hoverParentRef = useRef<HoverParent>({ hoverPopover: null });
+
+    return {
+        onNoteClick: (e, file) => {
+            e.preventDefault();
+            openNote(workspace, file, e.ctrlKey || e.metaKey);
+        },
+        onNoteHover: (e, file) => {
+            triggerHoverLink(
+                workspace,
+                e.nativeEvent,
+                hoverParentRef.current,
+                e.currentTarget as HTMLElement,
+                file.path
+            );
+        },
+        onContextMenu: (e, file) => showNoteContextMenu(workspace, vaultName, e, file),
+    };
+};

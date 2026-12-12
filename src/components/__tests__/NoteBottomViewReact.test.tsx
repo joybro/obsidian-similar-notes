@@ -487,6 +487,67 @@ describe("SimilarNotesViewReact", () => {
         );
     });
 
+    const renderDefault = () =>
+        render(
+            <NoteBottomViewReact
+                workspace={mockWorkspace as unknown as Workspace}
+                leaf={mockLeaf}
+                bottomViewModelSubject$={bottomViewModelSubject$}
+                vaultName="test-vault"
+            />
+        );
+
+    test("Cmd/Ctrl-click opens the note in a new tab", async () => {
+        renderDefault();
+        fireEvent.click(await screen.findByText("Similar Note 1"), { metaKey: true });
+        expect(mockOpenLinkText).toHaveBeenCalledWith("similar1.md", "", true);
+        fireEvent.click(screen.getByText("Similar Note 2"), { ctrlKey: true });
+        expect(mockOpenLinkText).toHaveBeenCalledWith("similar2.md", "", true);
+    });
+
+    test("dragging a row carries a wiki link to the full note path", async () => {
+        renderDefault();
+        const data: Record<string, string> = {};
+        const dataTransfer = {
+            setData: (type: string, value: string) => { data[type] = value; },
+            effectAllowed: "none",
+        };
+        const row = (await screen.findByText("Similar Note 1")).closest(".tree-item-self");
+        fireEvent.dragStart(row as Element, { dataTransfer });
+        expect(data["text/plain"]).toBe("[[similar1.md]]");
+        expect(data["text/html"]).toBe('<a href="similar1.md">[[similar1.md]]</a>');
+        expect(dataTransfer.effectAllowed).toBe("all");
+    });
+
+    test("the row context menu opens, opens in a new tab, and copies the Obsidian URL", async () => {
+        const { Menu } = await import("obsidian");
+        const items: { title: string; click?: () => void }[] = [];
+        vi.mocked(Menu.prototype.addItem).mockImplementation(function (this: unknown, cb) {
+            const entry: { title: string; click?: () => void } = { title: "" };
+            const item = {
+                setTitle: (t: string) => { entry.title = t; return item; },
+                onClick: (fn: () => void) => { entry.click = fn; return item; },
+            };
+            (cb as (i: typeof item) => void)(item);
+            items.push(entry);
+            return this as never;
+        });
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+        renderDefault();
+        fireEvent.contextMenu(await screen.findByText("Similar Note 2"));
+        expect(items.map((i) => i.title)).toEqual([
+            "Open link", "Open in new tab", "Copy Obsidian URL",
+        ]);
+        expect(vi.mocked(Menu.prototype.showAtMouseEvent)).toHaveBeenCalled();
+        items[0].click?.();
+        expect(mockOpenLinkText).toHaveBeenLastCalledWith("similar2.md", "", false);
+        items[1].click?.();
+        expect(mockOpenLinkText).toHaveBeenLastCalledWith("similar2.md", "", true);
+        items[2].click?.();
+        expect(writeText).toHaveBeenCalledWith("obsidian://open?vault=test-vault&file=similar2.md");
+    });
+
     const renderLinkAction = (viewType: "sidebar" | "bottom") => {
         bottomViewModelSubject$.next({ ...bottomViewModelSubject$.value, showLinkButton: true });
         return render(
