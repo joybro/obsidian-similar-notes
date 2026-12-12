@@ -337,6 +337,15 @@ export class SimilarNotesSettingTab extends PluginSettingTab {
                         });
                     });
             } },
+            ...this.getResultTuningSettingBuilders(settings),
+        ];
+    }
+
+    // Result counts and the similarity floor, part of the Display group.
+    private getResultTuningSettingBuilders(
+        settings: ReturnType<SettingsService["get"]>
+    ): SettingRow[] {
+        return [
             // Sidebar result count
             { name: "Number of results in sidebar", render: (setting: Setting) => {
                 setting
