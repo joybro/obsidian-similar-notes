@@ -39,6 +39,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Insert as link in a note shown in reading view explains why nothing happened**: with the target note in reading view, Alt+Enter or Alt+click in semantic search added no link and showed no notice. It now shows the same "open a note in edit mode to insert a link" notice as when no note is open.
 
+-   **Cloud embedding: per-request batch cap**: Gemini and OpenAI-compatible clients split one `embedTexts` call into several HTTP requests.
+
 ## [1.9.1] - 2026-12-13
 
 ### Fixed
