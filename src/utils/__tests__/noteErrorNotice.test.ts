@@ -106,6 +106,40 @@ describe("describeIndexFailure", () => {
         );
     });
 
+    // GeminiClient throws "Failed to generate embeddings: <status>. <body>".
+    // Gemini answers some accounts with a body that says the free tier "is
+    // not available"; that is not an Ollama model missing.
+    test("Gemini's free tier refused in a country is not an Ollama model missing", () => {
+        const error = new Error(
+            'Failed to generate embeddings: 400. {"error":{"code":400,"message":"Gemini API free tier is not available in your country. Please enable billing on your project in Google AI Studio.","status":"FAILED_PRECONDITION"}}'
+        );
+        expect(describeIndexFailure(error)).toBe(
+            "HTTP 400. Check the model in Settings."
+        );
+    });
+
+    test("Gemini's free tier refused for a project is a permission failure", () => {
+        const error = new Error(
+            'Failed to generate embeddings: 403. {"error":{"code":403,"message":"The Gemini API free tier is not available for this project. Please set up billing to use the API.","status":"PERMISSION_DENIED"}}'
+        );
+        expect(describeIndexFailure(error)).toBe(
+            "Permission denied - check your API key permissions"
+        );
+    });
+
+    test("the Ollama loader's own messages keep their Ollama sentences", () => {
+        expect(
+            describeIndexFailure(
+                new Error("Model nomic-embed-text is not available on Ollama server")
+            )
+        ).toBe("Model not found - check if model is installed in Ollama");
+        expect(
+            describeIndexFailure(
+                new Error("Cannot connect to Ollama server at http://localhost:11434")
+            )
+        ).toBe("Cannot connect to Ollama server - check if Ollama is running");
+    });
+
     test("an unknown failure points to the model settings", () => {
         expect(describeIndexFailure(new Error("something odd"))).toBe(
             "Check the model in Settings."
