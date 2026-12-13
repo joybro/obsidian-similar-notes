@@ -46,13 +46,16 @@ export function isNetworkError(error: unknown): boolean {
     );
 }
 
+// These match only the messages OllamaEmbeddingProvider throws itself: every
+// provider's error passes this table, and another server's body can say "not
+// available" (Gemini: "free tier is not available in your country").
 export const OLLAMA_ERROR_PATTERNS: ErrorPattern[] = [
     {
-        patterns: ["Cannot connect"],
+        patterns: ["Cannot connect to Ollama server"],
         message: "Cannot connect to Ollama server - check if Ollama is running"
     },
     {
-        patterns: ["not available"],
+        patterns: ["is not available on Ollama server"],
         message: "Model not found - check if model is installed in Ollama"
     }
 ];
