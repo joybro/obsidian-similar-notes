@@ -78,11 +78,11 @@ those failures. A metadata-write failure happens after chunk persistence and is
 retried without claiming durable completion.
 
 Before the chunk index is mutated (chunk removal or replacement), the stored
-hash for the note is dropped while keeping its mtime. Otherwise a failed chunk
-write would leave a hash that still matches previously-indexed content while
-the chunks are gone: reverting the note to that content would then hash-match,
-skip re-embedding, and leave the note permanently absent from search while
-reported as indexed. A skip decision itself never clears the hash.
+hash for the note is dropped while keeping its mtime. The chunk write and the
+metadata update are separate operations. If the chunk write commits and the
+metadata update fails or is interrupted, a revert to the old content must
+re-embed instead of matching an old hash against changed or removed chunks.
+A skip decision itself never clears the hash.
 
 The per-note similarity cache is stamped with the mtime of the change whose
 content was hash-verified, never the live file stat. A real edit landing

@@ -28,7 +28,7 @@ function makeWorld(path: string, content: string) {
     );
     const repo = {
         removeByPath: vi.fn(async () => true),
-        putMulti: vi.fn(async () => undefined),
+        replaceByPath: vi.fn(async () => undefined),
         count: vi.fn(async () => 0),
     };
     const queue = {

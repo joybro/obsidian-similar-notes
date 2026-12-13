@@ -127,6 +127,11 @@ content rather than dropping the note), and rely on precedence
 errored list. **Removing stale chunks was rejected**: losing search results on
 a transient reprocess failure is worse than slightly-stale results.
 
+Normal indexing validates the replacement vectors before touching the old
+chunks. It replaces the stored chunks in one IndexedDB transaction and updates
+Orama after that transaction succeeds. Invalid vectors and aborted storage
+writes leave the old chunks available for search while the edit is retried.
+
 ## 4. Components & changes
 
 ### 4.1 `ErroredNoteStore` — `src/infrastructure/ErroredNoteStore.ts`

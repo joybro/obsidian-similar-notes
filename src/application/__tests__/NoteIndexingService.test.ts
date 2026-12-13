@@ -47,7 +47,7 @@ function makeService() {
     const noteRepository = { findByPath: vi.fn() };
     const noteChunkRepository = {
         removeByPath: vi.fn().mockResolvedValue(undefined),
-        putMulti: vi.fn().mockResolvedValue(undefined),
+        replaceByPath: vi.fn().mockResolvedValue(undefined),
         count: vi.fn().mockResolvedValue(0),
         renamePath: vi.fn().mockResolvedValue(false),
         getByPath: vi.fn().mockResolvedValue([]),
@@ -221,7 +221,7 @@ describe("NoteIndexingService indexable-text hashing (#51)", () => {
         expect(noteChunkingService.split).not.toHaveBeenCalled();
         expect(embeddingService.embedTexts).not.toHaveBeenCalled();
         expect(noteChunkRepository.removeByPath).not.toHaveBeenCalled();
-        expect(noteChunkRepository.putMulti).not.toHaveBeenCalled();
+        expect(noteChunkRepository.replaceByPath).not.toHaveBeenCalled();
         expect(
             similarNoteCoordinator.emitNoteBottomViewModelFromPath
         ).not.toHaveBeenCalled();
@@ -272,10 +272,7 @@ describe("NoteIndexingService indexable-text hashing (#51)", () => {
             "Note\n\nhello world",
             "note",
         ]);
-        expect(noteChunkRepository.removeByPath).toHaveBeenCalledWith(
-            "note.md"
-        );
-        expect(noteChunkRepository.putMulti).toHaveBeenCalledWith([
+        expect(noteChunkRepository.replaceByPath).toHaveBeenCalledWith("note.md", [
             embeddedChunk,
             expect.objectContaining({
                 path: "note.md",
@@ -554,7 +551,7 @@ describe("NoteIndexingService indexable-text hashing (#51)", () => {
         await (service as unknown as ChangeProcessor).processChange(change);
 
         expect(embeddingService.embedTexts).toHaveBeenCalledOnce();
-        expect(noteChunkRepository.putMulti).toHaveBeenCalledOnce();
+        expect(noteChunkRepository.replaceByPath).toHaveBeenCalledOnce();
         expect(queue.markNoteChangeProcessed).toHaveBeenCalledWith(
             change,
             "hash:hello world"
@@ -612,21 +609,15 @@ describe("NoteIndexingService indexable-text hashing (#51)", () => {
         queue.clearIndexableTextHash.mockImplementation(async () => {
             callOrder.push("clearHash");
         });
-        noteChunkRepository.removeByPath.mockImplementation(async () => {
-            callOrder.push("removeByPath");
-        });
-        noteChunkRepository.putMulti.mockImplementation(async () => {
-            callOrder.push("putMulti");
+        noteChunkRepository.replaceByPath.mockImplementation(async () => {
+            callOrder.push("replaceByPath");
             throw new Error("write failed");
         });
 
         await (service as unknown as ChangeProcessor).processChange(change);
 
-        // The hash must be gone BEFORE any chunk mutation: if putMulti fails
-        // and the user later reverts to previously-indexed content, a
-        // surviving hash would match and skip re-embedding a note whose
-        // chunks were already removed (permanently absent from search).
-        expect(callOrder).toEqual(["clearHash", "removeByPath", "putMulti"]);
+        // The hash must be invalidated before attempting any chunk mutation.
+        expect(callOrder).toEqual(["clearHash", "replaceByPath"]);
         expect(queue.markNoteChangeProcessed).not.toHaveBeenCalled();
     });
 
@@ -691,7 +682,7 @@ describe("NoteIndexingService indexable-text hashing (#51)", () => {
         });
         noteChunkingService.split.mockResolvedValue([chunk]);
         embeddingService.embedTexts.mockResolvedValue([[0.25], [0.5]]);
-        noteChunkRepository.putMulti.mockRejectedValue(
+        noteChunkRepository.replaceByPath.mockRejectedValue(
             new Error("repository failed")
         );
 

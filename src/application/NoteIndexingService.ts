@@ -365,11 +365,9 @@ export class NoteIndexingService {
             return indexableTextHash;
         }
 
-        // The chunk index is about to be mutated: drop the stored hash first,
-        // so a failed write below can never leave a hash that matches
-        // previously-indexed content while its chunks are gone (a revert
-        // would then hash-match and skip re-embedding a note that is absent
-        // from search).
+        // Invalidate the old hash before changing chunks. If the chunk write
+        // commits but updating metadata fails, the old hash must not make a
+        // later revert skip indexing against the newly stored chunks.
         await this.noteChangeQueue.clearIndexableTextHash(path);
 
         // Create a copy of the note with exactly the content used for hashing.
@@ -408,8 +406,7 @@ export class NoteIndexingService {
 
         log.info(`[NoteIndexingService] Successfully generated embeddings, saving to repository`);
 
-        await this.noteChunkRepository.removeByPath(note.path);
-        await this.noteChunkRepository.putMulti(noteChunks);
+        await this.noteChunkRepository.replaceByPath(note.path, noteChunks);
 
         log.info(
             `[NoteIndexingService] Saved ${noteChunks.length} chunks to repository. Total chunks in store:`,

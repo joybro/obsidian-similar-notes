@@ -85,6 +85,8 @@ async function makeIndexer(vectorSize: number) {
         removeByPath: (p: string) => db.removeByPath(p),
         putMulti: (chunks: NoteChunk[]) =>
             db.putMulti(chunks.map((c) => c.toDTO())),
+        replaceByPath: (path: string, chunks: NoteChunk[]) =>
+            db.replaceByPath(path, chunks.map((chunk) => chunk.toDTO())),
         count: () => db.count(),
     };
 
@@ -229,4 +231,21 @@ describe("provider batch integrity: a note is stored whole or fails visibly", ()
             }).toEqual({ failedVisibly: true, storedRows: 0, markedProcessed: 0 });
         }
     );
+
+    test("a rejected edit keeps the previous body and title in the index", async () => {
+        let dim = 4;
+        serve((body) => openaiResponse(inputsOf(body), dim));
+        const { db, processChange, processed, requeued } = await makeIndexer(4);
+        await processChange({ path: "note.md", reason: "modified", mtime: 1 });
+        const previous = await db.getByPath("note.md");
+        expect(previous).toHaveLength(BODY.length + 1);
+
+        dim = 3;
+        await processChange({ path: "note.md", reason: "modified", mtime: 2 });
+
+        expect(requeued).toHaveLength(1);
+        expect(processed.map((change) => change.mtime)).toEqual([1]);
+        expect(await db.getByPath("note.md")).toEqual(previous);
+        expect(await db.count()).toBe(BODY.length);
+    });
 });
