@@ -90,7 +90,10 @@ export const GEMINI_ERROR_PATTERNS: ErrorPattern[] = [
         message: "Permission denied - check your API key permissions"
     },
     {
-        patterns: ["model not found", "MODEL_NOT_FOUND", "models/"],
+        // Gemini's 404 body carries "status":"NOT_FOUND" (MODEL_NOT_FOUND
+        // contains it too). Not "models/": a timeout message carries the
+        // request URL, and a Gemini URL has the model path in it.
+        patterns: ["model not found", "NOT_FOUND"],
         message: "Model not found - check if the model ID is correct"
     }
 ];

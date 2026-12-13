@@ -156,6 +156,17 @@ describe("describeIndexFailure", () => {
         );
     });
 
+    // ProviderRequestTimeoutError puts the request URL in its message, and a
+    // Gemini URL has the model path in it: a stall is not a missing model.
+    test("a Gemini request that timed out is not a missing model", () => {
+        const error = new Error(
+            "Request timed out after 300s without an answer: https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent"
+        );
+        expect(describeIndexFailure(error)).not.toBe(
+            "Model not found - check if the model ID is correct"
+        );
+    });
+
     test("the Ollama loader's own messages keep their Ollama sentences", () => {
         expect(
             describeIndexFailure(
