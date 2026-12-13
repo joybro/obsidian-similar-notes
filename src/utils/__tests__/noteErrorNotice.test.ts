@@ -127,6 +127,35 @@ describe("describeIndexFailure", () => {
         );
     });
 
+    // Gemini names the model path in some refusals; the explicit
+    // PERMISSION_DENIED status decides it, not the path.
+    test("a Gemini refusal that names the model path is a permission failure", () => {
+        const error = new Error(
+            'Failed to generate embedding: 403. {"error":{"code":403,"message":"Permission denied for models/gemini-embedding-001","status":"PERMISSION_DENIED"}}'
+        );
+        expect(describeIndexFailure(error)).toBe(
+            "Permission denied - check your API key permissions"
+        );
+    });
+
+    test("a Gemini refusal without a model path is a permission failure", () => {
+        const error = new Error(
+            'Failed to generate embedding: 403. {"error":{"code":403,"message":"Permission denied for this project","status":"PERMISSION_DENIED"}}'
+        );
+        expect(describeIndexFailure(error)).toBe(
+            "Permission denied - check your API key permissions"
+        );
+    });
+
+    test("a Gemini model that is not found stays a missing model", () => {
+        const error = new Error(
+            'Failed to generate embedding: 404. {"error":{"code":404,"message":"models/gemini-embedding-001 is not found for API version v1beta, or is not supported for embedContent.","status":"NOT_FOUND"}}'
+        );
+        expect(describeIndexFailure(error)).toBe(
+            "Model not found - check if the model ID is correct"
+        );
+    });
+
     test("the Ollama loader's own messages keep their Ollama sentences", () => {
         expect(
             describeIndexFailure(

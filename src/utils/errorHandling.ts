@@ -83,12 +83,15 @@ export const GEMINI_ERROR_PATTERNS: ErrorPattern[] = [
         message: "API quota exceeded - check your Google AI Studio usage limits"
     },
     {
-        patterns: ["model not found", "MODEL_NOT_FOUND", "models/"],
-        message: "Model not found - check if the model ID is correct"
-    },
-    {
+        // Before the model entry: a refusal can name the model path
+        // ("Permission denied for models/..."), and the explicit status is
+        // what the user has to fix.
         patterns: ["PERMISSION_DENIED"],
         message: "Permission denied - check your API key permissions"
+    },
+    {
+        patterns: ["model not found", "MODEL_NOT_FOUND", "models/"],
+        message: "Model not found - check if the model ID is correct"
     }
 ];
 
