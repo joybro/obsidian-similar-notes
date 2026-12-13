@@ -39,7 +39,7 @@ All notable changes to this project will be documented in this file.
 
 -   **Insert as link in a note shown in reading view explains why nothing happened**: with the target note in reading view, Alt+Enter or Alt+click in semantic search added no link and showed no notice. It now shows the same "open a note in edit mode to insert a link" notice as when no note is open.
 
--   **Cloud embedding: per-request batch cap**: Gemini and OpenAI-compatible clients split one `embedTexts` call into several HTTP requests.
+-   **Very long notes can be indexed with OpenAI and Gemini**: all of a note's sections were sent to the provider in one request. For a very long note that request went over the provider's per-request limit (OpenAI: 2048 inputs or 300,000 tokens; Gemini: 100 sections), the server refused it, and the note showed a "Failed to process" notice and was counted as errored after its retries. Long notes are now sent in several smaller requests one after another (up to 256 sections for OpenAI and compatible servers, 100 for Gemini). If any of them fails, the note fails as a whole and is retried as before.
 
 ## [1.9.1] - 2026-12-13
 
