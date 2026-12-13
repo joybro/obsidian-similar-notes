@@ -23,7 +23,7 @@ All notable changes to this project will be documented in this file.
 
 -   **Very long notes no longer leave old sections in search**: for a note split into more than 100 sections, editing or deleting it removed only the first 100 sections from the in-memory search index, so the rest stayed until Obsidian restarted. A deleted long note could still come up first in semantic search. All of the note's sections are now removed.
 
--   **A note deleted and created again at once stays indexed**: when a note was deleted and a note with the same name and text was created right after (a sync tool or a git checkout can do this), and both changes reached the indexing queue together with Ollama, OpenAI or Gemini, the two could run at the same time and the note ended up missing from the index until Obsidian restarted. Changes to the same note are now always processed one after another.
+-   **A note deleted and created again at once stays indexed**: when a note was deleted and a note with the same name and text was created right after (a sync tool or a git checkout can do this), and both changes reached the indexing queue together with an OpenAI-compatible server or Gemini, the two could run at the same time and the note ended up missing from the index until Obsidian restarted. Changes to the same note are now always processed one after another.
 
 -   **A note that keeps failing after an edit is not retried on every launch**: when an indexed note's later edit failed three times, it was counted as errored but indexed again at every Obsidian start, failing the same way each time. Like a note that never indexed, it now waits until it is edited again or "Retry errored notes" is run, and keeps its earlier search results in the meantime.
 
