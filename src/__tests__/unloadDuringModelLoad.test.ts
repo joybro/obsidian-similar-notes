@@ -82,15 +82,35 @@ function setup() {
     return { plugin, calls, load: () => settle! };
 }
 
-describe("unloading the plugin while the model reloads (GPU setting change)", () => {
-    // A restarted loop in the unloaded instance would index the queued notes
-    // with the disposed model and show an indexing error Notice after the
-    // plugin was turned off.
+describe("unloading the plugin while the model loads", () => {
+    // Obsidian does not wait for a running model load when it disables or
+    // updates the plugin. A loop restarted in the unloaded instance would
+    // index the queued notes against its closed stores.
     test.each([
         ["finishes", (l: { resolve: () => void }) => l.resolve()],
         ["is cancelled by the unload", (l: { reject: (e: Error) => void }) =>
             l.reject(new Error("Transformers model load was cancelled"))],
-    ])("does not restart the indexing loop when the load %s afterwards", async (_name, settleLoad) => {
+    ])("a startup load that %s afterwards neither opens the index nor starts the loop", async (_name, settleLoad) => {
+        const { plugin, calls, load } = setup();
+
+        const init = plugin.init("m", true, false);
+        await flush();
+        plugin.onunload();
+        await flush();
+        settleLoad(load());
+        await init;
+        await flush();
+
+        const unloadedAt = calls.indexOf("stopLoop", 1);
+        expect(calls.slice(unloadedAt)).not.toContain("repo:init");
+        expect(calls.lastIndexOf("startLoop")).toBeLessThan(calls.lastIndexOf("stopLoop"));
+    });
+
+    test.each([
+        ["finishes", (l: { resolve: () => void }) => l.resolve()],
+        ["is cancelled by the unload", (l: { reject: (e: Error) => void }) =>
+            l.reject(new Error("Transformers model load was cancelled"))],
+    ])("a retried download (reloadModel) that %s afterwards does not restart the loop", async (_name, settleLoad) => {
         const { plugin, calls, load } = setup();
 
         const reload = plugin.reloadModel();

@@ -33,12 +33,12 @@ to detach their leaves.
 Obsidian does not await `onunload`; service teardown runs as one async
 step after it returns, and a failure there is logged, not thrown.
 
-A model load still running at unload (the startup load, or a reload after a
-GPU setting change) is not waited for either. When it ends, it neither opens
-the index nor restarts the indexing loop: a loop restarted in the
-unloaded instance would keep the instance alive and try to index the notes
-still queued with the disposed model (`src/__tests__/unloadDuringModelLoad.test.ts`
-checks that the loop stays stopped).
+A model load still running at unload (the startup load or the download
+retry) is not waited for either. When it ends, it neither opens the index
+nor restarts the indexing loop of the unloaded instance, whose stores are
+closed (`src/__tests__/unloadDuringModelLoad.test.ts`). With the built-in
+model the unload already makes such a load fail; the guard covers a load
+that still succeeds.
 
 Because the restored sidebar keeps the old view, the instance that was
 turned off can stay referenced, and with it its IndexedDB connections.

@@ -456,8 +456,8 @@ export default class MainPlugin extends Plugin {
     }
 
     /**
-     * Reload the current model with updated GPU settings
-     * This does not trigger reindexing as it only changes how the model runs
+     * Load the current model again without reindexing. Its only caller is
+     * the download retry after a failed reload (ModelLoadGate.fail).
      */
     async reloadModel(): Promise<void> {
         // Stop the indexing service to prevent any operations during model reload
