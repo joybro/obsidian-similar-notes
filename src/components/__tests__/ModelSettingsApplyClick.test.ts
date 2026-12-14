@@ -133,4 +133,25 @@ describe("Apply Changes click after typing a provider field", () => {
         await settingsService.load();
         expect(settingsService.get().openaiMaxTokens).toBeUndefined();
     });
+
+    it.each([
+        ["text that is not a number", "abc"],
+        ["the saved number", "256"],
+    ])("keeps Apply Changes off for %s in Max tokens", async (_label, value) => {
+        const { apply, button, type } = await renderSection({
+            openaiModel: "local-embedding-model",
+            openaiMaxTokens: 256,
+        });
+        type("Max tokens", value);
+        expect(button.state.disabled).toBe(true);
+        expect(apply.desc).toMatch(/^No changes to apply/);
+        await button.state.click?.();
+        expect(confirm).toBeUndefined();
+    });
+
+    it("keeps Apply Changes off when an empty Max tokens field has nothing saved", async () => {
+        const { button, type } = await renderSection({ openaiModel: "local-embedding-model" });
+        type("Max tokens", "");
+        expect(button.state.disabled).toBe(true);
+    });
 });
