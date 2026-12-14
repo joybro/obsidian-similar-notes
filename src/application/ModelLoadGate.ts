@@ -51,6 +51,10 @@ export class ModelLoadGate {
     private loadId = 0;
     // Resolved when the running load ends; null while no load runs.
     private loadEnded: { promise: Promise<void>; resolve: () => void } | null = null;
+    // Set when the plugin unloads: no load is current any more, so a load
+    // still running in the unloaded instance does not open the index or
+    // restart the indexing loop (Obsidian does not wait for it).
+    private closed = false;
 
     constructor(
         private readonly panel: WaitingPanel,
@@ -79,7 +83,19 @@ export class ModelLoadGate {
      * no load (a reindex), which nothing replaces.
      */
     isCurrent(load: number | null): boolean {
-        return load === null || load === this.loadId;
+        return !this.closed && (load === null || load === this.loadId);
+    }
+
+    /**
+     * The plugin unloaded: every load, running or later, stops being current
+     * (see isCurrent), and the download grace timer is cleared.
+     */
+    close(): void {
+        this.closed = true;
+        this.retry = null;
+        this.reset();
+        this.loadEnded?.resolve();
+        this.loadEnded = null;
     }
 
     /**

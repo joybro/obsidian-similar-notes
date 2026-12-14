@@ -300,6 +300,7 @@ export default class MainPlugin extends Plugin {
         // way: release whatever was created and skip the rest.
         this.statusBarView?.dispose();
         this.noteIndexingService?.stopLoop();
+        this.modelLoadGate?.close();
         logRejection(this.leafViewCoordinator?.onUnload(), "unload leaf views");
         logRejection(this.disposeServices(), "dispose services");
     }
