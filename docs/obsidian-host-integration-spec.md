@@ -34,8 +34,9 @@ Obsidian does not await `onunload`; service teardown runs as one async
 step after it returns, and a failure there is logged, not thrown.
 
 A model load still running at unload (the startup load or the download
-retry) is not waited for either. When it ends, it neither opens the index
-nor restarts the indexing loop of the unloaded instance, whose stores are
+retry) is not waited for either, nor is the index open that follows it.
+When either ends, the unloaded instance does not open the index (after a
+model load) and does not restart its indexing loop, whose stores are
 closed (`src/__tests__/unloadDuringModelLoad.test.ts`). With the built-in
 model the unload already makes such a load fail; the guard covers a load
 that still succeeds.

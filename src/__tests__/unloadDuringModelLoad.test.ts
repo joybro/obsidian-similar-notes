@@ -106,6 +106,28 @@ describe("unloading the plugin while the model loads", () => {
         expect(calls.lastIndexOf("startLoop")).toBeLessThan(calls.lastIndexOf("stopLoop"));
     });
 
+    test("unloading while the startup load opens the index does not start the loop", async () => {
+        const { plugin, calls, load } = setup();
+        let openIndex: () => void = () => {};
+        const repo = (plugin as unknown as { noteChunkRepository: { init: unknown } }).noteChunkRepository;
+        repo.init = vi.fn(() => new Promise<boolean>((resolve) => {
+            calls.push("repo:init");
+            openIndex = () => resolve(true);
+        }));
+
+        const init = plugin.init("m", true, false);
+        await flush();
+        load().resolve();
+        await flush();
+        plugin.onunload();
+        await flush();
+        openIndex();
+        await init;
+        await flush();
+
+        expect(calls.lastIndexOf("startLoop")).toBeLessThan(calls.lastIndexOf("stopLoop"));
+    });
+
     test.each([
         ["finishes", (l: { resolve: () => void }) => l.resolve()],
         ["is cancelled by the unload", (l: { reject: (e: Error) => void }) =>

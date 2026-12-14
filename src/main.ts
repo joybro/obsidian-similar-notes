@@ -413,8 +413,8 @@ export default class MainPlugin extends Plugin {
             await this.noteIndexingService.enqueueTitleBackfill();
         }
 
-        // Start the noteIndexingService loop
-        this.noteIndexingService.startLoop();
+        // Not if the plugin unloaded while the index was opening.
+        if (this.modelLoadGate.isCurrent(load)) this.noteIndexingService.startLoop();
     }
 
     // Re-queue all terminally-errored notes for another attempt
