@@ -1,11 +1,17 @@
-import { Subject } from "rxjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { SimilarNotesSettings } from "@/application/SettingsService";
-import { applyModelChanges } from "../modelChangesApplier";
+import { SettingsService, type SimilarNotesSettings } from "@/application/SettingsService";
 import { ModelSettingsSection } from "../ModelSettingsSection";
 
 vi.mock("obsidian");
-vi.mock("../modelChangesApplier", () => ({ applyModelChanges: vi.fn() }));
+let confirm: (() => Promise<void>) | undefined;
+vi.mock("../LoadModelModal", () => ({
+    LoadModelModal: class {
+        constructor(_app: unknown, _message: string, onContinue: () => Promise<void>) {
+            confirm = onContinue;
+        }
+        open() {}
+    },
+}));
 
 type Row = { id?: string; name?: string; render: (setting: unknown) => void };
 
@@ -33,14 +39,18 @@ function fakeButton() {
 }
 
 // Render the section the way the settings tab does (Apply row drawn once, before typing).
-function renderSection() {
+async function renderSection(overrides: Partial<SimilarNotesSettings> = {}) {
+    let saved: Partial<SimilarNotesSettings> = { ...settings, ...overrides };
+    const settingsService = new SettingsService({
+        loadData: async () => saved,
+        saveData: async (value: SimilarNotesSettings) => {
+            saved = JSON.parse(JSON.stringify(value)) as SimilarNotesSettings;
+        },
+    } as never);
+    await settingsService.load();
     const section = new ModelSettingsSection({
-        plugin: {} as never,
-        settingsService: {
-            get: () => settings,
-            getNewSettingsObservable: () => new Subject(),
-            update: vi.fn(),
-        } as never,
+        plugin: { changeModel: async () => {} } as never,
+        settingsService,
         app: {} as never,
         rerender: vi.fn(),
     });
@@ -71,35 +81,56 @@ function renderSection() {
         rows.find((r) => r.id === `openai:${rowName}`)?.render(setting);
         onChange?.(value);
     };
-    return { button, apply, type };
+    return { button, apply, type, settingsService, saved: () => saved };
 }
 
 describe("Apply Changes click after typing a provider field", () => {
-    beforeEach(() => vi.mocked(applyModelChanges).mockClear());
+    beforeEach(() => {
+        confirm = undefined;
+    });
 
     it("clicking the enabled button applies the typed key", async () => {
-        const { button, type } = renderSection();
+        const { button, type, saved } = await renderSection();
         expect(button.state.disabled).toBe(true);
         type("API key", "sk-test");
         expect(button.state.disabled).toBe(false);
         await button.state.click?.();
-        expect(applyModelChanges).toHaveBeenCalledTimes(1);
-        expect(vi.mocked(applyModelChanges).mock.calls[0][0]).toMatchObject({
-            tempModelProvider: "openai",
-            tempOpenaiApiKey: "sk-test",
-        });
+        expect(saved().openaiApiKey).toBe("");
+        expect(confirm).toBeTypeOf("function");
+        await confirm?.();
+        expect(saved().openaiApiKey).toBe("sk-test");
     });
 
-    it("the description follows the button state", () => {
-        const { apply, type } = renderSection();
+    it("the description follows the button state when typing and reverting", async () => {
+        const { apply, button, type } = await renderSection();
         expect(apply.desc).toMatch(/^No changes to apply/);
         type("API key", "sk-test");
         expect(apply.desc).toMatch(/^Apply the selected model configuration/);
+        type("API key", "");
+        expect(button.state.disabled).toBe(true);
+        expect(apply.desc).toMatch(/^No changes to apply/);
     });
 
     it("a click with nothing changed does not apply", async () => {
-        const { button } = renderSection();
+        const { button } = await renderSection();
         await button.state.click?.();
-        expect(applyModelChanges).not.toHaveBeenCalled();
+        expect(confirm).toBeUndefined();
+    });
+
+    it("clears the saved custom token limit when the empty field is confirmed", async () => {
+        const { button, type, settingsService, saved } = await renderSection({
+            openaiModel: "local-embedding-model",
+            openaiMaxTokens: 256,
+        });
+        expect(button.state.disabled).toBe(true);
+        type("Max tokens", "");
+        expect(button.state.disabled).toBe(false);
+        await button.state.click?.();
+        expect(saved().openaiMaxTokens).toBe(256);
+        expect(confirm).toBeTypeOf("function");
+        await confirm?.();
+        expect(saved()).not.toHaveProperty("openaiMaxTokens");
+        await settingsService.load();
+        expect(settingsService.get().openaiMaxTokens).toBeUndefined();
     });
 });

@@ -75,7 +75,7 @@ describe("Apply with the same provider and model but a new connection", () => {
         expect(lastAuth()).toBe("Bearer new-key");
     });
 
-    test("OpenAI-compatible: a new max tokens value changes the chunk ceiling", async () => {
+    test("OpenAI 호환 모델의 사용자 지정 한도를 적용하고 기본값으로 돌아간다", async () => {
         request.mockResolvedValue(openaiResponse(3));
         const service = new EmbeddingService();
         const base = {
@@ -85,10 +85,11 @@ describe("Apply with the same provider and model but a new connection", () => {
             openaiApiKey: "k",
         } as SimilarNotesSettings;
 
-        await service.switchProvider({ ...base, openaiMaxTokens: 8191 });
         await service.switchProvider({ ...base, openaiMaxTokens: 256 });
-
         expect(service.getMaxTokens()).toBe(256);
+
+        await service.switchProvider(base);
+        expect(service.getMaxTokens()).toBe(8191);
     });
 
     test("Ollama: a new server URL is used by the reindex", async () => {

@@ -10,14 +10,14 @@ interface OpenAISettingsSectionProps {
     tempOpenaiUrl: string | undefined;
     tempOpenaiApiKey: string | undefined;
     tempOpenaiModel: string | undefined;
-    tempOpenaiMaxTokens: number | undefined;
+    tempOpenaiMaxTokens: number | null | undefined;
     onOpenaiUrlChange: (value: string) => void;
     onOpenaiApiKeyChange: (value: string) => void;
     onOpenaiModelChange: (value: string) => void;
-    onOpenaiMaxTokensChange: (value: number | undefined) => void;
+    onOpenaiMaxTokensChange: (value: number | null | undefined) => void;
     onRender: () => void;
     // Getter functions to get latest temp values (to avoid closure issues)
-    getTempValues?: () => { url?: string; apiKey?: string; model?: string; maxTokens?: number };
+    getTempValues?: () => { url?: string; apiKey?: string; model?: string };
 }
 
 // Predefined OpenAI embedding models
@@ -112,7 +112,7 @@ export function getOpenAISettingBuilders(props: OpenAISettingsSectionProps): Set
         builders.push(
             ...openaiCustomModelRows(
                 openaiModel,
-                tempOpenaiMaxTokens ?? settings.openaiMaxTokens,
+                tempOpenaiMaxTokens === undefined ? settings.openaiMaxTokens : tempOpenaiMaxTokens,
                 onOpenaiModelChange,
                 onOpenaiMaxTokensChange
             )
@@ -127,9 +127,9 @@ export function getOpenAISettingBuilders(props: OpenAISettingsSectionProps): Set
 // Custom model ID and its max tokens, shown only for a model outside the list.
 function openaiCustomModelRows(
     openaiModel: string,
-    openaiMaxTokens: number | undefined,
+    openaiMaxTokens: number | null | undefined,
     onOpenaiModelChange: (value: string) => void,
-    onOpenaiMaxTokensChange: (value: number | undefined) => void
+    onOpenaiMaxTokensChange: OpenAISettingsSectionProps["onOpenaiMaxTokensChange"]
 ): SettingRow[] {
     const rows: SettingRow[] = [];
     rows.push({ name: "Custom model ID", render: (setting) => {
@@ -154,6 +154,10 @@ function openaiCustomModelRows(
                 text.setPlaceholder("8191")
                     .setValue(openaiMaxTokens?.toString() ?? "")
                     .onChange((value) => {
+                        if (value.trim() === "") {
+                            onOpenaiMaxTokensChange(null);
+                            return;
+                        }
                         const parsed = parseInt(value, 10);
                         onOpenaiMaxTokensChange(isNaN(parsed) ? undefined : parsed);
                     });

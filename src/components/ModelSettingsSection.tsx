@@ -47,7 +47,7 @@ export class ModelSettingsSection {
     private tempOpenaiUrl?: string;
     private tempOpenaiApiKey?: string;
     private tempOpenaiModel?: string;
-    private tempOpenaiMaxTokens?: number;
+    private tempOpenaiMaxTokens?: number | null;
     private tempGeminiApiKey?: string;
     private tempGeminiModel?: string;
 
@@ -170,7 +170,6 @@ export class ModelSettingsSection {
         this.tempOpenaiUrl = this.tempOpenaiUrl ?? settings.openaiUrl;
         this.tempOpenaiApiKey = this.tempOpenaiApiKey ?? settings.openaiApiKey;
         this.tempOpenaiModel = this.tempOpenaiModel ?? settings.openaiModel;
-        this.tempOpenaiMaxTokens = this.tempOpenaiMaxTokens ?? settings.openaiMaxTokens;
         this.tempGeminiApiKey = this.tempGeminiApiKey ?? settings.geminiApiKey;
         this.tempGeminiModel = this.tempGeminiModel ?? settings.geminiModel;
 
@@ -355,7 +354,7 @@ export class ModelSettingsSection {
                 this.tempOpenaiModel = value;
                 this.updateApplyButtonState(settings);
             },
-            onOpenaiMaxTokensChange: (value: number | undefined) => {
+            onOpenaiMaxTokensChange: (value) => {
                 this.tempOpenaiMaxTokens = value;
                 this.updateApplyButtonState(settings);
             },
@@ -364,7 +363,6 @@ export class ModelSettingsSection {
                 url: this.tempOpenaiUrl,
                 apiKey: this.tempOpenaiApiKey,
                 model: this.tempOpenaiModel,
-                maxTokens: this.tempOpenaiMaxTokens,
             }),
         });
     }
@@ -423,7 +421,8 @@ export class ModelSettingsSection {
                 (this.tempOpenaiUrl !== settings.openaiUrl ||
                     this.tempOpenaiApiKey !== settings.openaiApiKey ||
                     this.tempOpenaiModel !== settings.openaiModel ||
-                    this.tempOpenaiMaxTokens !== settings.openaiMaxTokens)) ||
+                    (this.tempOpenaiMaxTokens !== undefined &&
+                        (this.tempOpenaiMaxTokens ?? undefined) !== settings.openaiMaxTokens))) ||
             (this.tempModelProvider === "gemini" &&
                 (this.tempGeminiApiKey !== settings.geminiApiKey ||
                     this.tempGeminiModel !== settings.geminiModel))

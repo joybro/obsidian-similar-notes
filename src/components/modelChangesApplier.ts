@@ -19,7 +19,8 @@ export interface ModelChangesApplierParams {
     tempOpenaiUrl?: string;
     tempOpenaiApiKey?: string;
     tempOpenaiModel?: string;
-    tempOpenaiMaxTokens?: number;
+    /** Null clears the override; undefined retains the saved setting. */
+    tempOpenaiMaxTokens?: number | null;
     tempGeminiApiKey?: string;
     tempGeminiModel?: string;
     /** Notes in the current index, for the confirm text; undefined when unknown. */
@@ -94,7 +95,9 @@ export async function applyModelChanges(params: ModelChangesApplierParams): Prom
                 updateData.openaiUrl = tempOpenaiUrl ?? settings.openaiUrl;
                 updateData.openaiApiKey = tempOpenaiApiKey ?? settings.openaiApiKey;
                 updateData.openaiModel = tempOpenaiModel ?? "text-embedding-3-small";
-                updateData.openaiMaxTokens = tempOpenaiMaxTokens ?? settings.openaiMaxTokens;
+                updateData.openaiMaxTokens = tempOpenaiMaxTokens === undefined
+                    ? settings.openaiMaxTokens
+                    : tempOpenaiMaxTokens ?? undefined;
             } else if (provider === "gemini") {
                 updateData.geminiApiKey = tempGeminiApiKey ?? settings.geminiApiKey;
                 updateData.geminiModel = tempGeminiModel ?? "gemini-embedding-001";
