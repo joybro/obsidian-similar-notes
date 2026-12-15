@@ -135,6 +135,26 @@ describe("Apply Changes click after typing a provider field", () => {
     });
 
     it.each([
+        ["the smallest limit", "1", 1],
+        ["a new limit", "512", 512],
+    ])("saves %s typed into Max tokens when confirmed", async (_label, value, expected) => {
+        const { apply, button, type, settingsService, saved } = await renderSection({
+            openaiModel: "local-embedding-model",
+            openaiMaxTokens: 256,
+        });
+        type("Max tokens", value);
+        expect(button.state.disabled).toBe(false);
+        expect(apply.desc).toMatch(/^Apply the selected model configuration/);
+        await button.state.click?.();
+        expect(saved().openaiMaxTokens).toBe(256);
+        expect(confirm).toBeTypeOf("function");
+        await confirm?.();
+        expect(saved().openaiMaxTokens).toBe(expected);
+        await settingsService.load();
+        expect(settingsService.get().openaiMaxTokens).toBe(expected);
+    });
+
+    it.each([
         ["text that is not a number", "abc"],
         ["zero", "0"],
         ["a negative number", "-5"],
