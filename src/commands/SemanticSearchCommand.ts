@@ -23,7 +23,7 @@ export class SemanticSearchCommand implements Command {
             app,
             textSearchService,
             settings.noteDisplayMode,
-            options
+            { ...options, titleProperty: settings.titleProperty ?? "" }
         ).open();
     }
 

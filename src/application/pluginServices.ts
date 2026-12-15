@@ -17,6 +17,7 @@ import { LeafViewCoordinator } from "./LeafViewCoordinator";
 import { NoteIndexingService } from "./NoteIndexingService";
 import type { SettingsService } from "./SettingsService";
 import { SimilarNoteCoordinator } from "./SimilarNoteCoordinator";
+import { propertyTitle } from "@/utils/propertyTitle";
 
 /** The service graph the plugin builds once the workspace layout is ready. */
 export interface PluginServices {
@@ -113,7 +114,12 @@ export const buildPluginServices = async (
         noteRepository,
         similarNoteFinder,
         settingsService,
-        isExcluded
+        isExcluded,
+        (file, fallback) =>
+            propertyTitle(
+                app.metadataCache.getFileCache(file)?.frontmatter,
+                settingsService.get().titleProperty ?? ""
+            ) ?? fallback
     );
     const leafViewCoordinator = new LeafViewCoordinator(app, similarNoteCoordinator, settingsService);
 

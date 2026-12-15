@@ -1,6 +1,6 @@
 import { fireEvent } from "@testing-library/react";
 import { act } from "react";
-import type { App } from "obsidian";
+import { TFile, type App } from "obsidian";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { TextSearchService } from "@/domain/service/TextSearchService";
 import { SimilarNote } from "@/domain/model/SimilarNote";
@@ -283,5 +283,64 @@ describe("SemanticSearchModal keyboard open", () => {
         });
 
         expect(openLinkText).toHaveBeenCalledWith("Alpha.md", "", false);
+    });
+});
+
+describe("SemanticSearchModal title property (title-property spec §4)", () => {
+    Element.prototype.scrollIntoView = vi.fn();
+
+    afterEach(() => {
+        vi.useRealTimers();
+        document.body.replaceChildren();
+    });
+
+    const rowTitles = async (titleProperty?: string) => {
+        vi.useFakeTimers();
+        const app = {
+            vault: { getAbstractFileByPath: (p: string) => new TFile(p) },
+            metadataCache: {
+                getFileCache: (f: TFile) =>
+                    f.path === "202412150931.md"
+                        ? { frontmatter: { title: "Readable title" } }
+                        : {},
+            },
+        } as unknown as App;
+        const findSimilarNotesFromText = vi.fn(async () => ({
+            similarNotes: [
+                new SimilarNote("202412150931", "202412150931.md", 0.9, "a", "q"),
+                new SimilarNote("plain", "plain.md", 0.8, "b", "q"),
+            ],
+            tokenCount: 0,
+            maxTokens: 0,
+            isOverLimit: false,
+        }));
+        const modal = new SemanticSearchModal(
+            app,
+            { findSimilarNotesFromText } as unknown as TextSearchService,
+            "title",
+            { titleProperty }
+        );
+        withObsidianHelpers(modal.modalEl);
+        withObsidianHelpers(modal.contentEl);
+        document.body.appendChild(modal.modalEl);
+        act(() => modal.onOpen());
+        const input = modal.modalEl.querySelector("input")!;
+        act(() => {
+            fireEvent.change(input, { target: { value: "city" } });
+        });
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(300);
+        });
+        return Array.from(modal.modalEl.querySelectorAll(".suggestion-title")).map(
+            (el) => el.textContent
+        );
+    };
+
+    test("shows file names when no property is set", async () => {
+        expect(await rowTitles()).toEqual(["202412150931", "plain"]);
+    });
+
+    test("shows the property value, falling back to the file name", async () => {
+        expect(await rowTitles("title")).toEqual(["Readable title", "plain"]);
     });
 });

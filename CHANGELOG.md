@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+-   **Show a note property instead of the file name**: set **Title property** in Settings → Display (for example `title` or `aliases`) and the similar notes panel and semantic search show that property's value instead of the file name. Notes without the property keep their file name. Empty by default, so nothing changes until you set it. For a list property such as `aliases`, the first entry is shown.
+
 ### Fixed
 
 -   **Gemini's "free tier is not available" error no longer points to Ollama**: when Gemini refused to load the model because its free tier was unavailable in your country or for your project, the notice pointed to a missing Ollama model. The notice now gives the HTTP 400 status and points to Settings for the country error, or asks you to check your API key permissions for the project error.

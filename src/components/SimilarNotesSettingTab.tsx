@@ -17,6 +17,7 @@ import type MainPlugin from "../main";
 import { ModelSettingsSection } from "./ModelSettingsSection";
 import { IndexSettingsSection } from "./IndexSettingsSection";
 import { renderSettingGroups, type SettingRow, type SettingRowGroup } from "./settingDefinitions";
+import { noteTitleSettingRows } from "./noteTitleSettings";
 import { logRejection } from "@/utils/logRejection";
 
 const GITHUB_ISSUES_URL = "https://github.com/joybro/obsidian-similar-notes/issues";
@@ -278,24 +279,7 @@ export class SimilarNotesSettingTab extends PluginSettingTab {
                         });
                     });
             } },
-            // Note display mode
-            { name: "Note display mode", render: (setting: Setting) => {
-                setting
-                    .setName("Note display mode")
-                    .setDesc("Choose how note names are displayed in the results")
-                    .addDropdown((dropdown) => {
-                        dropdown
-                            .addOption("title", "Title only")
-                            .addOption("path", "Full path")
-                            .addOption("smart", "Smart (path when duplicates exist)")
-                            .setValue(settings.noteDisplayMode)
-                            .onChange(async (value: "title" | "path" | "smart") => {
-                                await this.settingsService.update({
-                                    noteDisplayMode: value,
-                                });
-                            });
-                    });
-            } },
+            ...noteTitleSettingRows(this.settingsService),
             // Semantic link trigger
             { name: "Semantic link trigger", render: (setting: Setting) => {
                 setting
