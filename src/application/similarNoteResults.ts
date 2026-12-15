@@ -66,7 +66,8 @@ export class SimilarNoteCache {
 export function toSimilarNoteEntries(
     vault: Vault,
     similarNotes: SimilarNote[],
-    showSourceChunk: boolean
+    showSourceChunk: boolean,
+    titleOf: (file: TFile, fallback: string) => string = (_file, fallback) => fallback
 ): SimilarNoteEntry[] {
     const entries: SimilarNoteEntry[] = [];
     for (const similarNote of similarNotes) {
@@ -80,7 +81,7 @@ export function toSimilarNoteEntries(
         }
         entries.push({
             file,
-            title: similarNote.title,
+            title: titleOf(file, similarNote.title),
             similarity: similarNote.similarity,
             preview: similarNote.similarChunk,
             sourceChunk: showSourceChunk ? similarNote.sourceChunk : undefined,

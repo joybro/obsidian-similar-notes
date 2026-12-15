@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+-   **Show a note property instead of the file name**: set **Title property** in Settings → Display (for example `title` or `aliases`) and the similar notes panel and semantic search show that property's value instead of the file name. Notes without the property keep their file name. Empty by default, so nothing changes until you set it. For a list property such as `aliases`, the first entry is shown.
+
 ## [1.10.0] - 2026-12-13
 
 ### Changed

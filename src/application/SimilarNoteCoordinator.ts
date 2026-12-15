@@ -70,7 +70,9 @@ export class SimilarNoteCoordinator {
         // Whether a note is excluded from the index (path patterns or
         // frontmatter rules). Defaults to "never" for callers/tests that
         // don't care about exclusion.
-        private readonly isExcluded: (path: string) => boolean = () => false
+        private readonly isExcluded: (path: string) => boolean = () => false,
+        // A result row's text (title-property spec §3); default: file name.
+        private readonly titleOf: (file: TFile, fallback: string) => string = (_f, t) => t
     ) {
         this.publishDisplaySettings();
 
@@ -81,6 +83,9 @@ export class SimilarNoteCoordinator {
                     this.cache.clear();
                 }
 
+                // Row titles are resolved when a list is built: drop cached lists.
+                if (newSettings.titleProperty !== undefined) this.cache.clear();
+
                 // Clear cache if result count settings changed (need to fetch more/fewer results)
                 if (newSettings.sidebarResultCount !== undefined || newSettings.bottomResultCount !== undefined) {
                     this.cache.clear();
@@ -89,7 +94,7 @@ export class SimilarNoteCoordinator {
                 // Threshold is a display-time filter, not part of the cached
                 // raw results — re-emit the current file's view so the new
                 // threshold is applied without re-running the search.
-                if (newSettings.minSimilarityThreshold !== undefined) {
+                if (newSettings.minSimilarityThreshold !== undefined || newSettings.titleProperty !== undefined) {
                     const file = this.noteBottomViewModel$.value.currentFile;
                     if (file) {
                         logRejection(this.emitNoteBottomViewModel(file), "refresh similar notes");
@@ -486,7 +491,8 @@ export class SimilarNoteCoordinator {
         const similarNoteEntries = toSimilarNoteEntries(
             this.vault,
             similarNotes,
-            settings.showSourceChunk
+            settings.showSourceChunk,
+            this.titleOf
         );
 
         // Don't cache a failed embedding (reopening the note should retry, as

@@ -1,4 +1,5 @@
 import { getNoteDisplayText } from "@/utils/displayUtils";
+import { propertyTitle } from "@/utils/propertyTitle";
 import type { App } from "obsidian";
 import { Modal, Notice, Platform, TFile } from "obsidian";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -50,12 +51,20 @@ const SearchInstructions: React.FC = () => (
     </div>
 );
 
+/** The row's title: the title property's value, else the indexed title. */
+function rowTitle(app: App, file: TFile | null, indexed: string, titleProperty: string): string {
+    if (!file) return indexed;
+    return propertyTitle(app.metadataCache.getFileCache(file)?.frontmatter, titleProperty) ?? indexed;
+}
+
 interface SearchResultItemProps {
     note: SimilarNote;
     file: TFile | null;
     isSelected: boolean;
     noteDisplayMode: "title" | "path" | "smart";
     allFiles: TFile[];
+    /** Row title: the title property's value, else the indexed title. */
+    title: string;
     onSelect: () => void;
     onOpen: (newTab: boolean) => void;
     onInsertLink: () => void;
@@ -67,6 +76,7 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({
     isSelected,
     noteDisplayMode,
     allFiles,
+    title,
     onSelect,
     onOpen,
     onInsertLink,
@@ -89,8 +99,8 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({
     };
 
     const displayText = file
-        ? getNoteDisplayText(file, note.title, { noteDisplayMode }, allFiles)
-        : note.title;
+        ? getNoteDisplayText(file, title, { noteDisplayMode }, allFiles)
+        : title;
 
     return (
         <div
@@ -115,6 +125,8 @@ interface SemanticSearchContentProps {
     app: App;
     textSearchService: TextSearchService;
     noteDisplayMode: "title" | "path" | "smart";
+    /** Frontmatter property shown instead of the file name; empty = file name. */
+    titleProperty: string;
     /** Close after opening a note or creating one. */
     onClose: () => void;
     /** Close without acting (Esc). */
@@ -297,6 +309,7 @@ const SemanticSearchContent: React.FC<SemanticSearchContentProps> = ({
     app,
     textSearchService,
     noteDisplayMode,
+    titleProperty,
     onClose,
     onDismiss,
 }) => {
@@ -365,6 +378,7 @@ const SemanticSearchContent: React.FC<SemanticSearchContentProps> = ({
                             isSelected={index === selectedIndex}
                             noteDisplayMode={noteDisplayMode}
                             allFiles={allFiles}
+                            title={rowTitle(app, file, note.title, titleProperty)}
                             onSelect={() => setSelectedIndex(index)}
                             onOpen={(newTab) => openNote(index, newTab)}
                             onInsertLink={() => insertLink(index)}
@@ -384,6 +398,8 @@ export interface SemanticSearchModalOptions {
      * (Esc, click outside), so the caller can take focus back.
      */
     onDismissed?: () => void;
+    /** Frontmatter property shown instead of the file name (title-property spec). */
+    titleProperty?: string;
 }
 
 export class SemanticSearchModal extends Modal {
@@ -425,6 +441,7 @@ export class SemanticSearchModal extends Modal {
                 app={this.app}
                 textSearchService={this.textSearchService}
                 noteDisplayMode={this.noteDisplayMode}
+                titleProperty={this.options.titleProperty ?? ""}
                 onClose={() => {
                     this.actedOn = true;
                     this.close();

@@ -47,6 +47,7 @@ export interface SimilarNotesSettings {
     excludeFrontmatterRules: string[]; // Frontmatter rules ("key" or "key: value") to exclude notes from indexing
     regexpTestInputText: string; // Saved test input for RegExp testing
     noteDisplayMode: "title" | "path" | "smart"; // How to display note names in results
+    titleProperty: string; // Frontmatter property shown instead of the file name in results. Empty = file name.
     showAtBottom: boolean; // Whether to show similar notes at the bottom of notes
     sidebarResultCount: number; // Number of similar notes to show in sidebar
     bottomResultCount: number; // Number of similar notes to show at bottom of notes
@@ -72,6 +73,7 @@ const DEFAULT_SETTINGS: SimilarNotesSettings = {
     excludeFrontmatterRules: [], // Default to no frontmatter exclusion rules
     regexpTestInputText: "", // Default to empty test input
     noteDisplayMode: "smart", // Default to smart mode (show path when duplicates exist)
+    titleProperty: "", // Show file names unless the user names a property
     showAtBottom: true, // Show similar notes at the bottom by default
     sidebarResultCount: 10, // Default to 10 results in sidebar
     bottomResultCount: 5, // Default to 5 results at bottom

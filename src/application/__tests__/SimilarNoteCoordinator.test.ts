@@ -120,6 +120,55 @@ describe("SimilarNoteCoordinator", () => {
         expect(await view()).toMatchObject({ showLinkButton: false, emptyReason: { kind: "no-note" } });
     });
 
+    describe("title property (title-property spec)", () => {
+        const neighbor = {
+            path: "202412150931.md",
+            title: "202412150931",
+            similarity: 0.9,
+            similarChunk: "chunk",
+            sourceChunk: "source",
+        };
+        const titles: Record<string, string> = {
+            "202412150931.md": "Readable title",
+        };
+        const titleOf = (file: TFile, fallback: string) =>
+            settings.titleProperty ? (titles[file.path] ?? fallback) : fallback;
+        const rowTitles = async (coord: SimilarNoteCoordinator) =>
+            (await firstValueFrom(coord.getNoteBottomViewModelObservable()))
+                .similarNoteEntries.map((e) => e.title);
+
+        test("rows show the file name when no property is set", async () => {
+            vi.mocked(similarNoteFinder.findSimilarNotes).mockResolvedValue([neighbor]);
+            const coord = new SimilarNoteCoordinator(
+                vault, noteRepository, similarNoteFinder, settingsService, () => false, titleOf
+            );
+            await coord.onFileOpen(makeFile("open.md"));
+            expect(await rowTitles(coord)).toEqual(["202412150931"]);
+        });
+
+        test("setting the property re-searches the open note and shows the property title", async () => {
+            vi.mocked(similarNoteFinder.findSimilarNotes).mockResolvedValue([neighbor]);
+            const coord = new SimilarNoteCoordinator(
+                vault, noteRepository, similarNoteFinder, settingsService, () => false, titleOf
+            );
+            await coord.onFileOpen(makeFile("open.md"));
+            expect(await rowTitles(coord)).toEqual(["202412150931"]);
+
+            settings.titleProperty = "title";
+            settingsChange$.next({ titleProperty: "title" });
+            await vi.waitFor(async () =>
+                expect(await rowTitles(coord)).toEqual(["Readable title"])
+            );
+
+            // Clearing the field goes back to file names (no stale cached list).
+            settings.titleProperty = "";
+            settingsChange$.next({ titleProperty: "" });
+            await vi.waitFor(async () =>
+                expect(await rowTitles(coord)).toEqual(["202412150931"])
+            );
+        });
+    });
+
     describe("#39.1: sidebar should not show stale results when the active note is closed", () => {
         test("before any file-open is handled the model says results are still being looked for", () => {
             const coord = new SimilarNoteCoordinator(

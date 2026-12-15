@@ -1,0 +1,48 @@
+# Title property spec
+
+How result rows can show a note's frontmatter title instead of its file name.
+
+## 1. Why
+
+Some vaults name files by timestamp or id (Zettelkasten) and keep the readable
+title in frontmatter (`title:`, `aliases:`). Rows that show `202412150931`
+cannot be read without opening each note.
+
+## 2. Setting
+
+- `titleProperty: string`, default `""` (empty). Empty keeps today's behavior:
+  rows show the file name. Existing users see no change.
+- Settings tab, right under "Note display mode": text field "Title property",
+  placeholder `title`.
+- Leading and trailing spaces in the field are ignored.
+
+## 3. Which text a row shows
+
+For each result file, read its parsed frontmatter from Obsidian's metadata
+cache (never raw YAML) and take the value of `titleProperty`:
+
+1. a string with non-space text: that string, trimmed;
+2. a list: the first entry that is such a string (so `aliases` works);
+3. anything else (missing, empty, number, object): fall back to the file name.
+
+The resolved text replaces the file name wherever "Note display mode" would
+show the file name: "Title only", and "Smart" when it does not switch to the
+path. "Full path" still shows the path. The hover tooltip keeps the path, so
+the file stays identifiable.
+
+## 4. Where it applies
+
+- The similar notes panel (sidebar and bottom of note).
+- The semantic search modal.
+
+Out of scope: the `[[` semantic link suggestions and inserted link text keep
+using file names, since the link target is the file.
+
+## 5. Freshness
+
+- Changing the setting clears the panel's result cache and re-renders the
+  current note.
+- Panel rows are resolved when a search result is built. Editing a result
+  note's title property shows up the next time that list is searched again
+  (the panel caches up to 20 lists by source note); the search modal resolves
+  on each search.

@@ -78,7 +78,7 @@ const COMMON_TAIL: [string, string[]][] = [
     ["Index", ["Index statistics", "Indexing delay", "Include frontmatter in indexing and search", "Reindex notes", "", "Retry errored notes"]],
     ["Exclude files from index", ["Path patterns", "Frontmatter properties", "", "Apply exclusion rules"]],
     ["Exclude content from index", ["Content patterns", ""]],
-    ["Display", ["Show similar notes at the bottom of notes", "Note display mode", "Semantic link trigger", "Show source chunk in results", "Show link button on results", "Number of results in sidebar", "Number of results at bottom", "Minimum similarity"]],
+    ["Display", ["Show similar notes at the bottom of notes", "Note display mode", "Title property", "Semantic link trigger", "Show source chunk in results", "Show link button on results", "Number of results in sidebar", "Number of results at bottom", "Minimum similarity"]],
     ["Debug and support", ["Log level", "Copy environment info", "Report a bug"]],
 ];
 
