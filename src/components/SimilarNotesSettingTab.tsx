@@ -165,9 +165,18 @@ export class SimilarNotesSettingTab extends PluginSettingTab {
         }
         
         // Clean up model settings section
-        if (this.modelSettingsSection) {
-            this.modelSettingsSection.destroy();
-        }
+        this.modelSettingsSection?.destroy();
+    }
+
+    /**
+     * Leaving the tab (closing settings, opening another tab) drops unapplied
+     * model edits, so reopening shows the settings in use (model-apply spec).
+     * Obsidian's update() re-render does not call hide(), so a provider switch
+     * inside the tab keeps its edits.
+     */
+    hide(): void {
+        super.hide();
+        this.modelSettingsSection?.discardUnappliedEdits();
     }
 
     /**

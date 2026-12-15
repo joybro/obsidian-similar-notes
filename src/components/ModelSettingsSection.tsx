@@ -445,6 +445,11 @@ export class ModelSettingsSection {
         this.tempTakenFrom = { ...settings };
     }
 
+    /** Drop unapplied edits; the next render starts from the saved settings. */
+    discardUnappliedEdits(): void {
+        this.clearTempState();
+    }
+
     private clearTempState(): void {
         this.tempModelProvider = undefined;
         this.tempModelId = undefined;

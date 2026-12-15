@@ -43,6 +43,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Model settings show a value saved outside the tab**: after "Yes, disable GPU" in the GPU error dialog, the model settings now show GPU acceleration off and leave "Load & Apply" disabled. Fields you have edited but not applied keep your edit.
 
+-   **Leaving the settings tab drops unapplied model edits**: closing the settings or opening another settings tab now discards a model setting you edited but did not apply, so reopening the tab shows the settings in use with "Apply Changes" off. Cancelling the confirm dialog still keeps your edit in the field.
+
 -   **Indexing no longer stops after a model change that failed to load**: switching to a model with a different vector size while it could not be loaded (for example the server was not running), and then loading it on the next start, left the index empty with no notice, and no note was sent to the new model. The plugin now discards the old index on that start and indexes every note with the new model.
 
 -   **A note whose title update fails to save is no longer dropped from the index**: on the first start after updating from a version before 1.8.0, each indexed note gets its title added in the background. If saving that title failed (for example an IndexedDB write error), the note's existing sections had already been removed: the note was not counted as errored, and after the next start it was gone from similar notes and search until it was edited or the vault was reindexed. A failed save now leaves the note's sections as they were, the failure is retried and counted as errored like other indexing errors, and the title is added on a later start.
