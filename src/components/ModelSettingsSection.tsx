@@ -48,6 +48,8 @@ export class ModelSettingsSection {
     private tempOpenaiApiKey?: string;
     private tempOpenaiModel?: string;
     private tempOpenaiMaxTokens?: number | null;
+    /** The saved settings the temporary state was last synced from. */
+    private tempTakenFrom?: SimilarNotesSettings;
     private tempGeminiApiKey?: string;
     private tempGeminiModel?: string;
 
@@ -161,17 +163,7 @@ export class ModelSettingsSection {
         const { settingsService } = this.props;
         const settings = settingsService.get();
 
-        // Initialize temporary state from current settings
-        this.tempModelProvider = this.tempModelProvider ?? settings.modelProvider;
-        this.tempModelId = this.tempModelId ?? settings.modelId;
-        this.tempOllamaUrl = this.tempOllamaUrl ?? settings.ollamaUrl;
-        this.tempOllamaModel = this.tempOllamaModel ?? settings.ollamaModel;
-        this.tempUseGPU = this.tempUseGPU ?? settings.useGPU;
-        this.tempOpenaiUrl = this.tempOpenaiUrl ?? settings.openaiUrl;
-        this.tempOpenaiApiKey = this.tempOpenaiApiKey ?? settings.openaiApiKey;
-        this.tempOpenaiModel = this.tempOpenaiModel ?? settings.openaiModel;
-        this.tempGeminiApiKey = this.tempGeminiApiKey ?? settings.geminiApiKey;
-        this.tempGeminiModel = this.tempGeminiModel ?? settings.geminiModel;
+        this.syncTempState(settings);
 
         const modelItems: SettingRow[] = [
             {
@@ -430,6 +422,29 @@ export class ModelSettingsSection {
     }
 
 
+    /**
+     * Temporary (unapplied) state starts from the saved settings. A field the
+     * user has not edited since it was taken from the saved settings follows
+     * them when another path saves a new value (the GPU failure dialog turns
+     * useGPU off) instead of showing the old value as a pending change.
+     */
+    private syncTempState(settings: SimilarNotesSettings): void {
+        const taken = this.tempTakenFrom;
+        const follow = <T,>(temp: T | undefined, savedBefore: T | undefined, saved: T): T =>
+            temp === undefined || (taken && temp === savedBefore) ? saved : temp;
+        this.tempModelProvider = follow(this.tempModelProvider, taken?.modelProvider, settings.modelProvider);
+        this.tempModelId = follow(this.tempModelId, taken?.modelId, settings.modelId);
+        this.tempOllamaUrl = follow(this.tempOllamaUrl, taken?.ollamaUrl, settings.ollamaUrl);
+        this.tempOllamaModel = follow(this.tempOllamaModel, taken?.ollamaModel, settings.ollamaModel);
+        this.tempUseGPU = follow(this.tempUseGPU, taken?.useGPU, settings.useGPU);
+        this.tempOpenaiUrl = follow(this.tempOpenaiUrl, taken?.openaiUrl, settings.openaiUrl);
+        this.tempOpenaiApiKey = follow(this.tempOpenaiApiKey, taken?.openaiApiKey, settings.openaiApiKey);
+        this.tempOpenaiModel = follow(this.tempOpenaiModel, taken?.openaiModel, settings.openaiModel);
+        this.tempGeminiApiKey = follow(this.tempGeminiApiKey, taken?.geminiApiKey, settings.geminiApiKey);
+        this.tempGeminiModel = follow(this.tempGeminiModel, taken?.geminiModel, settings.geminiModel);
+        this.tempTakenFrom = { ...settings };
+    }
+
     private clearTempState(): void {
         this.tempModelProvider = undefined;
         this.tempModelId = undefined;
@@ -442,6 +457,7 @@ export class ModelSettingsSection {
         this.tempOpenaiMaxTokens = undefined;
         this.tempGeminiApiKey = undefined;
         this.tempGeminiModel = undefined;
+        this.tempTakenFrom = undefined;
     }
 
 
