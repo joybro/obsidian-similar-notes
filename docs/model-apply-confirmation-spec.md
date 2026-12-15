@@ -11,11 +11,13 @@
 | OpenAI / Compatible | 서버 URL, API 키, 모델 선택 또는 사용자 지정 모델 ID, 사용자 지정 모델의 `Max tokens` |
 | Google Gemini | API 키, 모델 선택 또는 사용자 지정 모델 ID |
 
-OpenAI와 Gemini의 입력 칸은 입력할 때마다 버튼과 설명을 바로 갱신한다. 변경이 있으면 “Apply the selected model configuration. This will rebuild the similarity index.”를 표시한다. 선택한 공급자와 해당 값이 모두 저장된 값으로 돌아오면 버튼을 끄고 “No changes to apply. Modify settings above to enable this button.”을 표시한다.
+위 표의 글 입력 칸(모든 공급자의 URL·API 키·사용자 지정 모델 ID·`Max tokens`, Ollama 서버 URL·모델, 내장 `Custom model`)은 입력할 때마다 버튼과 설명을 바로 갱신한다. 칸을 떠나거나 설정 화면을 다시 그릴 때까지 기다리지 않는다. 변경이 있으면 “Apply the selected model configuration. This will rebuild the similarity index.”를 표시한다. 선택한 공급자와 해당 값이 모두 저장된 값으로 돌아오면 버튼을 끄고 “No changes to apply. Modify settings above to enable this button.”을 표시한다.
 
 `Price per 1M tokens`는 사용 비용을 계산하는 설정으로 입력값을 별도로 저장한다. 가격만 바꾸면 모델 적용 버튼은 꺼진 상태를 유지한다.
 
-버튼을 누르면 그 시점에 선택한 공급자와 입력한 값을 읽고, 적용할 변경이 있으면 확인 창을 연다. 창에서 `Continue`를 누르면 선택한 공급자의 설정을 저장한 뒤 모델을 다시 불러오고 색인을 재구성한다. 취소하면 편집 중이던 값으로 모델을 적용하지 않는다. `Max tokens`를 비우고 적용하면 저장된 사용자 지정 한도가 해제되어 공급자의 기본 한도를 쓴다. 비어 있지 않고 숫자로 해석되지 않는 입력은 적용할 때 기존 저장값을 사용한다.
+버튼을 누르면 그 시점에 선택한 공급자와 입력한 값을 읽고, 적용할 변경이 있으면 확인 창을 연다. 창에서 `Continue`를 누르면 선택한 공급자의 설정을 저장한 뒤 모델을 다시 불러오고 색인을 재구성한다. 취소하면 편집 중이던 값으로 모델을 적용하지 않고 아무것도 저장하지 않는다. 편집 중이던 값은 칸에 그대로 남고 버튼도 켜진 채라, 다시 눌러 적용하거나 값을 저장된 값으로 되돌려 버튼을 끌 수 있다. `Max tokens`를 비우고 적용하면 저장된 사용자 지정 한도가 해제되어 공급자의 기본 한도를 쓴다. 비어 있지 않고 숫자로 해석되지 않는 입력과 1보다 작은 수(`0`, 음수)는 한도로 쓸 수 없으므로 적용할 때 기존 저장값을 사용하고, 그 입력만으로는 버튼을 켜지 않는다.
+
+`Continue`를 누른 뒤 저장 전에 모델 정보(파라미터 수, 벡터 크기)를 조회한다. 내장 모델은 Hugging Face, Ollama는 이번에 적용할 서버 URL에 묻고, OpenAI·Gemini는 요청 없이 알려진 모델 표에서 찾는다. 조회가 실패하거나(서버에 닿지 않음, 모델 없음) 답이 없어도 저장을 막지 않는다: 모델 정보 없이 설정을 저장하고 모델을 다시 불러온다. 서버 URL·API 키·모델이 틀렸다는 사실은 그 모델 로드에서 드러나며, 사람은 “Similar Notes: Failed to load <공급자> model: <이유>” 알림을 본다. OpenAI 기본 URL이나 Gemini에서 API 키가 비어 있으면 요청을 보내지 않고 키가 없다는 상태로 멈춘다.
 
 ## 확인 창
 

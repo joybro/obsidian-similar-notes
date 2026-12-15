@@ -159,7 +159,8 @@ function openaiCustomModelRows(
                             return;
                         }
                         const parsed = parseInt(value, 10);
-                        onOpenaiMaxTokensChange(isNaN(parsed) ? undefined : parsed);
+                        // Below 1 is no usable limit: keep the saved value, as for text.
+                        onOpenaiMaxTokensChange(isNaN(parsed) || parsed < 1 ? undefined : parsed);
                     });
             });
     } });

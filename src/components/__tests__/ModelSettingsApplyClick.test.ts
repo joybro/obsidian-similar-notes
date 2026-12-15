@@ -136,6 +136,8 @@ describe("Apply Changes click after typing a provider field", () => {
 
     it.each([
         ["text that is not a number", "abc"],
+        ["zero", "0"],
+        ["a negative number", "-5"],
         ["the saved number", "256"],
     ])("keeps Apply Changes off for %s in Max tokens", async (_label, value) => {
         const { apply, button, type } = await renderSection({
