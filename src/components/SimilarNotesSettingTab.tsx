@@ -155,14 +155,10 @@ export class SimilarNotesSettingTab extends PluginSettingTab {
 
     onClose() {
         // Clean up subscription when the settings tab is closed
-        if (this.subscription) {
-            this.subscription.unsubscribe();
-            this.subscription = null;
-        }
-        if (this.erroredSubscription) {
-            this.erroredSubscription.unsubscribe();
-            this.erroredSubscription = null;
-        }
+        this.subscription?.unsubscribe();
+        this.subscription = null;
+        this.erroredSubscription?.unsubscribe();
+        this.erroredSubscription = null;
         
         // Clean up model settings section
         this.modelSettingsSection?.destroy();
@@ -172,11 +168,16 @@ export class SimilarNotesSettingTab extends PluginSettingTab {
      * Leaving the tab (closing settings, opening another tab) drops unapplied
      * model edits, so reopening shows the settings in use (model-apply spec).
      * Obsidian's update() re-render does not call hide(), so a provider switch
-     * inside the tab keeps its edits.
+     * inside the tab keeps its edits. On 1.13+ Obsidian reuses the definitions
+     * it holds when the tab is opened again, and rows built while editing
+     * captured the edited values: update() rebuilds them (Obsidian calls hide()
+     * after detaching the tab, so any redraw lands off screen). Below 1.13
+     * display() rebuilds on open.
      */
     hide(): void {
         super.hide();
         this.modelSettingsSection?.discardUnappliedEdits();
+        if (requireApiVersion("1.13.0")) this.update();
     }
 
     /**

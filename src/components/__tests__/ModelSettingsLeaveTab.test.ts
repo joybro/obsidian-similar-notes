@@ -119,6 +119,38 @@ describe("Unapplied model edits when leaving the settings tab", () => {
         expect(reopened.applyDisabled()).toBe(true);
     });
 
+    it("rows Obsidian already holds show the saved provider after leaving the tab", async () => {
+        // Obsidian 1.13+ redraws the definitions it holds when the tab opens again.
+        const tab = await makeTab();
+        const held = tab
+            .getSettingDefinitions()
+            .flatMap((g) => ("items" in g ? g.items : [])) as unknown as Row[];
+        draw(tab).field("API key", "sk-typed");
+
+        tab.hide();
+
+        let provider: string | undefined;
+        const dropdown = {
+            addOption: () => dropdown,
+            setValue: (v: string) => ((provider = v), dropdown),
+            onChange: () => dropdown,
+        };
+        const setting = {
+            setName: () => setting,
+            setDesc: () => setting,
+            addDropdown: (cb: (d: typeof dropdown) => void) => (cb(dropdown), setting),
+        };
+        held.find((r) => r.name === "Model provider")?.render(setting);
+        expect(provider).toBe("openai");
+    });
+
+    it("leaving the tab asks Obsidian 1.13+ to rebuild the rows it holds", async () => {
+        const tab = await makeTab();
+        const before = (tab as unknown as { updateCalls: number }).updateCalls;
+        tab.hide();
+        expect((tab as unknown as { updateCalls: number }).updateCalls).toBe(before + 1);
+    });
+
     it("leaving the tab drops a typed Max tokens limit too", async () => {
         const tab = await makeTab({ openaiModel: "local-embedding-model", openaiMaxTokens: 256 });
         const first = draw(tab);

@@ -445,9 +445,15 @@ export class ModelSettingsSection {
         this.tempTakenFrom = { ...settings };
     }
 
-    /** Drop unapplied edits; the next render starts from the saved settings. */
+    /**
+     * Drop unapplied edits and take the saved settings again right away: on
+     * Obsidian 1.13+ reopening the tab redraws the rows it already holds
+     * without asking for new definitions, so undefined state would show the
+     * provider picker on its "builtin" fallback.
+     */
     discardUnappliedEdits(): void {
         this.clearTempState();
+        this.syncTempState(this.props.settingsService.get());
     }
 
     private clearTempState(): void {
