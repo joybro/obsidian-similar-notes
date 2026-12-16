@@ -93,6 +93,10 @@ Helpers: `TITLE_CHUNK_INDEX`, `isTitleChunk`, `titleFromPath` and
   The carried body rows' `title` field is rewritten to the new title in the
   same write (their embeddings are kept). A rename with an unchanged basename
   (folder move) carries the title row too and writes nothing more.
+  When carrying the rows, delete the old path and insert the migrated rows
+  in one IndexedDB transaction. Update the in-memory search index only after
+  that transaction commits. A failed destination write leaves the original
+  rows in both indexes so a retry can still carry their embeddings.
 - Queued rename sequences keep the original indexed source until processing.
   If `A` becomes `B` and then `C` before processing, carry `A` directly to `C`.
   Replacing a pending rename with an edit, deletion or move to an excluded

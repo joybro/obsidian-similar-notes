@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+-   **Keep note index entries when a move fails to save**: the index keeps the note's existing title and text embeddings available for retry.
+
 ## [1.10.0] - 2026-12-13
 
 ### Changed

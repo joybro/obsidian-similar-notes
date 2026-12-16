@@ -311,7 +311,10 @@ export class OramaWorker {
             return false;
         }
 
-        const newPathHash = await this.calculatePathHash(newPath);
+        const [oldPathHash, newPathHash] = await Promise.all([
+            this.calculatePathHash(oldPath),
+            this.calculatePathHash(newPath),
+        ]);
         const renamed: NoteChunkInternal[] = existing.map((chunk) => {
             const { id: _id, ...rest } = chunk;
             return {
@@ -322,12 +325,11 @@ export class OramaWorker {
             };
         });
 
-        // Remove the old entries from both Orama and IndexedDB, then write
-        // the renamed copies back. Embeddings are preserved as-is, so the
-        // search results for the moved note are unchanged.
-        await this.removeByPath(oldPath);
+        // Commit the move before changing search results in memory. If the
+        // destination write fails, the source rows are still available for retry.
+        await this.storage.replaceByPath(oldPath, renamed);
+        await this.removeFromMemory(oldPathHash);
         await insertMultiple(this.db, renamed as Doc[]);
-        await this.storage.putMulti(renamed);
 
         return true;
     }
