@@ -109,15 +109,14 @@ class TransformersWorker {
     }
 
     private async enqueue<T>(task: () => Promise<T>): Promise<T> {
-        // Chain the new task to the current queue
-        this.embeddingQueue = this.embeddingQueue
-            .then(() => task())
-            .catch((e) => {
-                console.error(e);
-                throw e;
-            });
+        // Chain the new task to the current queue. The queue itself never
+        // rejects: a failed task must not fail every task queued after it.
+        const result = this.embeddingQueue.then(() => task());
+        this.embeddingQueue = result.catch((e) => {
+            console.error(e);
+        });
 
-        return this.embeddingQueue as Promise<T>;
+        return result;
     }
 
     async handleLoad(

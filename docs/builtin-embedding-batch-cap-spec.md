@@ -77,7 +77,9 @@ tested (out of scope: not cross-origin isolated).
 
 Cap chunks per forward pass at `MAX_EMBED_BATCH_SIZE = 32`
 (`transformers.worker.ts`), embedding sub-batches **sequentially** and concatenating
-in order (`splitIntoBatches` / `embedInBatches` in `src/utils/batching.ts`). 32
+in order (`splitIntoBatches` / `embedInBatches` in `src/utils/batching.ts`).
+The worker runs requests one at a time in a queue; a request that fails rejects
+only itself, and the requests queued after it still run. 32
 full-length (512-token) chunks peak ~1.2GB, a comfortable margin below the ~4GB
 cliff. Sequential (not concurrent) sub-batches keep peak memory at one sub-batch.
 
