@@ -228,4 +228,61 @@ describe("ExportActiveNoteSimilarNotesCommand — agent-export JSON contract (do
         expect(payload.ok, "export reported success after a failed embedding").toBe(false);
         expect(payload.code).toBe("SEARCH_FAILED");
     });
+    test("the panel's minimum similarity setting does not filter the export (docs/agent-export-spec.md)", async () => {
+        // The setting hides weak matches from a reader; the export hands
+        // every score to the agent, so a filtered empty list cannot be
+        // mistaken for an empty index.
+        const file = {
+            path: "Notes/Source.md",
+            basename: "Source",
+            extension: "md",
+            stat: { mtime: 1, ctime: 1, size: 1 },
+        } as unknown as TFile;
+        const target = { path: "Notes/Weak.md", basename: "Weak", extension: "md" } as unknown as TFile;
+        const settings = {
+            modelProvider: "ollama",
+            includeFrontmatter: false,
+            showSourceChunk: false,
+            excludeRegexPatterns: [],
+            sidebarResultCount: 10,
+            bottomResultCount: 5,
+            minSimilarityThreshold: 0.9,
+        };
+        const coord = new SimilarNoteCoordinator(
+            { getFileByPath: (p: string) => (p === target.path ? target : null) } as unknown as Vault,
+            {
+                findByFile: async () => ({
+                    path: file.path,
+                    title: "Source",
+                    content: "some text",
+                    links: [],
+                }),
+            } as unknown as NoteRepository,
+            {
+                findSimilarNotesWithStatus: async () => ({
+                    notes: [{
+                        path: target.path,
+                        title: "Weak",
+                        similarity: 0.3,
+                        similarChunk: "weak match",
+                        sourceChunk: "",
+                        isLinked: false,
+                    }],
+                    status: "ok",
+                }),
+            } as unknown as SimilarNoteFinder,
+            {
+                get: () => settings,
+                getNewSettingsObservable: () => new Subject(),
+            } as unknown as SettingsService
+        );
+
+        await runCommand(makeApp(fs, file), coord);
+
+        const payload = readPayload(fs);
+        expect(payload.ok).toBe(true);
+        expect(payload.results).toEqual([
+            { path: "Notes/Weak.md", title: "Weak", score: 0.3, excerpt: "weak match", linked: false },
+        ]);
+    });
 });
