@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Turning the plugin off or updating it while it starts no longer leaves an old copy running**: if Similar Notes was turned off within a moment of being turned on, its status bar item, sidebar view and commands stayed after it was off. If it was updated in that moment, a second status bar item and an "existing view type" error appeared. The copy that was turned off now releases what it built.
 
+-   **No load error from a model you already switched away from**: if you changed the model while an OpenAI model was still loading, and that earlier load then failed, a "Failed to load OpenAI model" notice appeared even though the new model was already in use. A load that a newer model replaced now ends quietly. The same applies to Gemini and Ollama models.
+
 -   **The built-in model keeps indexing after one note fails**: with the built-in model, once embedding one note failed, every note after it also failed with the same error and was not indexed. Now only the note that failed is affected, and the next notes are indexed.
 
 -   **Indexing keeps going when a built-in model setting is applied mid-note**: with the built-in model, applying a model setting change (such as turning GPU on or off) while a note was being indexed could stop indexing, and it did not resume. The note that was being indexed is now queued again without a failure notice, and indexing continues.
