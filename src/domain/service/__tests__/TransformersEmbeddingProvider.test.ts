@@ -183,3 +183,38 @@ describe("TransformersEmbeddingProvider broken GPU worker", () => {
         provider.dispose();
     });
 });
+
+describe("TransformersEmbeddingProvider request on a worker it shuts down", () => {
+    // A terminated worker never answers, so its pending call must be settled
+    // by the provider; otherwise the indexing pass waiting on it never ends.
+    const PENDING = Symbol("pending");
+    async function settledWithin(promise: Promise<unknown>, ms: number) {
+        const timeout = new Promise((resolve) => setTimeout(() => resolve(PENDING), ms));
+        return Promise.race([promise.then(() => "resolved", () => "rejected"), timeout]);
+    }
+    const never = () => new Promise<number[][]>(() => {});
+
+    it("rejects an in-flight batch when the provider is disposed", async () => {
+        const provider = new TransformersEmbeddingProvider();
+        await provider.loadModel("example/model", { useGPU: true });
+        boundary.workers[0].handleEmbedBatch.mockImplementationOnce(never);
+        const batch = provider.embedTexts(["one", "two"]);
+        await vi.waitFor(() => expect(boundary.workers[0].handleEmbedBatch).toHaveBeenCalled());
+        provider.dispose();
+        expect(boundary.workers[0].disposed).toBe(true);
+        expect(await settledWithin(batch, 50)).toBe("rejected");
+    });
+
+    it("rejects a concurrent request when another request replaces the GPU worker", async () => {
+        const provider = new TransformersEmbeddingProvider();
+        await provider.loadModel("example/model", { useGPU: true });
+        boundary.workers[0].handleEmbedBatch.mockImplementationOnce(never);
+        const batch = provider.embedTexts(["one", "two"]);
+        await vi.waitFor(() => expect(boundary.workers[0].handleEmbedBatch).toHaveBeenCalled());
+        boundary.embedFailures = 1;
+        await expect(provider.embedText("query")).resolves.toEqual([1, 2, 3]);
+        expect(boundary.workers[0].disposed).toBe(true);
+        expect(await settledWithin(batch, 50)).toBe("rejected");
+        provider.dispose();
+    });
+});

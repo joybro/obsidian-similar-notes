@@ -8,6 +8,9 @@ export class IdleResource<T> {
     private timer: number | null = null;
     private active = 0;
     private closed = false;
+    // Rejecters of operations still running on the current resource. A
+    // destroyed worker never answers its pending calls, so release settles them.
+    private inFlight = new Set<(error: Error) => void>();
 
     constructor(
         private create: () => Promise<T>,
@@ -38,7 +41,7 @@ export class IdleResource<T> {
             }
             const resource = this.resource ?? await this.loading!;
             if (this.closed) throw new Error("Resource is closed");
-            return await operation(resource);
+            return await this.settleOnRelease(operation(resource));
         } finally {
             this.active--;
             this.scheduleRelease();
@@ -74,9 +77,21 @@ export class IdleResource<T> {
         }, this.idleMs);
     }
 
+    private settleOnRelease<R>(work: Promise<R>): Promise<R> {
+        return new Promise<R>((resolve, reject) => {
+            this.inFlight.add(reject);
+            work.then(resolve, reject).finally(() => this.inFlight.delete(reject));
+        });
+    }
+
     private release(): void {
         const resource = this.resource;
         this.resource = null;
-        if (resource !== null) this.destroy(resource);
+        if (resource === null) return;
+        this.destroy(resource);
+        const pending = [...this.inFlight];
+        this.inFlight.clear();
+        const error = new Error(this.closed ? "Resource is closed" : "Resource was released");
+        for (const reject of pending) reject(error);
     }
 }

@@ -18,6 +18,9 @@ were actually in use, and waits for it to complete.
   A load that ends because of dispose (including the CPU retry after a GPU
   failure) is a cancellation, so it raises no load-failure notice and no model
   error state.
+- Unload, dispose and a worker replacement reject the requests still running on
+  the worker they shut down: a terminated worker never answers, and a request
+  left waiting would stall the indexing queue behind it.
 - A failure to come back from idle fails the request, and the next request can
   load again.
 - If a model task fails on a loaded GPU worker, that worker is discarded and the

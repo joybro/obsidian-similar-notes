@@ -105,3 +105,21 @@ describe("IdleResource", () => {
         expect(attempts).toBe(2);
     });
 });
+
+describe("IdleResource operations on a destroyed resource", () => {
+    it("rejects operations still running when the resource is closed or discarded", async () => {
+        const never = () => new Promise<never>(() => {});
+        const closing = new IdleResource(async () => 1, vi.fn(), 60_000);
+        const onClosed = closing.run(never);
+        await vi.waitFor(() => expect(closing.current).toBe(1));
+        closing.close();
+        await expect(onClosed).rejects.toThrow("Resource is closed");
+
+        const discarding = new IdleResource(async () => 2, vi.fn(), 60_000);
+        const onDiscarded = discarding.run(never);
+        await vi.waitFor(() => expect(discarding.current).toBe(2));
+        discarding.discard(2);
+        await expect(onDiscarded).rejects.toThrow("Resource was released");
+        expect(await discarding.run(async (id) => id)).toBe(2);
+    });
+});
