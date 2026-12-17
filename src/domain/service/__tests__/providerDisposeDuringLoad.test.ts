@@ -27,6 +27,9 @@ vi.mock("@/adapter/openai", () => ({
         embedText() {
             return deferred();
         }
+        embedTexts() {
+            return deferred();
+        }
         setBaseUrl() {}
         setApiKey() {}
     },
@@ -56,6 +59,7 @@ vi.mock("../transformers.worker", () => ({
     TransformersWorker: class {},
 }));
 
+import { ResourceReleasedError } from "@/infrastructure/IdleResource";
 import { EmbeddingService } from "../EmbeddingService";
 import { GeminiEmbeddingProvider } from "../GeminiEmbeddingProvider";
 import { OllamaEmbeddingProvider } from "../OllamaEmbeddingProvider";
@@ -116,5 +120,34 @@ describe("EmbeddingService overlapping switches", () => {
         await first;
         expect(service.getCurrentModelId()).toBe("g");
         expect(service.getCurrentProviderType()).toBe("gemini");
+    });
+});
+
+describe("EmbeddingService embed request outliving its provider", () => {
+    test("vectors from a replaced provider are not returned as the new model's", async () => {
+        const service = new EmbeddingService();
+        const first = service.switchProvider({
+            modelProvider: "openai",
+            openaiUrl: "https://api.openai.com/v1",
+            openaiApiKey: "k",
+            openaiModel: "m",
+        } as SimilarNotesSettings);
+        await flush();
+        pending[0].resolve({ embedding: [0, 0] });
+        await first;
+        // A note's embedding is in flight when the model is changed.
+        const embed = service.embedTexts(["note"]);
+        await flush();
+        const second = service.switchProvider({
+            modelProvider: "gemini",
+            geminiApiKey: "k",
+            geminiModel: "g",
+        } as SimilarNotesSettings);
+        await flush();
+        pending[2].resolve({ embedding: [0, 0, 0] });
+        await second;
+        // The old model answers late, with its own vector size.
+        pending[1].resolve({ embeddings: [[1, 1]] });
+        await expect(embed).rejects.toBeInstanceOf(ResourceReleasedError);
     });
 });

@@ -1,4 +1,5 @@
 import type { SimilarNotesSettings, SettingsService } from "@/application/SettingsService";
+import { ResourceReleasedError } from "@/infrastructure/IdleResource";
 import log from "loglevel";
 import { Subject, type Observable, type Subscription } from "rxjs";
 import { type EmbeddingProvider, type ModelInfo } from "./EmbeddingProvider";
@@ -178,10 +179,25 @@ export class EmbeddingService {
     }
 
     async embedTexts(texts: string[]): Promise<number[][]> {
-        if (!this.provider) {
+        const provider = this.provider;
+        if (!provider) {
             throw new Error("No embedding provider initialized");
         }
-        return await this.provider.embedTexts(texts);
+        // A remote request is not cancelled by dispose. If the model was
+        // changed meanwhile, its vectors (or failure) belong to the old
+        // model: cancel instead of indexing them for the new one.
+        const replaced = () =>
+            this.provider !== provider &&
+            new ResourceReleasedError("Embedding provider was replaced");
+        let embeddings: number[][];
+        try {
+            embeddings = await provider.embedTexts(texts);
+        } catch (error) {
+            throw replaced() || error;
+        }
+        const cancelled = replaced();
+        if (cancelled) throw cancelled;
+        return embeddings;
     }
 
     async countTokens(text: string): Promise<number> {

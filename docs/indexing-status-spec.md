@@ -252,6 +252,15 @@ an attempt. Without this, a vector store write in flight during a reindex kept
 the old indexing pass waiting forever, and the restarted loop behind it
 (pinned by `OramaNoteChunkRepository.dispose.test.ts`).
 
+A remote provider's (OpenAI, Gemini, Ollama) embedding request is not cancelled
+when the provider is disposed. If the provider was replaced (a model change or
+reload) while the request was in flight, `EmbeddingService.embedTexts` rejects
+with `ResourceReleasedError` instead of returning the old model's vectors, so
+they are never written into the index opened for the new model, and the note
+is queued again without a failure Notice. Before this, an old vector of another
+size was rejected by the new store as an invalid batch and shown as a failure
+for that note (pinned by `providerDisposeDuringLoad.test.ts`).
+
 **Risk:** a fixed timeout can false-error a *slow-but-working* machine (a low-
 power CPU may legitimately take long on a many-chunk note batched in one
 call). The observed symptom ("queue drains to done") suggests failures
