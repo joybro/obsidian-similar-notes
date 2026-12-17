@@ -41,6 +41,11 @@ closed (`src/__tests__/unloadDuringModelLoad.test.ts`). With the built-in
 model the unload already makes such a load fail; the guard covers a load
 that still succeeds.
 
+The services themselves are built after layout ready and the build awaits
+IndexedDB, so it can also end after the unload. The unloaded instance then
+registers no view, status bar item or command, loads no model, and
+releases what was built (`src/__tests__/unloadDuringServiceBuild.test.ts`).
+
 Because the restored sidebar keeps the old view, the instance that was
 turned off can stay referenced, and with it its IndexedDB connections.
 Teardown closes the main-thread connections (mtimes, errored notes; the

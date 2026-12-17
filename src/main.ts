@@ -59,6 +59,8 @@ export default class MainPlugin extends Plugin {
     // ribbon icon is registered earlier in onload, so this guards early clicks.
     private sidebarViewRegistered = false;
     private modelLoadGate: ModelLoadGate;
+    // Set by onunload; building the services may still be running then.
+    private unloaded = false;
 
     async onload() {
         log.setDefaultLevel(log.levels.ERROR);
@@ -147,6 +149,8 @@ export default class MainPlugin extends Plugin {
         this.leafViewCoordinator = services.leafViewCoordinator;
         this.noteChangeQueue = services.noteChangeQueue;
         this.noteIndexingService = services.noteIndexingService;
+        // Unloaded while building: register nothing, release what was built.
+        if (this.unloaded) return this.disposeServices();
 
         this.watchIndexAndModelLoad();
         this.statusBarView = this.createStatusBarView(services.isExcluded);
@@ -298,6 +302,7 @@ export default class MainPlugin extends Plugin {
         // Services are built in onLayoutReady, so the plugin can be unloaded
         // (disabled, updated) before they exist or after setup failed part
         // way: release whatever was created and skip the rest.
+        this.unloaded = true;
         this.statusBarView?.dispose();
         this.noteIndexingService?.stopLoop();
         this.modelLoadGate?.close();
