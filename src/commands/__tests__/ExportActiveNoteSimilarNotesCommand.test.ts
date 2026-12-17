@@ -1,5 +1,9 @@
-import type { SimilarNoteCoordinator } from "@/application/SimilarNoteCoordinator";
-import type { App, Plugin } from "obsidian";
+import { SimilarNoteCoordinator } from "@/application/SimilarNoteCoordinator";
+import type { SettingsService } from "@/application/SettingsService";
+import type { NoteRepository } from "@/domain/repository/NoteRepository";
+import type { SimilarNoteFinder } from "@/domain/service/SimilarNoteFinder";
+import { Subject } from "rxjs";
+import type { App, Plugin, TFile, Vault } from "obsidian";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ExportActiveNoteSimilarNotesCommand } from "../ExportActiveNoteSimilarNotesCommand";
 
@@ -175,5 +179,53 @@ describe("ExportActiveNoteSimilarNotesCommand — agent-export JSON contract (do
         // net effect: final holds the payload, temp is cleaned up
         expect(fs.files.has(TMP_PATH)).toBe(false);
         expect(fs.files.has(FINAL_PATH)).toBe(true);
+    });
+
+    test("embedding the unindexed source note failed: ok:false with code SEARCH_FAILED, not an empty ok:true list", async () => {
+        // An unindexed note is embedded on the fly; when that fails (provider
+        // unreachable, model still loading) no search ran. An empty ok:true
+        // list would read as "no similar notes" to an agent.
+        const file = {
+            path: "Notes/Source.md",
+            basename: "Source",
+            extension: "md",
+            stat: { mtime: 1, ctime: 1, size: 1 },
+        } as unknown as TFile;
+        const settings = {
+            modelProvider: "ollama",
+            includeFrontmatter: false,
+            showSourceChunk: false,
+            excludeRegexPatterns: [],
+            sidebarResultCount: 10,
+            bottomResultCount: 5,
+            minSimilarityThreshold: 0,
+        };
+        const coord = new SimilarNoteCoordinator(
+            { getFileByPath: () => null } as unknown as Vault,
+            {
+                findByFile: async () => ({
+                    path: file.path,
+                    title: "Source",
+                    content: "some text",
+                    links: [],
+                }),
+            } as unknown as NoteRepository,
+            {
+                findSimilarNotesWithStatus: async () => ({
+                    notes: [],
+                    status: "embedding-failed",
+                }),
+            } as unknown as SimilarNoteFinder,
+            {
+                get: () => settings,
+                getNewSettingsObservable: () => new Subject(),
+            } as unknown as SettingsService
+        );
+
+        await runCommand(makeApp(fs, file), coord);
+
+        const payload = readPayload(fs);
+        expect(payload.ok, "export reported success after a failed embedding").toBe(false);
+        expect(payload.code).toBe("SEARCH_FAILED");
     });
 });

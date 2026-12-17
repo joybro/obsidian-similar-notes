@@ -418,8 +418,17 @@ export class SimilarNoteCoordinator {
         return movedOn || (!!onlyIfStillCurrent && notShown);
     }
 
+    /**
+     * Results for one note outside the panel (the export command). Rejects
+     * when the note could not be embedded: no search ran, so an empty list
+     * would wrongly read as "no similar notes".
+     */
     async getSimilarNotes(file: TFile): Promise<SimilarNoteEntry[]> {
-        return (await this.getSimilarNotesWithStatus(file)).notes;
+        const { notes, status } = await this.getSimilarNotesWithStatus(file);
+        if (status === "embedding-failed") {
+            throw new Error(`Failed to embed ${file.path}`);
+        }
+        return notes;
     }
 
     private async getSimilarNotesWithStatus(

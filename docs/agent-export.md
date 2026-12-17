@@ -49,7 +49,7 @@ Failure (same file path):
 { "version": 1, "ok": false, "code": "NO_ACTIVE_FILE", "error": "No active markdown file" }
 ```
 
-- `code`: stable, machine-readable reason — one of `NO_ACTIVE_FILE` (no active markdown file when the command ran) or `SEARCH_FAILED` (the similarity search threw). Branch on `code`; the human-readable `error` string may change.
+- `code`: stable, machine-readable reason — one of `NO_ACTIVE_FILE` (no active markdown file when the command ran) or `SEARCH_FAILED` (the similarity search threw, or the note has no index entry yet and embedding it failed). Branch on `code`; the human-readable `error` string may change.
 
 ## Driving the command from an agent
 
