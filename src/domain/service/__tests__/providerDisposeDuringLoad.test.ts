@@ -150,4 +150,30 @@ describe("EmbeddingService embed request outliving its provider", () => {
         pending[1].resolve({ embeddings: [[1, 1]] });
         await expect(embed).rejects.toBeInstanceOf(ResourceReleasedError);
     });
+
+    test("a late failure from a replaced provider is reported as released, not as an indexing error", async () => {
+        const service = new EmbeddingService();
+        const first = service.switchProvider({
+            modelProvider: "openai",
+            openaiUrl: "https://api.openai.com/v1",
+            openaiApiKey: "k",
+            openaiModel: "m",
+        } as SimilarNotesSettings);
+        await flush();
+        pending[0].resolve({ embedding: [0, 0] });
+        await first;
+        const embed = service.embedTexts(["note"]);
+        await flush();
+        const second = service.switchProvider({
+            modelProvider: "gemini",
+            geminiApiKey: "k",
+            geminiModel: "g",
+        } as SimilarNotesSettings);
+        await flush();
+        pending[2].resolve({ embedding: [0, 0, 0] });
+        await second;
+        // The old model's request fails after the switch completed.
+        pending[1].reject(new Error("Failed to generate embeddings: 401."));
+        await expect(embed).rejects.toBeInstanceOf(ResourceReleasedError);
+    });
 });
