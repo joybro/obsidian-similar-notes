@@ -71,8 +71,9 @@ src/
 
 6. **Built-in embedding per-pass batch cap**: The built-in (Transformers.js / onnxruntime-web) embedder caps chunks per forward pass at `MAX_EMBED_BATCH_SIZE` (32) and runs sub-batches sequentially (`transformers.worker.ts`, `splitIntoBatches`/`embedInBatches` in `src/utils/batching.ts`). Embedding a large note's chunks in one pass overran the wasm32 ~4GB address space and aborted with a bare number (and then cascaded). Note: this is *not* a threading issue — the beta.4 single-thread pin was a no-op. See `docs/builtin-embedding-batch-cap-spec.md`.
 
-   내장 GPU 모델은 마지막 작업 뒤 60초 동안 유휴 상태이면 워커를 종료하고 다음
-   요청에서 같은 모델을 다시 로드한다. CPU 모델과 저장된 색인은 유지한다.
+   If the built-in GPU model is idle for 60 seconds after its last task, the worker
+   is shut down and the same model is loaded again on the next request. CPU
+   models and the stored index are kept.
    See `docs/builtin-idle-memory-spec.md`.
 
 7. **Indexable-text hash gate**: File mtimes select notes that may need indexing. Queued notes hash their effective text after frontmatter and regex exclusions; unchanged hashes skip chunking and embedding while still advancing the stored mtime. See `docs/indexable-text-hash-spec.md`.
@@ -83,14 +84,14 @@ src/
 
 10. **Title vectors**: Each indexed note has one extra chunk row with `chunkIndex = -1` whose content is the note title and whose embedding is the title alone. Text queries (semantic search modal, `;;` link suggest) score a note by max(body, title) through best-hit-per-note grouping; the Similar notes panel ignores title rows on both the query and candidate side (`bodyChunksOnly`), and `count()` counts body chunks only. Renames re-embed only the title row; vaults indexed before this get title rows through a `title-backfill` queue pass on load. See `docs/title-vector-spec.md`.
 
-10. **Obsidian host integration**: Ollama calls use Obsidian's `requestUrl` (no CORS setup for LAN servers), the sidebar view is not detached on unload so Obsidian restores it in place, and the editor drop handler steps aside when another handler already took the drop. See `docs/obsidian-host-integration-spec.md`.
+11. **Obsidian host integration**: Ollama calls use Obsidian's `requestUrl` (no CORS setup for LAN servers), the sidebar view is not detached on unload so Obsidian restores it in place, and the editor drop handler steps aside when another handler already took the drop. See `docs/obsidian-host-integration-spec.md`.
 
-10. **Settings Storage**: Plugin settings are stored in Obsidian's data.json. UI for settings uses React components.
+12. **Settings Storage**: Plugin settings are stored in Obsidian's data.json. UI for settings uses React components.
 
-   - 모델 설정 적용 조건과 확인 창: `docs/model-apply-confirmation-spec.md`.
+   - Conditions for applying model settings and the confirmation dialog: `docs/model-apply-confirmation-spec.md`.
    - **Sectioning**: The settings tab is divided into top-level sections using Obsidian's `SettingGroup` (`@since 1.11.0`) — one per area (e.g. Model, Index, Exclude files from index, Exclude content from index, Display, Debug and support). Each section is built by a `*SettingsSection` class (e.g. `IndexSettingsSection`) that returns `SettingBuilder` arrays.
    - **Use sibling groups, not sub-headings.** `SettingGroup` cannot nest, and inserting `Setting.setHeading()` divider rows *inside* a group renders poorly (tried more than once and reverted). To break a crowded section into sub-areas, add another sibling top-level `SettingGroup` instead of nesting or in-group headings.
 
-10. **Content Exclusion**: Supports RegExp patterns to exclude content from indexing (e.g., frontmatter, code blocks).
+13. **Content Exclusion**: Supports RegExp patterns to exclude content from indexing (e.g., frontmatter, code blocks).
 
-11. **Command Palette**: Commands are implemented in `src/commands/` with an extensible structure for easy addition of new commands.
+14. **Command Palette**: Commands are implemented in `src/commands/` with an extensible structure for easy addition of new commands.

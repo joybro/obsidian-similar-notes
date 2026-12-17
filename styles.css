@@ -76,7 +76,7 @@ body.is-mobile .similar-notes-sidebar-toolbar .nav-action-button {
 
 /* Animation transition for search result previews */
 .search-result-file-matches {
-    max-height: 1000px; /* 충분히 큰 값으로 설정 */
+    max-height: 1000px; /* large enough not to clip the content */
     transition: max-height 200ms cubic-bezier(0.02, 0.01, 0.47, 1);
     overflow: hidden;
 }

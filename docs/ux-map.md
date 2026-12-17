@@ -4,7 +4,7 @@ Format: tasks, flows and screens, without visuals or copy.
 Host app is Obsidian, so "screens" are the plugin's surfaces inside it: the
 footer panel under a note, the sidebar view, the semantic-search modal, the
 `;;` link suggestion popup, the status bar item and the settings tab. Feature
-specs carry a "지도 변경분" (map delta) and the shipping change edits this file.
+specs carry a "Map delta" and the shipping change edits this file.
 
 How each (screen, state) is reproduced is in **Reproduction** at the end:
 there is no DEBUG screen-entry hook in the plugin, so pairs are opened in the
@@ -31,7 +31,7 @@ Obsidian CLI (`CLAUDE.md` § Manual Verification), and each pair is marked
 - T2 from the sidebar: sidebar → Semantic search button → search-modal → Esc → sidebar (focus back on the button)
 - T2: Cmd+Shift+O → search-modal → type (required: ≥ min length) → pick result → (opened note)
 - T3: type the trigger `;;` + words in the editor → link-suggest → pick → link inserted in the editor
-- T4: 설치 또는 settings에서 모델 설정 편집 → load-model-modal에서 적용 확인 → status-bar (downloading → indexing → idle)
+- T4: install, or edit the model settings in settings → confirm applying in load-model-modal → status-bar (downloading → indexing → idle)
 - T5: settings → Exclude files from index / Exclude content from index → Apply rules → status-bar (indexing)
 - T6: command "Export similar notes for active note" → JSON file `.obsidian/plugins/similar-notes/similar-notes-export.json` (no screen; contract in `docs/agent-export.md`)
 - T7: status-bar menu (N errored) → command "Retry errored notes" → status-bar
@@ -96,9 +96,9 @@ Obsidian CLI (`CLAUDE.md` § Manual Verification), and each pair is marked
 
 - screen: settings | states: ideal, ideal-mobile-warning, partial-unapplied-model, ideal-trigger-off
   - 무엇을 보여주나: model provider and model, display options, link-suggestion trigger (empty trigger turns it off), index exclusions with preview and Apply rules, usage stats, Reindex and Clear
-  - partial-unapplied-model: 선택한 공급자나 모델 설정에 적용을 기다리는 변경이 있음
-  - 행동: 공급자·모델 설정을 편집하고 적용, edit exclusions, Apply rules, Reindex, Clear
-  - → load-model-modal (modal): 모델 설정에 변경이 있을 때 적용
+  - partial-unapplied-model: the selected provider or model settings have a change waiting to be applied
+  - 행동: edit the provider and model settings and apply them, edit exclusions, Apply rules, Reindex, Clear
+  - → load-model-modal (modal): apply when the model settings have a change
   - → settings (back): close settings
   - → settings (push): Obsidian settings search result (Obsidian 1.13+; rows come from `getSettingDefinitions()`, provider rows only for the selected provider, the Model provider row also matches provider names, API key and Server URL; exclusion rows also match Exclude folders/files, Exclude by property, YAML, Exclude content; opening a result scrolls the tab to that row, no lasting highlight, checked in Obsidian 1.15.1 2026-11-19)
 
@@ -155,6 +155,6 @@ obsidian vault=PluginSandbox eval code="document.querySelectorAll('.search-resul
 | status-bar loading-indexing, ideal | command `similar-notes:reindex-all-notes` | auto |
 | status-bar partial-errored, error | invalid provider URL (Ollama on a closed port) | auto |
 | settings ideal-mobile-warning | only on a phone (`Platform.isMobile`) | not reproducible on desktop |
-| load-model-modal * | 설정에서 모델 설정을 바꾸고 `Load & Apply` 또는 `Apply Changes` | manual (button in settings UI) |
+| load-model-modal * | change the model settings in settings, then `Load & Apply` or `Apply Changes` | manual (button in settings UI) |
 
 The note-footer states empty-unwritten, empty-below-threshold, empty-excluded-note, loading-indexing, error-embedding and ideal were rendered in Obsidian with runtime overrides for the cloud provider, threshold and a failing embedding. The other states remain subject to the reproduction conditions above.

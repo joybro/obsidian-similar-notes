@@ -1,42 +1,45 @@
-# 모델 설정 적용과 확인
+# Applying and confirming model settings
 
-## 적용 버튼
+## Apply button
 
-설정에서 공급자를 바꾸거나, 선택한 공급자의 아래 값 중 하나가 저장된 값과 다르면 적용 버튼을 활성화한다. 내장 모델은 `Load & Apply`, 외부 공급자는 `Apply Changes`로 표시한다.
+The apply button is enabled when the provider is changed in settings, or when any
+of the values below for the selected provider differs from the saved value. The
+built-in model shows it as `Load & Apply`, and external providers show it as
+`Apply Changes`.
 
-| 선택한 공급자 | 적용을 기다리는 설정 |
+| Selected provider | Settings waiting to be applied |
 |---|---|
-| 내장 모델 | 모델, GPU 사용 |
-| Ollama | 서버 URL, 모델 |
-| OpenAI / Compatible | 서버 URL, API 키, 모델 선택 또는 사용자 지정 모델 ID, 사용자 지정 모델의 `Max tokens` |
-| Google Gemini | API 키, 모델 선택 또는 사용자 지정 모델 ID |
+| Built-in model | Model, use of GPU |
+| Ollama | Server URL, model |
+| OpenAI / Compatible | Server URL, API key, model selection or custom model ID, `Max tokens` of a custom model |
+| Google Gemini | API key, model selection or custom model ID |
 
-위 표의 글 입력 칸(모든 공급자의 URL·API 키·사용자 지정 모델 ID·`Max tokens`, Ollama 서버 URL·모델, 내장 `Custom model`)은 입력할 때마다 버튼과 설명을 바로 갱신한다. 칸을 떠나거나 설정 화면을 다시 그릴 때까지 기다리지 않는다. 변경이 있으면 “Apply the selected model configuration. This will rebuild the similarity index.”를 표시한다. 선택한 공급자와 해당 값이 모두 저장된 값으로 돌아오면 버튼을 끄고 “No changes to apply. Modify settings above to enable this button.”을 표시한다.
+The text input fields in the table above (URL, API key, custom model ID and `Max tokens` for every provider, the Ollama server URL and model, and the built-in `Custom model`) update the button and its description on every keystroke. They do not wait until the field loses focus or the settings screen is redrawn. When there is a change, it shows "Apply the selected model configuration. This will rebuild the similarity index." When the selected provider and all its values are back to the saved values, the button is disabled and shows "No changes to apply. Modify settings above to enable this button."
 
-설정 칸은 저장된 값에서 시작하고, 사람이 고친 칸만 적용 전까지 고친 값을 유지한다. 설정 화면 밖의 다른 길이 저장값을 바꾸면(GPU 실패 창의 “Yes, disable GPU”가 `useGPU`를 끔) 사람이 고치지 않은 칸은 다음에 그릴 때 새 저장값을 보이고, 그 차이로 적용 버튼을 켜지 않는다.
+Setting fields start from the saved values, and only the fields a person edited keep their edited value until applied. If another path outside the settings screen changes a saved value (the GPU failure dialog's "Yes, disable GPU" turns off `useGPU`), fields the person did not edit show the new saved value the next time they are drawn, and that difference does not enable the apply button.
 
-`Price per 1M tokens`는 사용 비용을 계산하는 설정으로 입력값을 별도로 저장한다. 가격만 바꾸면 모델 적용 버튼은 꺼진 상태를 유지한다.
+`Price per 1M tokens` is a setting used to calculate usage cost, and its input value is saved separately. Changing only the price keeps the model apply button disabled.
 
-버튼을 누르면 그 시점에 선택한 공급자와 입력한 값을 읽고, 적용할 변경이 있으면 확인 창을 연다. 창에서 `Continue`를 누르면 선택한 공급자의 설정을 저장한 뒤 모델을 다시 불러오고 색인을 재구성한다. 취소하면 편집 중이던 값으로 모델을 적용하지 않고 아무것도 저장하지 않는다. 편집 중이던 값은 칸에 그대로 남고 버튼도 켜진 채라, 다시 눌러 적용하거나 값을 저장된 값으로 되돌려 버튼을 끌 수 있다. 설정 탭을 떠나면(설정 창 닫기, 다른 설정 탭 고르기) 적용 안 한 편집값은 버리고, 다시 열면 칸은 저장값을 보이고 버튼은 꺼져 있다. 떠날 때 묻는 확인 창은 없다. 같은 탭 안에서 공급자를 바꿔 다시 그리는 것은 떠나는 것이 아니므로 편집값을 그대로 둔다. `Max tokens`를 비우고 적용하면 저장된 사용자 지정 한도가 해제되어 공급자의 기본 한도를 쓴다. 비어 있지 않고 숫자로 해석되지 않는 입력과 1보다 작은 수(`0`, 음수)는 한도로 쓸 수 없으므로 적용할 때 기존 저장값을 사용하고, 그 입력만으로는 버튼을 켜지 않는다.
+When the button is pressed, it reads the provider selected and the values entered at that moment, and opens a confirmation dialog if there is a change to apply. Pressing `Continue` in the dialog saves the selected provider's settings, then reloads the model and rebuilds the index. Cancelling does not apply the model with the values being edited and saves nothing. The values being edited stay in the fields and the button stays enabled, so the person can press it again to apply, or return the values to the saved values to disable the button. Leaving the settings tab (closing the settings window, picking another settings tab) discards unapplied edits, and when it is reopened the fields show the saved values and the button is disabled. There is no confirmation dialog when leaving. Redrawing after switching the provider within the same tab is not leaving, so the edited values are kept. Clearing `Max tokens` and applying releases the saved custom limit, so the provider's default limit is used. Input that is non-empty and cannot be parsed as a number, and numbers smaller than 1 (`0`, negatives), cannot be used as a limit, so the existing saved value is used when applying, and that input alone does not enable the button.
 
-`Continue`를 누른 뒤 저장 전에 모델 정보(파라미터 수, 벡터 크기)를 조회한다. 내장 모델은 Hugging Face, Ollama는 이번에 적용할 서버 URL에 묻고, OpenAI·Gemini는 요청 없이 알려진 모델 표에서 찾는다. 조회가 실패하거나(서버에 닿지 않음, 모델 없음) 답이 없어도 저장을 막지 않는다: 모델 정보 없이 설정을 저장하고 모델을 다시 불러온다. 서버 URL·API 키·모델이 틀렸다는 사실은 그 모델 로드에서 드러나며, 사람은 “Similar Notes: Failed to load <공급자> model: <이유>” 알림을 본다. OpenAI 기본 URL이나 Gemini에서 API 키가 비어 있으면 요청을 보내지 않고 키가 없다는 상태로 멈춘다.
+After `Continue` is pressed and before saving, the model information (parameter count, vector size) is looked up. The built-in model asks Hugging Face, Ollama asks the server URL being applied this time, and OpenAI and Gemini look it up in a table of known models without sending a request. If the lookup fails (server unreachable, no such model) or there is no answer, saving is not blocked: the settings are saved without model information and the model is reloaded. A wrong server URL, API key or model shows up in that model load, and the person sees the notice "Similar Notes: Failed to load <provider> model: <reason>". If the API key is empty for the OpenAI default URL or for Gemini, no request is sent and it stops in a state that says the key is missing.
 
-## 확인 창
+## Confirmation dialog
 
-빈 색인에 처음 색인하거나 같은 모델로 다시 색인할 때 확인 창은 공급자 이름을 표시한다.
-OpenAI 호환 설정에서는 저장된 URL보다 이번에 적용할 URL을 우선한다.
-빈 URL과 기본 OpenAI URL은 `OpenAI`, 다른 유효한 URL은 포트를 포함한 host로 표시한다.
-자격증명·경로·쿼리는 표시하지 않으며, 파싱할 수 없는 URL은 `configured server`로 표시한다.
+When indexing for the first time into an empty index or reindexing with the same model, the confirmation dialog shows the provider name.
+For OpenAI-compatible settings, the URL being applied this time takes priority over the saved URL.
+An empty URL and the default OpenAI URL are shown as `OpenAI`, and any other valid URL is shown as its host including the port.
+Credentials, path and query are not shown, and a URL that cannot be parsed is shown as `configured server`.
 
-색인이 있거나 크기를 모르는 상태에서 공급자나 모델을 바꾸면 기존 모델 변경 문구를 유지한다.
-내장 공급자는 기존 다운로드 문구를 유지한다.
+When the provider or model is changed while an index exists or its size is unknown, the existing model change wording is kept.
+For the built-in provider, the existing download wording is kept.
 
-## 적용 뒤
+## After applying
 
-같은 공급자·같은 모델로 적용해도 공급자 연결을 새로 만든다: 이번에 적용한 URL·API 키·max tokens·GPU 설정이 뒤따르는 재색인에 쓰인다.
-새 모델 로드가 실패해 저장 색인이 옛 모델 벡터로 남은 뒤 다음 시작(또는 재시도)에 새 모델이 로드되면, 크기가 다른 저장 벡터는 열지 않고 버린 뒤 모든 노트를 다시 색인한다.
+Even when applied with the same provider and the same model, the provider connection is created anew: the URL, API key, max tokens and GPU settings applied this time are used in the reindexing that follows.
+If a new model load fails and the stored index stays with the old model's vectors, and then the new model loads on the next start (or retry), stored vectors of a different size are not opened but discarded, and all notes are reindexed.
 
-## 지도 변경분
+## Map delta
 
-- 흐름 T4에 공급자 설정 편집과 확인을 표시한다.
-- 화면 `settings`의 `partial-unapplied-model`에서 적용하면 `load-model-modal`로 전환한다.
+- Flow T4 shows provider settings editing and confirmation.
+- Applying from `partial-unapplied-model` of the screen `settings` transitions to `load-model-modal`.

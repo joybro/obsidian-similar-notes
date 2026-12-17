@@ -1,19 +1,19 @@
 # Phase 3 Part 2: Incremental Indexing (Future Implementation)
 
-> DB 스키마 변경이 필요하여 별도 구현 예정
+> Requires a DB schema change, so it will be implemented separately
 
 ## Overview
 
-변경된 청크만 재임베딩하여 API 비용 절감:
-- 10개 청크 중 1개만 변경 시 90% 토큰 절감
+Reduce API cost by re-embedding only the changed chunks:
+- If only 1 of 10 chunks changes, 90% of tokens are saved
 
 ## Files to Modify
 
-- [IndexedDBChunkStorage.ts](../../src/infrastructure/IndexedDBChunkStorage.ts) - 스키마 마이그레이션
-- [NoteChunk.ts](../../src/domain/model/NoteChunk.ts) - `contentHash` 필드 추가
-- [NoteChunkDTO.ts](../../src/domain/model/NoteChunkDTO.ts) - `contentHash` 필드 추가
-- [OramaDatabase.ts](../../src/adapter/orama/OramaDatabase.ts) - 해시 계산 및 저장
-- [NoteIndexingService.ts](../../src/application/NoteIndexingService.ts) - 증분 인덱싱 로직
+- [IndexedDBChunkStorage.ts](../../src/infrastructure/IndexedDBChunkStorage.ts) - Schema migration
+- [NoteChunk.ts](../../src/domain/model/NoteChunk.ts) - Add the `contentHash` field
+- [NoteChunkDTO.ts](../../src/domain/model/NoteChunkDTO.ts) - Add the `contentHash` field
+- [OramaDatabase.ts](../../src/adapter/orama/OramaDatabase.ts) - Hash computation and storage
+- [NoteIndexingService.ts](../../src/application/NoteIndexingService.ts) - Incremental indexing logic
 
 ## Implementation Details
 
@@ -33,9 +33,9 @@ export async function computeContentHash(content: string): Promise<string> {
 
 ### 2. Schema Migration (IndexedDBChunkStorage.ts)
 
-- `NoteChunkInternal`에 `contentHash?: string` 추가
-- `version`을 1에서 2로 변경
-- 선택적 필드이므로 데이터 마이그레이션 불필요
+- Add `contentHash?: string` to `NoteChunkInternal`
+- Change `version` from 1 to 2
+- No data migration needed because the field is optional
 
 ```typescript
 export interface NoteChunkInternal {
@@ -50,7 +50,7 @@ export interface NoteChunkInternal {
 
 ```typescript
 private async processUpdatedNote(path: string) {
-    // ... 기존 노트 조회 및 필터링 ...
+    // ... existing note lookup and filtering ...
 
     const splitted = await this.noteChunkingService.split(filteredNote);
     const existingChunks = await this.noteChunkRepository.getByPath(path);
@@ -66,17 +66,17 @@ private async processUpdatedNote(path: string) {
         const existingChunk = existingChunkMap.get(newChunk.chunkIndex);
 
         if (existingChunk?.contentHash === newContentHash && existingChunk.embedding.length > 0) {
-            chunksToKeep.push(existingChunk);  // 기존 임베딩 재사용
+            chunksToKeep.push(existingChunk);  // reuse the existing embedding
         } else {
-            chunksToEmbed.push(newChunk);  // 새 임베딩 필요
+            chunksToEmbed.push(newChunk);  // new embedding needed
         }
     }
 
     log.info(`[NoteIndexingService] ${chunksToKeep.length} reused, ${chunksToEmbed.length} to embed`);
 
-    if (chunksToEmbed.length === 0) return;  // 모든 청크 재사용 가능
+    if (chunksToEmbed.length === 0) return;  // all chunks can be reused
 
-    // 변경된 청크만 임베딩 생성
+    // generate embeddings only for the changed chunks
     const newEmbeddedChunks = await Promise.all(
         chunksToEmbed.map(async (chunk) => {
             const textToEmbed = chunk.chunkIndex === 0
@@ -86,7 +86,7 @@ private async processUpdatedNote(path: string) {
         })
     );
 
-    // 합치고 저장
+    // merge and save
     const allChunks = [...chunksToKeep, ...newEmbeddedChunks]
         .sort((a, b) => a.chunkIndex - b.chunkIndex);
 
@@ -97,6 +97,6 @@ private async processUpdatedNote(path: string) {
 
 ## Testing
 
-1. 기존 IndexedDB 데이터로 업그레이드 테스트 (v1 → v2)
-2. 청크 추가/삭제/수정 시나리오 테스트
-3. 로그에서 "X reused, Y to embed" 메시지 확인
+1. Upgrade test with existing IndexedDB data (v1 → v2)
+2. Test scenarios for adding/deleting/modifying chunks
+3. Check the "X reused, Y to embed" message in the log

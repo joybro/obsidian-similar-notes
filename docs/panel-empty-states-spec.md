@@ -71,11 +71,13 @@ waiting line and does not open the index: when it ends late, whether it
 worked or gave up (a provider request time limit), the newer load alone
 decides what the panel shows.
 
-분할 창에서 아직 자기 노트의 모델을 받지 않은 아래 패널은 제목만 두고
-상태 줄을 비운다. 활성 노트만 검색하므로 다른 창의 검색을 약속하지 않는다.
-자기 노트의 대기 상태나 결과를 받으면 그때부터 표시한다. 시작 시 열린 창,
-플러그인 재활성화 및 설정으로 다시 만든 패널에 같은 규칙을 적용한다.
-사이드바의 초기 `loading` 표시는 유지하며, 이미 받은 결과는 그대로 둔다.
+In a split pane, a lower panel that has not yet received its own note's model
+keeps only the title and leaves the status line empty. Only the active note is
+searched, so it does not promise a search for another pane. Once it receives its
+own note's waiting state or results, it shows them from then on. The same rule
+applies to panes open at startup, to plugin reactivation, and to panels rebuilt
+by settings. The sidebar's initial `loading` display is kept, and results
+already received are left as they are.
 
 Order: `loading` is the sidebar's state before any result; the first result for
 its note replaces it and it does not come back while the panel stays open
@@ -118,12 +120,14 @@ pause. The count shown is still the status bar's total. When only the open
 note is left queued while the indexing line shows, the coordinator searches
 once more and falls back to the plain line.
 
-## 결과 링크 단추 설정과 상태 전환
+## Result link button setting and state transitions
 
-`showLinkButton`은 다른 표시 설정과 함께 모든 모델에 전달한다. 검색 전,
-모델 준비 대기, 노트 없음, 결과 도착과 설정 재발행 모두 같은 현재 값을 쓴다.
-아래 패널은 자기 노트 모델을 받기 전에는 결과 영역을 숨기는 규칙을 유지한다.
-결과가 없을 때 새 링크 단추를 만들지는 않으며, 결과가 도착하면 현재 설정으로 표시한다.
+`showLinkButton` is passed to every model together with the other display
+settings. Before a search, while waiting for the model to be ready, with no note,
+when results arrive, and when settings are republished, all use the same current
+value. A lower panel keeps the rule of hiding the results area until it receives
+its own note's model. No new link button is created when there are no results,
+and when results arrive they are shown with the current setting.
 
 ## Caching
 
@@ -171,9 +175,10 @@ current note.
   A model load that fails (a model id with no repository) showed the Notice;
   before the failure line above was added, the panel stayed on "Looking for
   similar notes…" because the search after the failed load threw.
-- 모바일 흉내에서는 아래 패널에 모델 내려받기 진행률 4%와 7%가 표시되는
-  것을 확인했다. 사이드바 패널과 실제 휴대전화는 확인하지 못했으며,
-  앱이 종료되어 검색 결과가 표시될 때까지 이어지는 동작도 확인하지 못했다.
+- In a mobile emulation, we confirmed that the lower panel shows model download
+  progress of 4% and 7%. We did not check the sidebar panel or a real phone, and
+  we did not check the behavior continuing until search results are shown, because
+  the app exited.
 
 ## Map delta
 

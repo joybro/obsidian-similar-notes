@@ -81,7 +81,7 @@ under a note gets no toolbar.
 - Per-row overrides are not saved. Plugin settings, `data.json` and the index
   are unchanged.
 
-## 지도 변경분
+## Map delta
 
 - sidebar: new states `ideal-expanded` (mode expanded) and `ideal-collapsed`
   (default); the expand button is absent in `empty`.
