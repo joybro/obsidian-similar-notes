@@ -20,6 +20,8 @@ All notable changes to this project will be documented in this file.
 
 -   **A moved note keeps its index entries when saving the move fails**: when a note is moved or renamed, its index entries are now moved in one save. If that save fails, the note keeps its existing title and text embeddings at the old path, so the next try can carry them over.
 
+-   **The export command reports a failure when it cannot embed the note**: running "Export similar notes for active note" on a note that was not indexed yet, while the embedding model failed (for example, the server was down), wrote `"ok": true` with an empty `results` list and showed "Similar notes exported", which reads as "no similar notes". It now writes `"ok": false` with `"code": "SEARCH_FAILED"`.
+
 ## [1.10.0] - 2026-12-13
 
 ### Changed
