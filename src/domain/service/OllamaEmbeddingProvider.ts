@@ -78,6 +78,9 @@ export class OllamaEmbeddingProvider implements EmbeddingProvider {
     private modelBusy$ = new Subject<boolean>();
     private downloadProgress$ = new Subject<number>();
     private modelError$ = new Subject<string | null>();
+    // Set by dispose: a load still waiting on the server then fails quietly,
+    // since a newer provider (or none) speaks for the model now.
+    private disposed = false;
 
     constructor(private config: OllamaConfig) {
         this.ollamaClient = new OllamaClient(config.url);
@@ -143,6 +146,9 @@ export class OllamaEmbeddingProvider implements EmbeddingProvider {
             };
         } catch (error) {
             log.error("Failed to load Ollama model:", error);
+            if (this.disposed) {
+                throw error;
+            }
             
             handleEmbeddingLoadError(error, {
                 providerName: "Ollama",
@@ -261,6 +267,7 @@ export class OllamaEmbeddingProvider implements EmbeddingProvider {
     }
 
     dispose(): void {
+        this.disposed = true;
         this.unloadModel().catch((err) => {
             log.error("Error during Ollama provider disposal:", err);
         });

@@ -62,6 +62,11 @@ export class EmbeddingService {
             this.provider = null;
         }
 
+        // Name the type with the provider, before its load waits on the
+        // server: a switch replaced meanwhile must not write its type back
+        // over the newer one when its load ends late.
+        this.currentProviderType = newProviderType;
+
         // Create new provider
         if (newProviderType === "builtin") {
             log.info("Switching to Transformers embedding provider");
@@ -103,7 +108,6 @@ export class EmbeddingService {
             throw new Error(`Unknown provider type: ${String(newProviderType)}`);
         }
 
-        this.currentProviderType = newProviderType;
         log.info("Successfully switched to provider:", newProviderType);
     }
 

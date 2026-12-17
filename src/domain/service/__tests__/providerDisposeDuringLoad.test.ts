@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { SimilarNotesSettings } from "@/application/SettingsService";
+
+// A provider replaced while its load still waits on the server must not speak
+// for the newer one: its late failure shows no Notice and emits no error.
+const notices = vi.hoisted(() => [] as string[]);
+const pending = vi.hoisted(() => [] as { resolve: (v: unknown) => void; reject: (e: unknown) => void }[]);
+
+vi.mock("obsidian", async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    Notice: class {
+        constructor(message: string) {
+            notices.push(message);
+        }
+        setMessage() {
+            return this;
+        }
+    },
+}));
+
+function deferred(): Promise<never> {
+    return new Promise((resolve, reject) => pending.push({ resolve, reject }));
+}
+
+vi.mock("@/adapter/openai", () => ({
+    OpenAIClient: class {
+        embedText() {
+            return deferred();
+        }
+        setBaseUrl() {}
+        setApiKey() {}
+    },
+    UsageTracker: class {},
+}));
+
+vi.mock("@/adapter/gemini", () => ({
+    GeminiClient: class {
+        embedText() {
+            return deferred();
+        }
+        setApiKey() {}
+    },
+}));
+
+vi.mock("@/adapter/ollama", () => ({
+    OllamaClient: class {
+        testConnection() {
+            return deferred();
+        }
+        setBaseUrl() {}
+    },
+}));
+
+vi.mock("../transformers.worker", () => ({
+    default: class {},
+    TransformersWorker: class {},
+}));
+
+import { EmbeddingService } from "../EmbeddingService";
+import { GeminiEmbeddingProvider } from "../GeminiEmbeddingProvider";
+import { OllamaEmbeddingProvider } from "../OllamaEmbeddingProvider";
+import { OpenAIEmbeddingProvider } from "../OpenAIEmbeddingProvider";
+
+beforeEach(() => {
+    notices.length = 0;
+    pending.length = 0;
+});
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+const providers = {
+    openai: () =>
+        new OpenAIEmbeddingProvider({ url: "https://api.openai.com/v1", apiKey: "k", model: "m" }),
+    gemini: () => new GeminiEmbeddingProvider({ apiKey: "k", model: "m" }),
+    ollama: () => new OllamaEmbeddingProvider({ url: "http://localhost:11434", model: "m" }),
+};
+
+describe("provider disposed while its load is in flight", () => {
+    for (const [name, make] of Object.entries(providers)) {
+        test(`${name}: a late load failure shows no Notice and emits no error`, async () => {
+            const provider = make();
+            const errors: (string | null)[] = [];
+            provider.getModelError$().subscribe((e) => errors.push(e));
+            const load = provider.loadModel("m");
+            await flush();
+            provider.dispose();
+            errors.length = 0;
+            pending[0].reject(new Error("Failed to generate embeddings: 401."));
+            await expect(load).rejects.toThrow();
+            expect(notices).toEqual([]);
+            expect(errors).toEqual([]);
+        });
+    }
+});
+
+describe("EmbeddingService overlapping switches", () => {
+    test("a replaced switch that finishes late does not overwrite the provider type", async () => {
+        const service = new EmbeddingService();
+        const first = service.switchProvider({
+            modelProvider: "openai",
+            openaiUrl: "https://api.openai.com/v1",
+            openaiApiKey: "k",
+            openaiModel: "m",
+        } as SimilarNotesSettings);
+        await flush();
+        const second = service.switchProvider({
+            modelProvider: "gemini",
+            geminiApiKey: "k",
+            geminiModel: "g",
+        } as SimilarNotesSettings);
+        await flush();
+        // The newer (gemini) load finishes first, the replaced one after it.
+        pending[1].resolve({ embedding: [0, 0, 0] });
+        await second;
+        pending[0].resolve({ embedding: [0, 0] });
+        await first;
+        expect(service.getCurrentModelId()).toBe("g");
+        expect(service.getCurrentProviderType()).toBe("gemini");
+    });
+});

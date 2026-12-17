@@ -69,7 +69,10 @@ waiting line while the model is still downloading. A load that a newer one
 replaced (the model was changed while it ran) neither ends nor fails the
 waiting line and does not open the index: when it ends late, whether it
 worked or gave up (a provider request time limit), the newer load alone
-decides what the panel shows.
+decides what the panel shows. Its provider was disposed when the newer load
+began, so its late failure shows no "Failed to load" Notice and no status bar
+error, and its late end does not change the provider name the status bar menu
+shows beside the model.
 
 In a split pane, a lower panel that has not yet received its own note's model
 keeps only the title and leaves the status line empty. Only the active note is

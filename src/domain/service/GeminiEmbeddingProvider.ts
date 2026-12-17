@@ -25,6 +25,9 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
     private modelBusy$ = new Subject<boolean>();
     private downloadProgress$ = new Subject<number>();
     private modelError$ = new Subject<string | null>();
+    // Set by dispose: a load still waiting on the server then fails quietly,
+    // since a newer provider (or none) speaks for the model now.
+    private disposed = false;
 
     constructor(private config: GeminiConfig) {
         this.geminiClient = new GeminiClient(config.apiKey);
@@ -72,6 +75,9 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
             };
         } catch (error) {
             log.error("Failed to load Gemini model:", error);
+            if (this.disposed) {
+                throw error;
+            }
 
             handleEmbeddingLoadError(error, {
                 providerName: "Gemini",
@@ -194,6 +200,7 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
     }
 
     dispose(): void {
+        this.disposed = true;
         this.unloadModel().catch((err) => {
             log.error("Error during Gemini provider disposal:", err);
         });
