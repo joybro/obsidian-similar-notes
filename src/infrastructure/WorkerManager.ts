@@ -1,5 +1,6 @@
 import * as Comlink from "comlink";
 import log from "loglevel";
+import { ResourceReleasedError } from "./IdleResource";
 
 /**
  * Manages the lifecycle of web workers with Comlink integration.
@@ -12,6 +13,10 @@ export class WorkerManager<T> {
     // multi-GB ML model / WASM heap it holds) alive — the root cause of #8.
     private rawWorker: Worker | null = null;
     private workerName: string;
+    // Rejecters of requests sent through run(). A terminated worker never
+    // answers, and Comlink drops its pending listeners on release, so these
+    // would otherwise stay pending forever.
+    private inFlight = new Set<(error: Error) => void>();
 
     constructor(workerName: string) {
         this.workerName = workerName;
@@ -59,6 +64,21 @@ export class WorkerManager<T> {
             throw new Error(`${this.workerName} not initialized`);
         }
         return this.worker;
+    }
+
+    /**
+     * Send a request to the current worker. The returned promise rejects with
+     * ResourceReleasedError if the worker is disposed or replaced before it
+     * answers.
+     */
+    run<R>(task: (worker: Comlink.Remote<T>) => Promise<R>): Promise<R> {
+        const worker = this.getWorker();
+        return new Promise<R>((resolve, reject) => {
+            this.inFlight.add(reject);
+            task(worker)
+                .then(resolve, reject)
+                .finally(() => this.inFlight.delete(reject));
+        });
     }
 
     /**
@@ -117,6 +137,10 @@ export class WorkerManager<T> {
         }
 
         this.worker = null;
+        const pending = [...this.inFlight];
+        this.inFlight.clear();
+        const error = new ResourceReleasedError(`${this.workerName} was disposed`);
+        for (const reject of pending) reject(error);
         log.info(`${this.workerName} disposed`);
     }
 }

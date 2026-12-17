@@ -243,6 +243,15 @@ call only when the worker's reply arrives, and `releaseProxy()` (called by
 `WorkerManager` adds no `error` / `messageerror` listener. Both are pinned by
 tests (`comlinkPendingCall.test.ts`, `NoteIndexingLoop.test.ts`).
 
+So that a dispose does not leave calls pending, `WorkerManager.run()` tracks
+the calls sent through it, and `dispose()` (plugin unload, or the vector store
+opened again by "Reindex all" or a model change) rejects the ones still
+waiting with `ResourceReleasedError`. The vector store repository sends every
+call through `run()`; indexing queues a cancelled note again without counting
+an attempt. Without this, a vector store write in flight during a reindex kept
+the old indexing pass waiting forever, and the restarted loop behind it
+(pinned by `OramaNoteChunkRepository.dispose.test.ts`).
+
 **Risk:** a fixed timeout can false-error a *slow-but-working* machine (a low-
 power CPU may legitimately take long on a many-chunk note batched in one
 call). The observed symptom ("queue drains to done") suggests failures

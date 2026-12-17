@@ -34,41 +34,36 @@ export class OramaNoteChunkRepository implements NoteChunkRepository {
     }
 
     async put(noteChunk: NoteChunk): Promise<void> {
-        this.workerManager.ensureInitialized();
-        const worker = this.workerManager.getWorker();
-        await worker.put(noteChunk.toDTO());
+        await this.workerManager.run((worker) => worker.put(noteChunk.toDTO()));
     }
 
     async putMulti(chunks: NoteChunk[]): Promise<void> {
-        this.workerManager.ensureInitialized();
-        const worker = this.workerManager.getWorker();
-        await worker.putMulti(chunks.map((chunk) => chunk.toDTO()));
+        await this.workerManager.run((worker) =>
+            worker.putMulti(chunks.map((chunk) => chunk.toDTO()))
+        );
     }
 
     async replaceByPath(path: string, chunks: NoteChunk[]): Promise<void> {
-        this.workerManager.ensureInitialized();
-        const worker = this.workerManager.getWorker();
-        await worker.replaceByPath(path, chunks.map((chunk) => chunk.toDTO()));
+        await this.workerManager.run((worker) =>
+            worker.replaceByPath(path, chunks.map((chunk) => chunk.toDTO()))
+        );
     }
 
     async removeByPath(path: string): Promise<boolean> {
-        this.workerManager.ensureInitialized();
-        const worker = this.workerManager.getWorker();
-        return await worker.removeByPath(path);
+        return await this.workerManager.run((worker) => worker.removeByPath(path));
     }
 
     async renamePath(oldPath: string, newPath: string): Promise<boolean> {
-        this.workerManager.ensureInitialized();
-        const worker = this.workerManager.getWorker();
-        return await worker.renamePath(oldPath, newPath);
+        return await this.workerManager.run((worker) =>
+            worker.renamePath(oldPath, newPath)
+        );
     }
 
     async getByPath(path: string): Promise<NoteChunk[]> {
-        this.workerManager.ensureInitialized();
-        const worker = this.workerManager.getWorker();
-        return await worker
-            .getByPath(path)
-            .then((chunks) => chunks.map((chunk) => NoteChunk.fromDTO(chunk)));
+        const chunks = await this.workerManager.run((worker) =>
+            worker.getByPath(path)
+        );
+        return chunks.map((chunk) => NoteChunk.fromDTO(chunk));
     }
 
     async findSimilarChunks(
@@ -78,34 +73,29 @@ export class OramaNoteChunkRepository implements NoteChunkRepository {
         excludePaths?: string[],
         options?: { bodyChunksOnly?: boolean }
     ): Promise<{ chunk: NoteChunk; score: number }[]> {
-        this.workerManager.ensureInitialized();
-        const worker = this.workerManager.getWorker();
-        return await worker
-            .findSimilarChunks(
+        const chunks = await this.workerManager.run((worker) =>
+            worker.findSimilarChunks(
                 queryEmbedding,
                 limit,
                 minScore,
                 excludePaths,
                 options
             )
-            .then((chunks) =>
-                chunks.map((chunk) => ({
-                    ...chunk,
-                    chunk: NoteChunk.fromDTO(chunk.chunk),
-                }))
-            );
+        );
+        return chunks.map((chunk) => ({
+            ...chunk,
+            chunk: NoteChunk.fromDTO(chunk.chunk),
+        }));
     }
 
     async count(): Promise<number> {
-        this.workerManager.ensureInitialized();
-        const worker = this.workerManager.getWorker();
-        return await worker.count();
+        return await this.workerManager.run((worker) => worker.count());
     }
 
     async getPathsWithoutTitleChunk(): Promise<string[]> {
-        this.workerManager.ensureInitialized();
-        const worker = this.workerManager.getWorker();
-        return await worker.getPathsWithoutTitleChunk();
+        return await this.workerManager.run((worker) =>
+            worker.getPathsWithoutTitleChunk()
+        );
     }
 
     public setLogLevel(level: log.LogLevelDesc): void {
