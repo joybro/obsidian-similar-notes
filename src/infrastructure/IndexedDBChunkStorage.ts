@@ -246,9 +246,9 @@ export class IndexedDBChunkStorage {
     }
 
     /**
-     * Replaces every chunk of a path in one transaction: either the old rows
-     * stay or the new ones are written, never neither (an interrupted
-     * remove-then-add left a note with no rows, still recorded as indexed).
+     * Removes every chunk at the source path and inserts the supplied rows in
+     * one transaction. The new rows can keep that path or use a new path for
+     * a rename. If the transaction fails, the source rows remain intact.
      */
     async replaceByPath(path: string, chunks: NoteChunkInternal[]): Promise<void> {
         this.ensureInitialized();

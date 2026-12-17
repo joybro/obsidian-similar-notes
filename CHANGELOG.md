@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 
 -   **A custom model with Max tokens of 100 or less can index notes**: for a custom model on an OpenAI-compatible server with "Max tokens" set to 100 or less, notes could not be split into sections and none were indexed. These small limits now use a smaller overlap between sections, so notes are indexed. Limits above 100 work as before.
 
+-   **A moved note keeps its index entries when saving the move fails**: when a note is moved or renamed, its index entries are now moved in one save. If that save fails, the note keeps its existing title and text embeddings at the old path, so the next try can carry them over.
+
 ## [1.10.0] - 2026-12-13
 
 ### Changed

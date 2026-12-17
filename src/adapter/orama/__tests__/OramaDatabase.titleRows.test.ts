@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { NoteChunkDTO } from "@/domain/model/NoteChunkDTO";
 import { OramaWorker } from "../OramaDatabase";
 
@@ -21,6 +21,48 @@ const row = (
 });
 
 describe("OramaWorker title rows", () => {
+    test("a failed rename keeps the original title and body rows searchable and can be retried", async () => {
+        const vaultId = "rename-with-failed-destination-write";
+        const originalPath = "Before/Note.md";
+        const destinationPath = "After/Note.md";
+        const db = new OramaWorker();
+        await db.init(2, vaultId, false);
+        // The first inserted row occupies IndexedDB's auto-increment key 1.
+        await db.putMulti([row("Other.md", 0, [0, 1])]);
+        await db.putMulti([
+            row(originalPath, 0, [1, 0]),
+            row(originalPath, -1, [1, 0]),
+        ]);
+
+        const add = IDBObjectStore.prototype.add;
+        const failDestinationWrite = vi.spyOn(IDBObjectStore.prototype, "add")
+            .mockImplementation(function (this: IDBObjectStore, value: NoteChunkDTO) {
+                return add.call(this, value.path === destinationPath && value.chunkIndex === 0
+                    ? { ...value, id: 1 }
+                    : value);
+            });
+        try {
+            await expect(db.renamePath(originalPath, destinationPath))
+                .rejects.toThrow("IndexedDB operation failed");
+        } finally {
+            failDestinationWrite.mockRestore();
+        }
+
+        expect(await db.getByPath(destinationPath)).toEqual([]);
+        expect(await db.getByPath(originalPath)).toHaveLength(2);
+        const results = await db.findSimilarChunks([1, 0], 2, 0.99);
+        expect(results.map(({ chunk }) => chunk.path)).toEqual([originalPath, originalPath]);
+
+        const reloaded = new OramaWorker();
+        await reloaded.init(2, vaultId, true);
+        await expect(reloaded.renamePath(originalPath, destinationPath)).resolves.toBe(true);
+        expect(await reloaded.getByPath(originalPath)).toEqual([]);
+        expect((await reloaded.getByPath(destinationPath)).map(({ embedding }) => embedding))
+            .toEqual([[1, 0], [1, 0]]);
+        const renamed = await reloaded.findSimilarChunks([1, 0], 2, 0.99);
+        expect(renamed.map(({ chunk }) => chunk.path)).toEqual([destinationPath, destinationPath]);
+    });
+
     test("body-only search skips title rows but still fills the limit; count ignores them; load finds notes without a title row", async () => {
         const vaultId = `title-rows-${Math.random()}`;
         const db = new OramaWorker();
