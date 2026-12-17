@@ -63,6 +63,10 @@ const DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 export class GeminiClient {
     private baseUrl: string;
     private apiKey?: string;
+    // Set once the token-counting model answers 404 (Google retired
+    // gemini-2.0-flash-lite on 2026-06-01): later counts use the estimate
+    // without sending a request that can only fail.
+    private countModelMissing = false;
 
     constructor(apiKey?: string, baseUrl: string = DEFAULT_BASE_URL) {
         this.baseUrl = this.normalizeUrl(baseUrl);
@@ -199,6 +203,7 @@ export class GeminiClient {
      * Uses gemini-2.0-flash-lite model for token counting (fast and cheap)
      */
     async countTokens(text: string): Promise<number> {
+        if (this.countModelMissing) return this.estimateTokens(text);
         try {
             const response = await requestUrlWithTimeout({
                 url: `${this.baseUrl}/models/gemini-2.0-flash-lite:countTokens`,
@@ -210,6 +215,7 @@ export class GeminiClient {
                 throw: false,
             });
 
+            if (response.status === 404) this.countModelMissing = true;
             if (response.status >= 400) {
                 log.warn(`[Gemini] countTokens failed - status: ${response.status}, falling back to estimation`);
                 return this.estimateTokens(text);
