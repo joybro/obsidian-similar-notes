@@ -14,6 +14,7 @@ import { MarkdownTextSplitter } from "./markdownTextSplitter";
 // upper bound, so small-context models (all-minilm at 256) keep their smaller
 // size. See docs/semantic-chunk-size-spec.md and docs/adr/0002-*.
 export const SEMANTIC_CHUNK_TOKENS = 512;
+const DEFAULT_CHUNK_OVERLAP = 100;
 
 export class MarkdownNoteChunkingService implements NoteChunkingService {
     private splitter: MarkdownTextSplitter | null = null;
@@ -21,14 +22,17 @@ export class MarkdownNoteChunkingService implements NoteChunkingService {
     constructor(private readonly embeddingService: EmbeddingService) {}
 
     async init() {
+        const chunkSize = Math.min(
+            SEMANTIC_CHUNK_TOKENS,
+            this.embeddingService.getMaxTokens()
+        );
+        // Preserve existing chunk boundaries where the default overlap fits.
+        const chunkOverlap = chunkSize > DEFAULT_CHUNK_OVERLAP
+            ? DEFAULT_CHUNK_OVERLAP
+            : Math.floor(chunkSize / 2);
         this.splitter = new MarkdownTextSplitter({
-            // min(): never exceed what the model/transport can embed, but
-            // never chunk coarser than the semantic target either.
-            chunkSize: Math.min(
-                SEMANTIC_CHUNK_TOKENS,
-                this.embeddingService.getMaxTokens()
-            ),
-            chunkOverlap: 100,
+            chunkSize,
+            chunkOverlap,
             lengthFunction: (text) => this.embeddingService.countTokens(text),
         });
     }

@@ -37,6 +37,24 @@ async function chunkTokenSizes(
 }
 
 describe("MarkdownNoteChunkingService: semantic chunk-size cap (semantic-chunk-size-spec)", () => {
+    test.each([
+        { ceiling: 1, stride: 1 },
+        { ceiling: 99, stride: 50 },
+        { ceiling: 100, stride: 50 },
+        { ceiling: 101, stride: 1 },
+    ])("splits a note at a ceiling of $ceiling with a stride of $stride", async ({ ceiling, stride }) => {
+        const service = new MarkdownNoteChunkingService(fakeEmbeddingService(ceiling));
+        const text = "abcdefghijklmnopqrstuvwxyz".repeat(4);
+        await service.init();
+
+        const chunks = await service.split(new Note("small.md", "Small", text, []));
+        const expected = [text.slice(0, ceiling)];
+        for (let start = stride; start + ceiling - stride < text.length; start += stride) {
+            expected.push(text.slice(start, start + ceiling));
+        }
+        expect(chunks.map((chunk) => chunk.content)).toEqual(expected);
+    });
+
     test("caps chunk size at SEMANTIC_CHUNK_TOKENS when the model ceiling is larger", async () => {
         // bge-m3-like: getMaxTokens 2048. Old behavior chunked at 2048, diluting
         // long multi-topic notes. New behavior must cap at the semantic target.

@@ -81,6 +81,13 @@ chunkSize = min( SEMANTIC_CHUNK_TOKENS,  getMaxTokens() )
 
 with **`SEMANTIC_CHUNK_TOKENS = 512`**.
 
+### Overlap for small ceilings
+
+Chunk sizes above 100 retain the 100-unit overlap and existing chunk boundaries.
+For positive chunk sizes of 100 or less, use `floor(chunkSize / 2)` as the
+overlap. This keeps the overlap below the chunk size and leaves at least half
+of each chunk's budget for new text. A one-unit chunk carries no overlap.
+
 ### Chunk 0 and its title prefix
 
 The ceiling bounds each chunk's own text, measured without the title. Chunk 0 is
