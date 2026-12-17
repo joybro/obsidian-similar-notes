@@ -39,7 +39,7 @@ Success:
 - `score`: higher = more similar. No fixed scale; compare within a single export.
 - `excerpt`: chunk from the matched note that scored highest.
 - `linked`: `true` if the active note already links to this result (an existing `[[wikilink]]`), `false` otherwise. Results are not filtered by link status — both linked and unlinked matches appear, sorted by `score`.
-- `results`: pre-sorted by `score` desc. May be empty if the source note is not yet indexed — this is not an error.
+- `results`: pre-sorted by `score` desc. May be empty: the search ran and nothing scored high enough (a note not indexed yet is embedded on the fly first; if that fails the export is a `SEARCH_FAILED` failure, not an empty list). Every case is listed in `docs/agent-export-spec.md`.
 
 The file is written atomically (rendered to a temp file, then moved into place), so a reader never observes a partially written file.
 

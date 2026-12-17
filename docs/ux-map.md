@@ -33,7 +33,7 @@ Obsidian CLI (`CLAUDE.md` § Manual Verification), and each pair is marked
 - T3: type the trigger `;;` + words in the editor → link-suggest → pick → link inserted in the editor
 - T4: install, or edit the model settings in settings → confirm applying in load-model-modal → status-bar (downloading → indexing → idle)
 - T5: settings → Exclude files from index / Exclude content from index → Apply rules → status-bar (indexing)
-- T6: command "Export similar notes for active note" → JSON file `.obsidian/plugins/similar-notes/similar-notes-export.json` (no screen; contract in `docs/agent-export.md`)
+- T6: command "Export similar notes for active note" → JSON file `.obsidian/plugins/similar-notes/similar-notes-export.json` (no screen; result meanings, including `SEARCH_FAILED` vs an empty list, in `docs/agent-export-spec.md`; payload and driving in `docs/agent-export.md`)
 - T7: status-bar menu (N errored) → command "Retry errored notes" → status-bar
 
 ## 화면
