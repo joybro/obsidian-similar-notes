@@ -208,7 +208,11 @@ function describeMetadataStore(storage: () => IndexedDBChunkStorage) {
 
 function describeLargeDataset(storage: () => IndexedDBChunkStorage) {
     describe("Large Dataset Handling", () => {
-        it("should handle 1000 chunks without issues", async () => {
+        // fake-indexeddb runs these 1000 writes in well under a second on an idle
+        // machine, but a busy one (load average near 50) took longer than
+        // vitest's 5 s default and failed with a timeout, not an assertion.
+        // Keep 1000 rows so loading still crosses ten batches; allow more time.
+        it("should handle 1000 chunks without issues", { timeout: 30_000 }, async () => {
             const chunks = Array.from({ length: 1000 }, (_, i) =>
                 createMockChunk({ path: `test-${i}.md` })
             );
