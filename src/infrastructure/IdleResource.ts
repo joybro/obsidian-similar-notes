@@ -1,4 +1,16 @@
 /**
+ * Rejects an operation that was still running on a resource when the resource
+ * was released (closed, discarded, or replaced by a model change). The work
+ * was cancelled, it did not fail, so callers may retry it without counting it.
+ */
+export class ResourceReleasedError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = "ResourceReleasedError";
+    }
+}
+
+/**
  * Keeps an expensive resource only while it is used, including asynchronous
  * creation. Concurrent callers share creation and hold independent leases.
  */
@@ -91,7 +103,7 @@ export class IdleResource<T> {
         this.destroy(resource);
         const pending = [...this.inFlight];
         this.inFlight.clear();
-        const error = new Error(this.closed ? "Resource is closed" : "Resource was released");
+        const error = new ResourceReleasedError(this.closed ? "Resource is closed" : "Resource was released");
         for (const reject of pending) reject(error);
     }
 }

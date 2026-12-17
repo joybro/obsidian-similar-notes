@@ -11,6 +11,7 @@ import type { EmbeddingService } from "@/domain/service/EmbeddingService";
 import type { NoteChunkingService } from "@/domain/service/NoteChunkingService";
 import type { ErroredNoteStore } from "@/infrastructure/ErroredNoteStore";
 import type { NoteChange, NoteChangeQueue } from "@/infrastructure/noteChangeQueue";
+import { ResourceReleasedError } from "@/infrastructure/IdleResource";
 import { showNoteErrorNotice } from "@/utils/errorHandling";
 import { shouldExcludeFile } from "@/utils/folderExclusion";
 import { shouldExcludeByFrontmatter } from "@/utils/frontmatterExclusion";
@@ -161,6 +162,17 @@ export class NoteIndexingService {
         change: NoteChange,
         error: unknown
     ): Promise<void> {
+        // The model worker was released under the request (a model change or
+        // reload): the work was cancelled, not failed. Queue it again without
+        // counting an attempt or showing a failure Notice.
+        if (error instanceof ResourceReleasedError) {
+            log.info(
+                `[NoteIndexingService] ${change.path} was cancelled by a model change, queueing it again`
+            );
+            this.noteChangeQueue.requeue(change);
+            return;
+        }
+
         const attempts = (change.attempts ?? 0) + 1;
         const message = error instanceof Error ? error.message : String(error);
 

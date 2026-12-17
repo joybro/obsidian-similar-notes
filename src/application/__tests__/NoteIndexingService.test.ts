@@ -3,6 +3,8 @@ import { NoteIndexingService } from "../NoteIndexingService";
 import { EMPTY, firstValueFrom } from "rxjs";
 import type { NoteChange } from "@/infrastructure/noteChangeQueue";
 import { computeIndexableTextHash } from "@/utils/indexableTextHash";
+import { ResourceReleasedError } from "@/infrastructure/IdleResource";
+import { showNoteErrorNotice } from "@/utils/errorHandling";
 
 // The user-facing failure Notice is a side-effect, not part of the routing
 // contract. Stub it so the test exercises the real propagation path (in real
@@ -143,6 +145,19 @@ describe("NoteIndexingService retry/errored transition (indexing-status spec §3
             mtime: 1234,
         });
         expect(queue.requeue).not.toHaveBeenCalled();
+    });
+
+    test("a request cancelled by a model change is queued again without an attempt or a Notice", async () => {
+        const { service, queue, erroredStore } = makeService();
+        vi.mocked(showNoteErrorNotice).mockClear();
+        const secondAttempt = { ...change, attempts: 2 };
+        await (service as unknown as FailureHandler).handleChangeFailure(
+            secondAttempt,
+            new ResourceReleasedError("Resource is closed")
+        );
+        expect(queue.requeue).toHaveBeenCalledWith(secondAttempt);
+        expect(showNoteErrorNotice).not.toHaveBeenCalled();
+        expect(erroredStore.set).not.toHaveBeenCalled();
     });
 });
 

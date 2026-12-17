@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { IdleResource } from "../IdleResource";
+import { IdleResource, ResourceReleasedError } from "../IdleResource";
 
 function deferred<T>() {
     let resolve!: (value: T) => void;
@@ -114,6 +114,7 @@ describe("IdleResource operations on a destroyed resource", () => {
         await vi.waitFor(() => expect(closing.current).toBe(1));
         closing.close();
         await expect(onClosed).rejects.toThrow("Resource is closed");
+        await expect(onClosed).rejects.toBeInstanceOf(ResourceReleasedError);
 
         const discarding = new IdleResource(async () => 2, vi.fn(), 60_000);
         const onDiscarded = discarding.run(never);
