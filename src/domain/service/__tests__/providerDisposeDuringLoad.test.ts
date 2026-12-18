@@ -41,6 +41,9 @@ vi.mock("@/adapter/gemini", () => ({
         embedText() {
             return deferred();
         }
+        async countTokens() {
+            return 3;
+        }
         setApiKey() {}
     },
 }));
@@ -61,6 +64,7 @@ vi.mock("../transformers.worker", () => ({
 
 import { ResourceReleasedError } from "@/infrastructure/IdleResource";
 import { EmbeddingService } from "../EmbeddingService";
+import { TextSearchService } from "../TextSearchService";
 import { GeminiEmbeddingProvider } from "../GeminiEmbeddingProvider";
 import { OllamaEmbeddingProvider } from "../OllamaEmbeddingProvider";
 import { OpenAIEmbeddingProvider } from "../OpenAIEmbeddingProvider";
@@ -151,7 +155,7 @@ describe("EmbeddingService embed request outliving its provider", () => {
         await expect(embed).rejects.toBeInstanceOf(ResourceReleasedError);
     });
 
-    test("a late failure from a replaced provider is reported as released, not as an indexing error", async () => {
+    test.each(["batch", "single"] as const)("a late %s failure from a replaced provider is reported as released", async (kind) => {
         const service = new EmbeddingService();
         const first = service.switchProvider({
             modelProvider: "openai",
@@ -162,7 +166,7 @@ describe("EmbeddingService embed request outliving its provider", () => {
         await flush();
         pending[0].resolve({ embedding: [0, 0] });
         await first;
-        const embed = service.embedTexts(["note"]);
+        const embed = kind === "batch" ? service.embedTexts(["note"]) : service.embedText("query");
         await flush();
         const second = service.switchProvider({
             modelProvider: "gemini",
@@ -175,5 +179,41 @@ describe("EmbeddingService embed request outliving its provider", () => {
         // The old model's request fails after the switch completed.
         pending[1].reject(new Error("Failed to generate embeddings: 401."));
         await expect(embed).rejects.toBeInstanceOf(ResourceReleasedError);
+    });
+});
+
+describe("semantic search during a provider switch", () => {
+    test("a late query embedding never reaches the new vector store", async () => {
+        const service = new EmbeddingService();
+        const first = service.switchProvider({
+            modelProvider: "openai",
+            openaiUrl: "https://api.openai.com/v1",
+            openaiApiKey: "k",
+            openaiModel: "m",
+        } as SimilarNotesSettings);
+        await flush();
+        pending[0].resolve({ embedding: [0, 0] });
+        await first;
+        const findSimilarChunks = vi.fn().mockResolvedValue([]);
+        const search = new TextSearchService({ findSimilarChunks } as never, service);
+        const oldQuery = search.findSimilarNotesFromText("old query");
+        await flush();
+        const second = service.switchProvider({
+            modelProvider: "gemini",
+            geminiApiKey: "k",
+            geminiModel: "g",
+        } as SimilarNotesSettings);
+        await flush();
+        pending[2].resolve({ embedding: [0, 0, 0] });
+        await second;
+        pending[1].resolve({ embedding: [1, 1] });
+        await expect(oldQuery).rejects.toBeInstanceOf(ResourceReleasedError);
+        expect(findSimilarChunks).not.toHaveBeenCalled();
+
+        const newQuery = search.findSimilarNotesFromText("new query");
+        await flush();
+        pending[3].resolve({ embedding: [2, 2, 2] });
+        await newQuery;
+        expect(findSimilarChunks).toHaveBeenCalledWith([2, 2, 2], 30, 0, []);
     });
 });

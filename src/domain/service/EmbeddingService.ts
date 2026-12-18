@@ -172,26 +172,26 @@ export class EmbeddingService {
     }
 
     async embedText(text: string): Promise<number[]> {
-        if (!this.provider) {
-            throw new Error("No embedding provider initialized");
-        }
-        return await this.provider.embedText(text);
+        return this.embedWithCurrentProvider((provider) => provider.embedText(text));
     }
 
     async embedTexts(texts: string[]): Promise<number[][]> {
+        return this.embedWithCurrentProvider((provider) => provider.embedTexts(texts));
+    }
+
+    private async embedWithCurrentProvider<T>(embed: (provider: EmbeddingProvider) => Promise<T>): Promise<T> {
         const provider = this.provider;
         if (!provider) {
             throw new Error("No embedding provider initialized");
         }
-        // A remote request is not cancelled by dispose. If the model was
-        // changed meanwhile, its vectors (or failure) belong to the old
-        // model: cancel instead of indexing them for the new one.
+        // A remote request is not cancelled by dispose. Cancel a late result
+        // or failure from a replaced model before it reaches the new index.
         const replaced = () =>
             this.provider !== provider &&
             new ResourceReleasedError("Embedding provider was replaced");
-        let embeddings: number[][];
+        let embeddings: T;
         try {
-            embeddings = await provider.embedTexts(texts);
+            embeddings = await embed(provider);
         } catch (error) {
             throw replaced() || error;
         }

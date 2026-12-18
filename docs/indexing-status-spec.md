@@ -261,6 +261,10 @@ is queued again without a failure Notice. Before this, an old vector of another
 size was rejected by the new store as an invalid batch and shown as a failure
 for that note (pinned by `providerDisposeDuringLoad.test.ts`).
 
+The same cancellation applies to `EmbeddingService.embedText`: a semantic
+search query still waiting on a replaced provider must not query the vector
+store with an embedding from the old model.
+
 **Risk:** a fixed timeout can false-error a *slow-but-working* machine (a low-
 power CPU may legitimately take long on a many-chunk note batched in one
 call). The observed symptom ("queue drains to done") suggests failures
