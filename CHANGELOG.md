@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+-   **Semantic search discards a late answer from a replaced model**: when an embedding model was changed while a search request was still in flight, the old model’s answer could be sent to the new index with a different vector size. The pending search now stops before querying the new index, and subsequent searches use the new model.
+
 -   **Turning the plugin off or updating it while it starts no longer leaves an old copy running**: if Similar Notes was turned off within a moment of being turned on, its status bar item, sidebar view and commands stayed after it was off. If it was updated in that moment, a second status bar item and an "existing view type" error appeared. The copy that was turned off now releases what it built.
 
 -   **No false "Failed to process" notice after changing an API model mid-note**: with an OpenAI-compatible model, changing to a model with a different vector size while a note was being indexed showed "Failed to process '<note>'" for that note when the old model's answer arrived late, even though the note was then indexed with the new model. The old model's late answer is now dropped and the note is indexed with the new model without a notice.
