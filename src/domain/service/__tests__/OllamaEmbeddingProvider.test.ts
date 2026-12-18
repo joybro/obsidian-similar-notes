@@ -1,4 +1,6 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+import { requestUrlWithTimeout } from "@/utils/requestWithTimeout";
+
 import {
     BATCH_PAYLOAD_BUDGET_BYTES,
     batchTextsByPayload,
@@ -6,6 +8,10 @@ import {
     CONTEXT_SAFETY_FACTOR,
     OllamaEmbeddingProvider,
 } from "../OllamaEmbeddingProvider";
+
+vi.mock("@/utils/requestWithTimeout", () => ({
+    requestUrlWithTimeout: vi.fn(),
+}));
 
 // countTokens is a pure estimate (no loaded model / no network), so we can
 // construct the provider with a dummy config and call it directly.
@@ -158,5 +164,48 @@ describe("OllamaEmbeddingProvider.batchTextsByPayload — payload-bounded batchi
             const body = JSON.stringify({ model, input: grown, truncate: true });
             expect(utf8Bytes(body)).toBeGreaterThan(2048);
         }
+    });
+});
+
+describe("OllamaEmbeddingProvider.embedTexts — request body budget", () => {
+    test("includes the loaded model ID when batching actual requests", async () => {
+        const model = "nomic-embed-text";
+        const texts = Array.from({ length: 8 }, (_, i) => `${i}${"a".repeat(1014)}`);
+        const request = vi.mocked(requestUrlWithTimeout);
+        request.mockResolvedValue({
+            status: 200,
+            headers: {},
+            arrayBuffer: new ArrayBuffer(0),
+            text: "",
+            json: { embeddings: [[0]], model_info: { "bert.context_length": 2048 } },
+        });
+        const provider = makeProvider();
+        await provider.loadModel(model);
+        request.mockClear();
+        request.mockImplementation(async (req) => {
+            const { input } = JSON.parse(req.body as string) as { input: string[] };
+            return {
+                status: 200,
+                headers: {},
+                arrayBuffer: new ArrayBuffer(0),
+                text: "",
+                json: { embeddings: input.map((text) => [Number(text[0])]) },
+            };
+        });
+
+        // All eight texts fit only if the model ID is omitted from the estimate.
+        expect(embedBody("", texts)).toBeLessThanOrEqual(8192);
+        expect(embedBody(model, texts)).toBeGreaterThan(8192);
+        const vectors = await provider.embedTexts(texts);
+        const bodies = request.mock.calls.map(([req]) => {
+            expect(req.url).toBe("http://localhost:11434/api/embed");
+            expect(utf8Bytes(req.body as string)).toBeLessThanOrEqual(8192);
+            return JSON.parse(req.body as string);
+        });
+        expect(bodies).toEqual([
+            { model, input: texts.slice(0, 7), truncate: true },
+            { model, input: texts.slice(7), truncate: true },
+        ]);
+        expect(vectors).toEqual([[0], [1], [2], [3], [4], [5], [6], [7]]);
     });
 });
