@@ -34,35 +34,44 @@ export function capMaxTokensToContext(
 }
 
 // #46 fast-follow: a note's chunks are embedded in batched /api/embed requests
-// instead of one request per chunk. Each batch's combined input is kept under
-// this byte budget — matching detectMaxTokens' single-request payload guard —
-// so batching never pushes a request past the transport-safe envelope.
+// instead of one request per chunk. Each batch's request body is kept under
+// this byte budget — the same envelope detectMaxTokens' single-request guard
+// uses — so batching never pushes a request past the transport-safe size.
 export const BATCH_PAYLOAD_BUDGET_BYTES = 8192;
 
 /**
- * Group texts into consecutive batches whose combined UTF-8 byte size stays
- * within `budgetBytes`. A single text larger than the budget gets its own batch
- * (truncate:true trims it to the model context server-side). Order is preserved
- * so the flattened result aligns 1:1 with the input.
+ * Group texts into consecutive batches whose /api/embed request body
+ * (`{model, input, truncate}` as JSON, exactly as OllamaClient sends it)
+ * stays within `budgetBytes`. The body is measured, not the raw texts: JSON
+ * escapes quotes, backslashes and newlines, so a table or code chunk is
+ * larger on the wire than its UTF-8 text. A single text whose own request is
+ * over the budget gets its own batch (truncate:true trims it to the model
+ * context server-side). Order is preserved so the flattened result aligns 1:1
+ * with the input.
  */
 export function batchTextsByPayload(
     texts: string[],
-    budgetBytes: number = BATCH_PAYLOAD_BUDGET_BYTES
+    budgetBytes: number = BATCH_PAYLOAD_BUDGET_BYTES,
+    model = ""
 ): string[][] {
     const encoder = new TextEncoder();
+    const size = (s: string) => encoder.encode(s).length;
+    // Body with an empty input array; each text adds its JSON string, and
+    // every text after the first adds one comma.
+    const emptyBody = size(JSON.stringify({ model, input: [], truncate: true }));
     const batches: string[][] = [];
     let current: string[] = [];
-    let currentBytes = 0;
+    let currentBytes = emptyBody;
 
     for (const text of texts) {
-        const bytes = encoder.encode(text).length;
-        if (current.length > 0 && currentBytes + bytes > budgetBytes) {
+        const bytes = size(JSON.stringify(text));
+        if (current.length > 0 && currentBytes + 1 + bytes > budgetBytes) {
             batches.push(current);
             current = [];
-            currentBytes = 0;
+            currentBytes = emptyBody;
         }
+        currentBytes += (current.length > 0 ? 1 : 0) + bytes;
         current.push(text);
-        currentBytes += bytes;
     }
     if (current.length > 0) {
         batches.push(current);
@@ -209,7 +218,11 @@ export class OllamaEmbeddingProvider implements EmbeddingProvider {
             // to a few-per-note. Batches run sequentially because Ollama queues
             // requests internally, so parallelism adds no throughput here.
             const results: number[][] = [];
-            for (const batch of batchTextsByPayload(texts)) {
+            for (const batch of batchTextsByPayload(
+                texts,
+                BATCH_PAYLOAD_BUDGET_BYTES,
+                this.modelId
+            )) {
                 const embeddings = await this.ollamaClient.generateEmbeddings(
                     this.modelId,
                     batch

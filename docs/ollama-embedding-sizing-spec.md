@@ -130,10 +130,15 @@ trimmed tail is largely repeated at the head of the next chunk.
 batches** rather than one request per chunk. `/api/embed` accepts an array
 `input` and returns one embedding per input, in order.
 
-- `batchTextsByPayload` groups consecutive chunks so each batch's combined
-  UTF-8 size stays within **`BATCH_PAYLOAD_BUDGET_BYTES = 8192`** (the same
-  transport-safe envelope as the single-request guard). An over-budget chunk
-  goes in its own batch; `truncate` handles its size server-side.
+- `batchTextsByPayload` groups consecutive chunks so each batch's
+  `/api/embed` request body (the JSON `{model, input, truncate}` as sent, with
+  quotes, escapes and commas) stays within
+  **`BATCH_PAYLOAD_BUDGET_BYTES = 8192`** bytes. This is the same envelope,
+  measured the same way, as the single-request guard in `detectMaxTokens`.
+  Summing only the texts' UTF-8 bytes undercounts: a chunk with a table or
+  code has many quotes, backslashes and newlines that JSON escapes, so such a
+  batch's body went past 8192. An over-budget chunk goes in its own batch;
+  `truncate` handles its size server-side.
 - `OllamaClient.generateEmbeddings` sends the batch and **validates that the
   embedding count equals the input count** — `NoteIndexingService` maps
   embeddings back to chunks by array index, so a short response would silently
