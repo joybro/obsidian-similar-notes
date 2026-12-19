@@ -36,6 +36,7 @@ Success:
 ```
 
 - `version`: contract version (currently `1`). Bumped if the payload shape changes, so an agent can branch on it.
+- `title`: the result note's file name without `.md`. The Title property setting (which renames rows in the panel and search) does not change it.
 - `score`: higher = more similar. No fixed scale; compare within a single export.
 - `excerpt`: chunk from the matched note that scored highest.
 - `linked`: `true` if the active note already links to this result (an existing `[[wikilink]]`), `false` otherwise. Results are not filtered by link status — both linked and unlinked matches appear, sorted by `score`.

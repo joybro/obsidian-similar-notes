@@ -61,7 +61,9 @@ export class ExportActiveNoteSimilarNotesCommand implements Command {
                 await this.similarNoteCoordinator.getSimilarNotes(file);
             const results = entries.map((entry) => ({
                 path: entry.file.path,
-                title: entry.title,
+                // The file name, not the row title: the Title property
+                // setting only renames rows a reader sees (title-property spec §4).
+                title: entry.file.basename,
                 score: entry.similarity,
                 excerpt: entry.preview,
                 linked: entry.isLinked,

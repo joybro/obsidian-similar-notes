@@ -37,6 +37,9 @@ the file stays identifiable.
 
 Out of scope: the `[[` semantic link suggestions and inserted link text keep
 using file names, since the link target is the file.
+The agent export (`docs/agent-export.md`) also keeps the file name in `title`:
+an agent pairs it with `path`, and a display setting must not change the
+export contract.
 
 ## 5. Freshness
 

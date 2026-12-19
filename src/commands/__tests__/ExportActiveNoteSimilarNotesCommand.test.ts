@@ -113,8 +113,8 @@ describe("ExportActiveNoteSimilarNotesCommand — agent-export JSON contract (do
     test("results map coordinator entries to { path, title, score, excerpt, linked }", async () => {
         const file = { path: "Notes/Source.md", extension: "md" };
         const entries = [
-            { file: { path: "A.md" }, title: "A", similarity: 0.9, preview: "chunk-a", isLinked: true },
-            { file: { path: "B.md" }, title: "B", similarity: 0.5, preview: "chunk-b", isLinked: false },
+            { file: { path: "A.md", basename: "A" }, title: "A", similarity: 0.9, preview: "chunk-a", isLinked: true },
+            { file: { path: "B.md", basename: "B" }, title: "B", similarity: 0.5, preview: "chunk-b", isLinked: false },
         ];
         const coord = makeCoordinator(async () => entries);
 
@@ -283,6 +283,71 @@ describe("ExportActiveNoteSimilarNotesCommand — agent-export JSON contract (do
         expect(payload.ok).toBe(true);
         expect(payload.results).toEqual([
             { path: "Notes/Weak.md", title: "Weak", score: 0.3, excerpt: "weak match", linked: false },
+        ]);
+    });
+    test("the Title property setting does not rename export results: title stays the file name (title-property spec §4)", async () => {
+        // The setting changes what a reader sees in the panel and search
+        // modal. An agent pairs each result's title with its file, so the
+        // export keeps the file name whatever the display setting is.
+        const file = {
+            path: "Notes/Source.md",
+            basename: "Source",
+            extension: "md",
+            stat: { mtime: 1, ctime: 1, size: 1 },
+        } as unknown as TFile;
+        const target = {
+            path: "Zettel/202412150931.md",
+            basename: "202412150931",
+            extension: "md",
+        } as unknown as TFile;
+        const settings = {
+            modelProvider: "ollama",
+            includeFrontmatter: false,
+            showSourceChunk: false,
+            excludeRegexPatterns: [],
+            sidebarResultCount: 10,
+            bottomResultCount: 5,
+            minSimilarityThreshold: 0,
+            titleProperty: "title",
+        };
+        const coord = new SimilarNoteCoordinator(
+            { getFileByPath: (p: string) => (p === target.path ? target : null) } as unknown as Vault,
+            {
+                findByFile: async () => ({
+                    path: file.path,
+                    title: "Source",
+                    content: "some text",
+                    links: [],
+                }),
+            } as unknown as NoteRepository,
+            {
+                findSimilarNotesWithStatus: async () => ({
+                    notes: [{
+                        path: target.path,
+                        title: "202412150931",
+                        similarity: 0.7,
+                        similarChunk: "match",
+                        sourceChunk: "",
+                        isLinked: false,
+                    }],
+                    status: "ok",
+                }),
+            } as unknown as SimilarNoteFinder,
+            {
+                get: () => settings,
+                getNewSettingsObservable: () => new Subject(),
+            } as unknown as SettingsService,
+            () => false,
+            // The panel's row title resolver with a `title:` property set.
+            () => "A readable title"
+        );
+
+        await runCommand(makeApp(fs, file), coord);
+
+        const payload = readPayload(fs);
+        expect(payload.ok).toBe(true);
+        expect(payload.results).toEqual([
+            { path: "Zettel/202412150931.md", title: "202412150931", score: 0.7, excerpt: "match", linked: false },
         ]);
     });
 });
