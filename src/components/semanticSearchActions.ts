@@ -1,5 +1,5 @@
 import type { App } from "obsidian";
-import { TFile } from "obsidian";
+import { Notice, TFile } from "obsidian";
 import { logRejection } from "@/utils/logRejection";
 import { getTargetMarkdownView } from "@/utils/viewUtils";
 
@@ -16,7 +16,8 @@ export function sanitizeFileName(raw: string): string {
 /**
  * Create a note whose title is the (sanitized) search query, in Obsidian's
  * configured default new-note location, and open it. Returns false (no-op) for
- * an empty query; opens the existing note instead of duplicating on a name clash.
+ * an empty query or when the note cannot be created (a Notice says why); opens
+ * the existing note instead of duplicating on a name clash.
  *
  * NOTE: `getNewFileParent` / `vault.create` signatures verified against the
  * Obsidian API; if a future API change breaks this, re-check the docs.
@@ -36,7 +37,15 @@ export async function createNoteFromQuery(app: App, query: string): Promise<bool
         return true;
     }
 
-    await app.vault.create(targetPath, "");
+    try {
+        await app.vault.create(targetPath, "");
+    } catch (error) {
+        // The caller fires this without awaiting; a rejection here would be
+        // silent. Say why and return false so the modal keeps the query.
+        const reason = error instanceof Error ? error.message : String(error);
+        new Notice(`Similar Notes: could not create ${baseName}.md: ${reason}`);
+        return false;
+    }
     logRejection(app.workspace.openLinkText(targetPath, sourcePath, false), "open note");
     return true;
 }

@@ -13,7 +13,7 @@ vi.mock("obsidian", () => ({
     },
 }));
 
-import { MarkdownView, TFile } from "obsidian";
+import { MarkdownView, Notice, TFile } from "obsidian";
 import {
     sanitizeFileName,
     createNoteFromQuery,
@@ -56,6 +56,29 @@ function makeApp(overrides = {}) {
 }
 
 describe("createNoteFromQuery (spec item 2)", () => {
+    it("says why when the note cannot be created and keeps the modal open", async () => {
+        const app = makeApp({
+            vault: {
+                getAbstractFileByPath: vi.fn(() => null),
+                create: vi.fn(async () => {
+                    throw new Error("ENAMETOOLONG: name too long");
+                }),
+            },
+        });
+        vi.mocked(Notice).mockClear();
+
+        const created = await createNoteFromQuery(app, "a long query");
+
+        expect(created).toBe(false);
+        expect(vi.mocked(Notice)).toHaveBeenCalledWith(
+            "Similar Notes: could not create a long query.md: ENAMETOOLONG: name too long"
+        );
+        expect(
+            (app as { workspace: { openLinkText: ReturnType<typeof vi.fn> } }).workspace
+                .openLinkText
+        ).not.toHaveBeenCalled();
+    });
+
     it("creates a note named after the sanitized query in the default new-note folder and opens it", async () => {
         const app = makeApp();
         const created = await createNoteFromQuery(app, "my new idea");
