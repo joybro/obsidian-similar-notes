@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.10.1] - 2026-12-19
+
+### Changed
+
+-   **The built-in model runs on a newer Transformers.js**: the built-in embedding model now runs on Transformers.js 4.3.2 (was 3.8.1), which also removes two dependencies with known security advisories (sharp and tar) from the plugin's dependency tree. Results should be the same as before. If the built-in model fails to load, or results look different from 1.10.0, please open an issue.
+
 ## [1.10.0] - 2026-12-19
 
 ### Changed
