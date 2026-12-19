@@ -10,7 +10,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
--   **Creating a note from the semantic search query no longer makes a second empty note**: when new notes go to the vault's top folder, Shift+Enter created the note and then opened a second, empty note named "<query> 1". It now creates one note and opens it.
+-   **Creating a note from the semantic search query no longer makes a second empty note**: when new notes go to the vault's top folder, Shift+Enter created the note and then opened a second, empty note named "<query> 1". If a note with that name was already there, Shift+Enter did nothing. It now creates one note and opens it, or opens the existing note.
 
 -   **Semantic search says why a note from the query could not be created**: when the file system refused the name (for example a query too long for a file name), Shift+Enter did nothing and showed no message. It now shows a notice with the reason and keeps the search open so you can shorten the query.
 
