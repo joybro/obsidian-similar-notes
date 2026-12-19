@@ -6,6 +6,20 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+-   **Gemini's "free tier is not available" error no longer points to Ollama**: when Gemini refused to load the model because its free tier was unavailable in your country or for your project, the notice pointed to a missing Ollama model. The notice now gives the HTTP 400 status and points to Settings for the country error, or asks you to check your API key permissions for the project error.
+
+-   **A Gemini permission error that names the model no longer says the model is missing**: when Gemini refused access with a message naming the model (for example "Permission denied for models/gemini-embedding-001"), the "Failed to load Gemini model" notice said "Model not found - check if the model ID is correct". It now says "Permission denied - check your API key permissions", as it already did for permission errors that do not name the model. A model that is really not found still gets the model notice.
+
+-   **A Gemini request that times out no longer says the model is missing**: when the Gemini server did not answer the model's test request within 5 minutes, the "Failed to load Gemini model" notice said "Model not found - check if the model ID is correct", because the request address names the model. It now says "Check the model in Settings.", like a timeout with the other providers.
+
+-   **Clearing a custom model's Max tokens removes the limit**: for a custom model on an OpenAI-compatible server, emptying the "Max tokens" field and pressing Apply Changes saved the previous limit again (for example 256), so the field showed it again after the plugin reloaded. An empty field now removes the saved limit, and the default limit of 8191 tokens applies.
+
+-   **Max tokens ignores 0 and negative numbers**: in the OpenAI / Compatible settings, a custom model's "Max tokens" of 0 or below is no usable limit. Typing one now keeps the saved limit and leaves "Apply Changes" off, the same as text that is not a number. Empty still clears the limit.
+
+-   **Model settings show a value saved outside the tab**: after "Yes, disable GPU" in the GPU error dialog, the model settings now show GPU acceleration off and leave "Load & Apply" disabled. Fields you have edited but not applied keep your edit.
+
+-   **Leaving the settings tab drops unapplied model edits**: closing the settings or opening another settings tab now discards a model setting you edited but did not apply, so reopening the tab shows the settings in use with "Apply Changes" off. Cancelling the confirm dialog still keeps your edit in the field.
+
 -   **Semantic search discards a late answer from a replaced model**: when an embedding model was changed while a search request was still in flight, the old model’s answer could be sent to the new index with a different vector size. The pending search now stops before querying the new index, and subsequent searches use the new model.
 
 -   **Turning the plugin off or updating it while it starts no longer leaves an old copy running**: if Similar Notes was turned off within a moment of being turned on, its status bar item, sidebar view and commands stayed after it was off. If it was updated in that moment, a second status bar item and an "existing view type" error appeared. The copy that was turned off now releases what it built.
@@ -24,7 +38,7 @@ All notable changes to this project will be documented in this file.
 
 -   **The export command reports a failure when it cannot embed the note**: running "Export similar notes for active note" on a note that was not indexed yet, while the embedding model failed (for example, the server was down), wrote `"ok": true` with an empty `results` list and showed "Similar notes exported", which reads as "no similar notes". It now writes `"ok": false` with `"code": "SEARCH_FAILED"`.
 
-## [1.10.0] - 2026-12-13
+## [1.10.0] - 2026-12-19
 
 ### Changed
 
@@ -49,23 +63,9 @@ All notable changes to this project will be documented in this file.
 
 -   **A note that keeps failing after an edit is not retried on every launch**: when an indexed note's later edit failed three times, it was counted as errored but indexed again at every Obsidian start, failing the same way each time. Like a note that never indexed, it now waits until it is edited again or "Retry errored notes" is run, and keeps its earlier search results in the meantime.
 
--   **Gemini's "free tier is not available" error no longer points to Ollama**: when Gemini refused to load the model because its free tier was unavailable in your country or for your project, the notice pointed to a missing Ollama model. The notice now gives the HTTP 400 status and points to Settings for the country error, or asks you to check your API key permissions for the project error.
-
--   **A Gemini permission error that names the model no longer says the model is missing**: when Gemini refused access with a message naming the model (for example "Permission denied for models/gemini-embedding-001"), the "Failed to load Gemini model" notice said "Model not found - check if the model ID is correct". It now says "Permission denied - check your API key permissions", as it already did for permission errors that do not name the model. A model that is really not found still gets the model notice.
-
--   **A Gemini request that times out no longer says the model is missing**: when the Gemini server did not answer the model's test request within 5 minutes, the "Failed to load Gemini model" notice said "Model not found - check if the model ID is correct", because the request address names the model. It now says "Check the model in Settings.", like a timeout with the other providers.
-
 -   **A note is no longer marked indexed when the embedding server answers with the wrong vectors**: when an OpenAI-compatible or Gemini server answered a note with fewer vectors than sections, or with vectors of a different size than the loaded model (for example another model now served under the same name), the note's sections were dropped without a notice or an errored entry, so the note looked indexed but never appeared in similar notes. Such a note now fails like any other indexing error: it shows the "Failed to process '<note>': Check the model in Settings." notice, is retried, and is counted as errored if it keeps failing.
 
 -   **Apply Changes with the same model now uses the new server URL**: with an OpenAI-compatible server already loaded, applying only a new server URL reindexed every note through the previous server. Applying a new server URL, API key or max tokens for the same model (OpenAI-compatible, Ollama or Gemini) now reconnects with them before the reindex.
-
--   **Clearing a custom model's Max tokens removes the limit**: for a custom model on an OpenAI-compatible server, emptying the "Max tokens" field and pressing Apply Changes saved the previous limit again (for example 256), so the field showed it again after the plugin reloaded. An empty field now removes the saved limit, and the default limit of 8191 tokens applies.
-
--   **Max tokens ignores 0 and negative numbers**: in the OpenAI / Compatible settings, a custom model's "Max tokens" of 0 or below is no usable limit. Typing one now keeps the saved limit and leaves "Apply Changes" off, the same as text that is not a number. Empty still clears the limit.
-
--   **Model settings show a value saved outside the tab**: after "Yes, disable GPU" in the GPU error dialog, the model settings now show GPU acceleration off and leave "Load & Apply" disabled. Fields you have edited but not applied keep your edit.
-
--   **Leaving the settings tab drops unapplied model edits**: closing the settings or opening another settings tab now discards a model setting you edited but did not apply, so reopening the tab shows the settings in use with "Apply Changes" off. Cancelling the confirm dialog still keeps your edit in the field.
 
 -   **Indexing no longer stops after a model change that failed to load**: switching to a model with a different vector size while it could not be loaded (for example the server was not running), and then loading it on the next start, left the index empty with no notice, and no note was sent to the new model. The plugin now discards the old index on that start and indexes every note with the new model.
 
