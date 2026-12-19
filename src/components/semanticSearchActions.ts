@@ -28,7 +28,11 @@ export async function createNoteFromQuery(app: App, query: string): Promise<bool
 
     const sourcePath = app.workspace.getActiveFile()?.path ?? "";
     const parent = app.fileManager.getNewFileParent(sourcePath);
-    const folderPrefix = parent?.path ? `${parent.path}/` : "";
+    // The vault root folder's path is "/": prefixing it would give "//name.md",
+    // which vault.create normalizes but openLinkText and getAbstractFileByPath
+    // do not find, so Obsidian created and opened a second empty "name 1.md".
+    const folderPath = parent?.path && parent.path !== "/" ? parent.path : "";
+    const folderPrefix = folderPath ? `${folderPath}/` : "";
     const targetPath = `${folderPrefix}${baseName}.md`;
 
     const existing = app.vault.getAbstractFileByPath(targetPath);

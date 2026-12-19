@@ -93,6 +93,45 @@ describe("createNoteFromQuery (spec item 2)", () => {
         ).toHaveBeenCalledWith("Notes/my new idea.md", "src.md", false);
     });
 
+    it("creates and opens the note at the vault root when the new-note folder is the root", async () => {
+        // Obsidian's root folder has path "/": a "//name.md" path is created as
+        // "name.md" but cannot be opened by that link, so Obsidian made a second
+        // empty "name 1.md" and opened it instead.
+        const app = makeApp({
+            fileManager: { getNewFileParent: vi.fn(() => ({ path: "/" })) },
+        });
+        const created = await createNoteFromQuery(app, "my new idea");
+
+        expect(created).toBe(true);
+        expect(
+            (app as { vault: { create: ReturnType<typeof vi.fn> } }).vault.create
+        ).toHaveBeenCalledWith("my new idea.md", "");
+        expect(
+            (app as { workspace: { openLinkText: ReturnType<typeof vi.fn> } }).workspace
+                .openLinkText
+        ).toHaveBeenCalledWith("my new idea.md", "src.md", false);
+    });
+
+    it("opens an existing note at the vault root instead of failing on the clash", async () => {
+        const getAbstractFileByPath = vi.fn((p: string) =>
+            p === "dup.md" ? new TFile("dup.md") : null
+        );
+        const app = makeApp({
+            vault: { getAbstractFileByPath, create: vi.fn() },
+            fileManager: { getNewFileParent: vi.fn(() => ({ path: "/" })) },
+        });
+        const created = await createNoteFromQuery(app, "dup");
+
+        expect(created).toBe(true);
+        expect(
+            (app as { vault: { create: ReturnType<typeof vi.fn> } }).vault.create
+        ).not.toHaveBeenCalled();
+        expect(
+            (app as { workspace: { openLinkText: ReturnType<typeof vi.fn> } }).workspace
+                .openLinkText
+        ).toHaveBeenCalledWith("dup.md", "src.md", false);
+    });
+
     it("is a no-op for an empty/illegal-only query", async () => {
         const app = makeApp();
         const created = await createNoteFromQuery(app, "   ");

@@ -10,6 +10,10 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+-   **Creating a note from the semantic search query no longer makes a second empty note**: when new notes go to the vault's top folder, Shift+Enter created the note and then opened a second, empty note named "<query> 1". It now creates one note and opens it.
+
+-   **Semantic search says why a note from the query could not be created**: when the file system refused the name (for example a query too long for a file name), Shift+Enter did nothing and showed no message. It now shows a notice with the reason and keeps the search open so you can shorten the query.
+
 -   **Gemini's "free tier is not available" error no longer points to Ollama**: when Gemini refused to load the model because its free tier was unavailable in your country or for your project, the notice pointed to a missing Ollama model. The notice now gives the HTTP 400 status and points to Settings for the country error, or asks you to check your API key permissions for the project error.
 
 -   **A Gemini permission error that names the model no longer says the model is missing**: when Gemini refused access with a message naming the model (for example "Permission denied for models/gemini-embedding-001"), the "Failed to load Gemini model" notice said "Model not found - check if the model ID is correct". It now says "Permission denied - check your API key permissions", as it already did for permission errors that do not name the model. A model that is really not found still gets the model notice.
