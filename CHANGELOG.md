@@ -10,7 +10,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
--   **Reindex all works after the model failed to load at start**: when the model could not be loaded at start (for example Ollama was not running yet), starting the provider and running "Reindex all notes" showed "Reindexing all notes..." and then nothing: no notes were indexed and the panel kept saying it couldn't load the model. Reindex all now loads the model again and rebuilds the index.
+-   **Reindex all works after the model failed to load at start**: when the model could not be loaded at start (for example Ollama was not running yet), starting the provider and running "Reindex all notes" showed "Reindexing all notes..." and then nothing: no notes were indexed and the panel kept saying it couldn't load the model. Reindex all now loads the model again and rebuilds the index. If the model still cannot be loaded, only the load failure notice appears, without "Reindexing started".
 
 -   **The similar notes panel shows at the bottom of notes in the reading view**: the panel disappeared when you switched a note to the reading view, and a note opened in the reading view had no panel at all. It now shows at the bottom of the note in both the reading view and the editing view.
 

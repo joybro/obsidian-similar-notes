@@ -142,7 +142,7 @@ describe("reindex while the model is loading", () => {
         finishLoad();
         await startup;
 
-        await expect(reindex).resolves.toBeUndefined();
+        await expect(reindex).resolves.toBe(true);
         // The reindex opens a fresh index and queues every note, after the
         // startup load has opened the existing one.
         expect(calls.indexOf("repo:fresh")).toBeGreaterThan(calls.indexOf("repo:load"));
@@ -162,7 +162,7 @@ describe("reindex while the model is loading", () => {
 
         finishLoad();
         await reload;
-        await expect(reindex).resolves.toBeUndefined();
+        await expect(reindex).resolves.toBe(true);
         expect(panelStates.at(-1)).toBeNull();
     });
 

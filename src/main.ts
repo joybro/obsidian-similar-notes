@@ -427,8 +427,9 @@ export default class MainPlugin extends Plugin {
         await this.noteChangeQueue.retryErrored();
     }
 
-    // Handle reindexing of notes
-    async reindexNotes(): Promise<void> {
+    // Handle reindexing of notes. False when the model failed to load again
+    // (provider still down): nothing was queued, so there is no reindex to report.
+    async reindexNotes(): Promise<boolean> {
         // It needs the loaded model; run during a load it would throw and end
         // the panel's waiting line early.
         await this.modelLoadGate.settled();
@@ -437,6 +438,7 @@ export default class MainPlugin extends Plugin {
         await this.erroredNoteStore.clear();
         // After a failed load (provider down at start) the model loads again first.
         await this.init(this.settingsService.get().modelId, false, this.modelLoadGate.needsModelLoad());
+        return !this.modelLoadGate.needsModelLoad();
     }
 
     // Apply current exclusion patterns to synchronize index with current patterns

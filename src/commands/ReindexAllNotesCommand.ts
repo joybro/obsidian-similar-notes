@@ -15,8 +15,11 @@ export class ReindexAllNotesCommand implements Command {
             name: this.name,
             callback: async () => {
                 new ObsidianNotice("Reindexing all notes...");
-                await this.mainPlugin.reindexNotes();
-                new ObsidianNotice("Reindexing started. Check status bar for progress.");
+                // When the model failed to load again, its failure notice says why;
+                // "started" would contradict it.
+                if (await this.mainPlugin.reindexNotes()) {
+                    new ObsidianNotice("Reindexing started. Check status bar for progress.");
+                }
             },
         });
     }

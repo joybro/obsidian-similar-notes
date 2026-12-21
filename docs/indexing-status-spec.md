@@ -105,6 +105,9 @@ rules:
 - **Reindex all:** clear ErroredNoteStore alongside the mtime store.
   After a failed model load it loads the model again before queueing every
   note (panel-empty-states spec, "Model load").
+  If that load fails again (the provider is still down), nothing is queued
+  and the command shows only the load failure notice, not "Reindexing
+  started".
 
 ### Retry triggers (does it only retry on the button?)
 

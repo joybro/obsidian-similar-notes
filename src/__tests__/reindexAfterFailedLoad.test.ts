@@ -81,11 +81,21 @@ test("Reindex all after a failed model load loads the model and queues every not
     await plugin.init("m", true, false);
     expect(calls).not.toContain("startLoop");
 
+    // Reindex while Ollama is still down: the load fails again and the
+    // command must not report a reindex that never started.
+    expect(await plugin.reindexNotes()).toBe(false);
+    expect(calls).not.toContain("enqueueAll");
+
     reachable = true;
     let reindexError: unknown = null;
-    await plugin.reindexNotes().catch((e: unknown) => (reindexError = e));
+    let started: boolean | null = null;
+    await plugin
+        .reindexNotes()
+        .then((r) => (started = r))
+        .catch((e: unknown) => (reindexError = e));
 
     expect(String(reindexError)).toBe("null");
+    expect(started).toBe(true);
     expect(calls).toContain("enqueueAll");
     expect(calls[calls.length - 1]).toBe("startLoop");
 });
