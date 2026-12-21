@@ -52,6 +52,10 @@ All notable changes to this project will be documented in this file.
 
 -   **The export command reports a failure when it cannot embed the note**: running "Export similar notes for active note" on a note that was not indexed yet, while the embedding model failed (for example, the server was down), wrote `"ok": true` with an empty `results` list and showed "Similar notes exported", which reads as "no similar notes". It now writes `"ok": false` with `"code": "SEARCH_FAILED"`.
 
+-   **Ollama batches stay within the request size limit for notes with tables or code**: a batch of sections was measured by its text alone, so sections with many quotes, backslashes or line breaks (tables, code) made a request larger than the 8 KB limit the plugin keeps to. Batches are now measured as the request that is sent.
+
+-   **Gemini token counting no longer calls a retired model**: the model used to count tokens (`gemini-2.0-flash-lite`) was retired, so every count first sent a request that could only fail, many times per note, before falling back to a local estimate. After the first "not found" answer the plugin now estimates directly.
+
 ## [1.10.0] - 2026-12-19
 
 ### Changed
