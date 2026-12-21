@@ -30,6 +30,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Leaving the settings tab drops unapplied model edits**: closing the settings or opening another settings tab now discards a model setting you edited but did not apply, so reopening the tab shows the settings in use with "Apply Changes" off. Cancelling the confirm dialog still keeps your edit in the field.
 
+-   **The status bar no longer counts errored notes that are gone or excluded**: when a note that had failed to index was deleted while Obsidian was closed, or its folder was excluded afterwards, the status bar menu still said "(1 errored)" and offered "Retry errored", while Settings showed 0 errored files. The menu now counts errored notes the same way as Settings.
+
 -   **Semantic search discards a late answer from a replaced model**: when an embedding model was changed while a search request was still in flight, the old model’s answer could be sent to the new index with a different vector size. The pending search now stops before querying the new index, and subsequent searches use the new model.
 
 -   **Turning the plugin off or updating it while it starts no longer leaves an old copy running**: if Similar Notes was turned off within a moment of being turned on, its status bar item, sidebar view and commands stayed after it was off. If it was updated in that moment, a second status bar item and an "existing view type" error appeared. The copy that was turned off now releases what it built.
