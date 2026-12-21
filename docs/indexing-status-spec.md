@@ -225,6 +225,11 @@ after a folder is newly excluded or a file is deleted.)
   non-clean state so "done" is never implied while notes are errored.
 - "Retry errored" is reachable from the status-bar menu too (parity with the
   existing "Reindex all").
+- The menu's errored count, and whether "Retry errored" is shown, come from
+  the same precedence as the settings stat and list (`computeIndexStatus`):
+  a store entry for a note deleted while the plugin was off, or excluded
+  since it errored, is not counted. Before this the menu read the raw store
+  size and could say `(1 errored)` while settings showed "No errored files".
 
 ### 4.8 Embedding hang→error safeguard
 

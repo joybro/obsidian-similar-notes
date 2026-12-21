@@ -47,7 +47,6 @@ export class StatusBarView {
     private currentState: StatusBarState = "idle";
     private downloadProgress = 100;
     private noteChangeCount = 0;
-    private erroredCount = 0;
 
     private readonly subscriptions = new Subscription();
     private clickHandler?: (evt: MouseEvent) => void;
@@ -110,16 +109,6 @@ export class StatusBarView {
             })
         );
 
-        if (this.config.erroredNoteStore) {
-            this.subscriptions.add(
-                this.config.erroredNoteStore
-                    .getErroredCount$()
-                    .subscribe((count) => {
-                        this.erroredCount = count;
-                        this.updateState();
-                    })
-            );
-        }
     }
 
     private updateState(): void {
@@ -246,8 +235,10 @@ export class StatusBarView {
         const modelId = this.config.modelService.getCurrentModelId();
         const providerType = this.config.modelService.getCurrentProviderType();
 
+        // Same precedence as the settings list (visibleErroredEntries): an
+        // entry for a note deleted or excluded since it errored is not Errored.
         const erroredSuffix =
-            this.erroredCount > 0 ? ` (${this.erroredCount} errored)` : "";
+            status.errored > 0 ? ` (${status.errored} errored)` : "";
         menu.addItem((item) =>
             item
                 .setTitle(
@@ -278,7 +269,7 @@ export class StatusBarView {
                 })
         );
 
-        if (this.erroredCount > 0) {
+        if (status.errored > 0) {
             menu.addItem((item) =>
                 item
                     .setTitle("Retry errored")

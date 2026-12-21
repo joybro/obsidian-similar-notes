@@ -146,6 +146,17 @@ describe("StatusBarView errored count (indexing-status spec §4.7)", () => {
 
     it("shows the errored count in the menu when there are errored notes", async () => {
         const { config, statusBarItem, erroredCount$ } = createConfig();
+        const files = ["a.md", "b.md"].map((path) => ({ path }));
+        (
+            config.app as unknown as {
+                vault: { getMarkdownFiles: () => { path: string }[] };
+            }
+        ).vault.getMarkdownFiles = () => files;
+        (
+            config.erroredNoteStore as unknown as {
+                getAllPaths: () => string[];
+            }
+        ).getAllPaths = () => ["a.md", "b.md"];
         const view = new StatusBarView(config);
         erroredCount$.next(2);
 
@@ -158,6 +169,44 @@ describe("StatusBarView errored count (indexing-status spec §4.7)", () => {
         await vi.waitFor(() => {
             expect(capturedTitles.some((t) => /\(2 errored\)/.test(t))).toBe(true);
         });
+
+        view.dispose();
+    });
+    it("leaves out errored entries of deleted or excluded notes, like the settings list", async () => {
+        const { config, statusBarItem, erroredCount$ } = createConfig();
+        const files = ["a.md", "Private/c.md"].map((path) => ({ path }));
+        (
+            config.app as unknown as {
+                vault: { getMarkdownFiles: () => { path: string }[] };
+            }
+        ).vault.getMarkdownFiles = () => files;
+        (
+            config.indexedNotesMTimeStore as unknown as {
+                getAllPaths: () => string[];
+            }
+        ).getAllPaths = () => ["a.md"];
+        // One entry for a note excluded after it errored, one for a note
+        // deleted while the plugin was off: neither is Errored any more.
+        (
+            config.erroredNoteStore as unknown as {
+                getAllPaths: () => string[];
+            }
+        ).getAllPaths = () => ["Private/c.md", "gone.md"];
+        (
+            config as unknown as { isExcluded: (p: string) => boolean }
+        ).isExcluded = (p) => p.startsWith("Private/");
+        const view = new StatusBarView(config);
+        erroredCount$.next(2);
+
+        const handler = statusBarItem.addEventListener.mock.calls[0][1] as (
+            evt: MouseEvent
+        ) => void;
+        handler({} as MouseEvent);
+
+        await vi.waitFor(() => {
+            expect(capturedTitles).toContain("Indexed: 1/1 notes (0 chunks)");
+        });
+        expect(capturedTitles.some((t) => /errored/i.test(t))).toBe(false);
 
         view.dispose();
     });
