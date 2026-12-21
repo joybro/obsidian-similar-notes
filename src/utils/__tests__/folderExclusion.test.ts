@@ -50,6 +50,12 @@ describe("folderExclusion", () => {
             expect(shouldExcludeFile("Archive 2023/note.md", patterns)).toBe(false);
         });
 
+        test("keeps already escaped parentheses working", () => {
+            const patterns = ["Archive \\(2023\\)/"];
+            expect(shouldExcludeFile("Archive (2023)/note.md", patterns)).toBe(true);
+            expect(shouldExcludeFile("Archive 2023/note.md", patterns)).toBe(false);
+        });
+
         test("keeps extglob groups working", () => {
             const patterns = ["**/*.@(excalidraw|canvas).md"];
             expect(shouldExcludeFile("a/b.excalidraw.md", patterns)).toBe(true);
