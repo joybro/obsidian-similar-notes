@@ -88,7 +88,7 @@ from an event during initialization keep it (no duplicate panel).
 ## 5. The bottom panel follows the note's backlinks between modes
 
 The bottom panel sits right before Obsidian's own "Linked mentions" block
-(the `.embedded-backlinks` element that "Backlinks in document" adds), in
+(the `.embedded-backlinks` element of the note view), in
 the editing view and in the reading view alike.
 
 Obsidian keeps one backlinks element per note and moves it when the note
@@ -107,8 +107,10 @@ The panel therefore:
 - watches both places and moves itself right before the backlinks whenever
   Obsidian moves them, so it shows in whichever mode the note is in.
 
-A note with no backlinks element (the Backlinks core plugin or "Backlinks in
-document" turned off) still gets no bottom panel; the sidebar is unchanged.
+Obsidian 1.15.1 keeps that element in every markdown view even when the
+Backlinks core plugin is off or "Backlinks in document" is off (the element
+stays, empty or hidden), so the panel shows in those vaults too. A view with no backlinks
+element at all gets no bottom panel; the sidebar is unchanged.
 
 ## 6. Verification
 

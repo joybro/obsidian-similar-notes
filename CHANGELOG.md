@@ -10,7 +10,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
--   **The similar notes panel shows at the bottom of notes in the reading view**: with "Backlinks in document" on, the panel above Linked mentions disappeared when you switched a note to the reading view, and a note opened in the reading view had no panel at all. It now shows above Linked mentions in both the reading view and the editing view.
+-   **The similar notes panel shows at the bottom of notes in the reading view**: the panel disappeared when you switched a note to the reading view, and a note opened in the reading view had no panel at all. It now shows at the bottom of the note in both the reading view and the editing view.
 
 -   **Path exclusion patterns with parentheses exclude the folder**: a pattern such as `Archive (2023)/` excluded nothing, so notes in that folder were still indexed and shown. Parentheses in a path pattern are now matched as written. Glob groups such as `@(a|b)` keep working.
 
