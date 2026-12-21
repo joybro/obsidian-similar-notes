@@ -58,6 +58,17 @@ export class PluginSettingTab {
     }
 }
 
+// Base class for views the plugin owns (NoteBottomView). Subclasses
+// override unload(); the real lifecycle helpers are not needed here.
+export class Component {
+    load(): void {
+        // Mock implementation
+    }
+    unload(): void {
+        // Mock implementation
+    }
+}
+
 export class MarkdownView {
     file: unknown = null;
     leaf: unknown = null;
