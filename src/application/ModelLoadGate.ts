@@ -55,6 +55,9 @@ export class ModelLoadGate {
     // still running in the unloaded instance does not open the index or
     // restart the indexing loop (Obsidian does not wait for it).
     private closed = false;
+    // Set when the newest load failed (no model loaded); cleared when the
+    // next load begins.
+    private lastFailed = false;
 
     constructor(
         private readonly panel: WaitingPanel,
@@ -68,6 +71,7 @@ export class ModelLoadGate {
     begin(): number {
         this.reset();
         this.retry = null;
+        this.lastFailed = false;
         this.loading = true;
         if (!this.loadEnded) {
             let resolve: () => void = () => {};
@@ -149,6 +153,7 @@ export class ModelLoadGate {
         if (!this.isCurrent(load)) {
             return;
         }
+        this.lastFailed = true;
         // No API key: nothing failed, the panel asks for the key. Applying
         // the key in Settings starts the next load, so there is no retry.
         if (error instanceof MissingApiKeyError) {
@@ -168,6 +173,14 @@ export class ModelLoadGate {
      */
     settled(): Promise<void> {
         return this.loadEnded?.promise ?? Promise.resolve();
+    }
+
+    /**
+     * Whether the newest load failed, so no model is loaded. A reindex then
+     * loads the model again first instead of failing on the missing model.
+     */
+    needsModelLoad(): boolean {
+        return this.lastFailed;
     }
 
     /** A note was opened: start a failed download again (see fail). */

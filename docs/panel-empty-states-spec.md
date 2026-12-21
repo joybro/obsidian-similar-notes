@@ -65,7 +65,10 @@ already open is put on the waiting line the same way (the views only take
 states addressed to their own note), before the model load begins. A reindex
 (command or settings button) asked for during a load starts after the load
 ends: it needs the loaded model, and run earlier it would fail and end the
-waiting line while the model is still downloading. A load that a newer one
+waiting line while the model is still downloading. A reindex asked for after
+the load failed (the provider was down at start) loads the model again first,
+so it begins a new load on the waiting line instead of failing on the missing
+model. A load that a newer one
 replaced (the model was changed while it ran) neither ends nor fails the
 waiting line and does not open the index: when it ends late, whether it
 worked or gave up (a provider request time limit), the newer load alone

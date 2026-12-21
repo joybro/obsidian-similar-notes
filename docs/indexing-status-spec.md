@@ -103,6 +103,8 @@ rules:
   ErroredNoteStore immediately → Pending. (Guarantees no file is both Errored
   and Pending.)
 - **Reindex all:** clear ErroredNoteStore alongside the mtime store.
+  After a failed model load it loads the model again before queueing every
+  note (panel-empty-states spec, "Model load").
 
 ### Retry triggers (does it only retry on the button?)
 

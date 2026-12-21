@@ -435,7 +435,8 @@ export default class MainPlugin extends Plugin {
         // Clear the mTime store to ensure all notes are reindexed
         await this.indexedNotesMTimeStore.clear();
         await this.erroredNoteStore.clear();
-        await this.init(this.settingsService.get().modelId, false, false);
+        // After a failed load (provider down at start) the model loads again first.
+        await this.init(this.settingsService.get().modelId, false, this.modelLoadGate.needsModelLoad());
     }
 
     // Apply current exclusion patterns to synchronize index with current patterns
