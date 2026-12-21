@@ -144,7 +144,7 @@ describe("StatusBarView errored count (indexing-status spec §4.7)", () => {
         capturedTitles.length = 0;
     });
 
-    it("shows the errored count in the menu when there are errored notes", async () => {
+    it("shows the errored count and retry action when there are errored notes", async () => {
         const { config, statusBarItem, erroredCount$ } = createConfig();
         const files = ["a.md", "b.md"].map((path) => ({ path }));
         (
@@ -168,6 +168,7 @@ describe("StatusBarView errored count (indexing-status spec §4.7)", () => {
 
         await vi.waitFor(() => {
             expect(capturedTitles.some((t) => /\(2 errored\)/.test(t))).toBe(true);
+            expect(capturedTitles).toContain("Retry errored");
         });
 
         view.dispose();
