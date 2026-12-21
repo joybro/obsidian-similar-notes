@@ -221,8 +221,10 @@ after a folder is newly excluded or a file is deleted.)
 ### 4.7 UI — `StatusBarView.ts`
 
 - The tooltip/menu "Indexed: X/total notes" gains an errored indicator when
-  errored > 0 (e.g. `Indexed: 690/700 (10 errored)`), and the icon reflects a
-  non-clean state so "done" is never implied while notes are errored.
+  errored > 0 (e.g. `Indexed: 690/700 (10 errored)`), so "done" is never
+  implied while notes are errored. As shipped, only the menu carries this:
+  the status bar icon itself does not change for errored notes (it changes
+  for a model error, a download, or a long queue).
 - "Retry errored" is reachable from the status-bar menu too (parity with the
   existing "Reindex all").
 - The menu's errored count, and whether "Retry errored" is shown, come from
