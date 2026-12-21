@@ -2,9 +2,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { BehaviorSubject } from "rxjs";
 
 // Shared sink so tests can inspect the titles rendered into the status-bar menu.
-const { capturedTitles, capturedNotices } = vi.hoisted(() => ({
+const { capturedTitles, capturedNotices, capturedActions } = vi.hoisted(() => ({
     capturedTitles: [] as string[],
     capturedNotices: [] as string[],
+    capturedActions: new Map<string, () => void>(),
 }));
 
 // StatusBarView pulls Menu/Notice/setIcon/setTooltip from obsidian. Provide just
@@ -12,8 +13,10 @@ const { capturedTitles, capturedNotices } = vi.hoisted(() => ({
 vi.mock("obsidian", () => ({
     Menu: class {
         addItem(cb?: (item: unknown) => void) {
+            let title = "";
             const item = {
                 setTitle(t: string) {
+                    title = t;
                     capturedTitles.push(t);
                     return item;
                 },
@@ -23,7 +26,8 @@ vi.mock("obsidian", () => ({
                 setIcon() {
                     return item;
                 },
-                onClick() {
+                onClick(action: () => void) {
+                    capturedActions.set(title, action);
                     return item;
                 },
             };
@@ -67,7 +71,10 @@ function createConfig() {
 
     const config = {
         plugin: { addStatusBarItem: () => statusBarItem },
-        app: { vault: { getMarkdownFiles: () => [] } },
+        app: {
+            vault: { getMarkdownFiles: () => [] },
+            commands: { executeCommandById: vi.fn() },
+        },
         noteChangeCount$,
         getNotifiableChangeCount: () => noteChangeCount$.value,
         downloadProgress$,
@@ -142,6 +149,7 @@ describe("StatusBarView errored count (indexing-status spec §4.7)", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         capturedTitles.length = 0;
+        capturedActions.clear();
     });
 
     it("shows the errored count and retry action when there are errored notes", async () => {
@@ -170,6 +178,12 @@ describe("StatusBarView errored count (indexing-status spec §4.7)", () => {
             expect(capturedTitles.some((t) => /\(2 errored\)/.test(t))).toBe(true);
             expect(capturedTitles).toContain("Retry errored");
         });
+        const retry = capturedActions.get("Retry errored");
+        expect(retry).toBeDefined();
+        retry?.();
+        expect(config.app.commands.executeCommandById).toHaveBeenCalledWith(
+            "similar-notes:retry-errored-notes"
+        );
 
         view.dispose();
     });
