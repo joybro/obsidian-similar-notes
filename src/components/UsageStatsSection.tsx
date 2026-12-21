@@ -47,9 +47,16 @@ export class UsageStatsSection {
      */
     getDefinitionGroup(): SettingRowGroup {
         const { settingsService, onRender } = this.props;
-        const settings = settingsService.get();
-        const stats = settings.usageStats ?? createEmptyStats();
-        const currentPrice = settings.openaiPricePerMillionTokens;
+        // Rows read the settings when drawn, not when the definitions are
+        // built: Obsidian 1.13+ draws the same definitions again when the
+        // tab is reopened, after usage or the price may have changed.
+        const current = () => {
+            const settings = settingsService.get();
+            return {
+                stats: settings.usageStats ?? createEmptyStats(),
+                currentPrice: settings.openaiPricePerMillionTokens,
+            };
+        };
 
         return {
             type: "group",
@@ -58,29 +65,11 @@ export class UsageStatsSection {
                 { name: "Token usage", render: (setting) => {
                     setting.setName("Token usage");
                     this.usageDescElement = setting.descEl;
-
-                    // Set initial description
-                    const todayKey = getTodayKey();
-                    const todayUsage = stats.daily[todayKey] ?? { tokens: 0, requestCount: 0 };
-                    const totalUsage = stats.total;
-
-                    let usageDesc = `Today: ${formatTokens(todayUsage.tokens)} tokens`;
-                    if (currentPrice && currentPrice > 0) {
-                        const todayCost = estimateCost(todayUsage.tokens, currentPrice);
-                        if (todayCost) usageDesc += ` (${todayCost})`;
-                    }
-                    usageDesc += `\nTotal: ${formatTokens(totalUsage.tokens)} tokens`;
-                    if (currentPrice && currentPrice > 0) {
-                        const totalCost = estimateCost(totalUsage.tokens, currentPrice);
-                        if (totalCost) usageDesc += ` (${totalCost})`;
-                    }
-                    if (totalUsage.firstUseDate) {
-                        usageDesc += ` since ${totalUsage.firstUseDate}`;
-                    }
-
-                    setting.setDesc(usageDesc);
+                    const { stats, currentPrice } = current();
+                    this.updateStats(stats, currentPrice);
                 } },
                 { name: "Price per 1M tokens", render: (setting) => {
+                    const { currentPrice } = current();
                     setting
                         .setName("Price per 1M tokens")
                         .setDesc("Enter price to calculate estimated costs")
