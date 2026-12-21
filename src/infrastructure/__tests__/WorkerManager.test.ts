@@ -141,4 +141,19 @@ describe("WorkerManager worker lifecycle (issue #8 — built-in model memory lea
         expect(terminate).toHaveBeenCalledOnce();
     });
 
+    it("refuses a follow-up request bound to a proxy that a newer initialization replaced", async () => {
+        const { FakeWorker } = createFakeWorkerClass();
+        const manager = new WorkerManager<object>("TestWorker");
+        const old = await manager.initialize(FakeWorker as unknown as new () => Worker);
+        const current = await manager.initialize(FakeWorker as unknown as new () => Worker);
+        const task = vi.fn(async (worker: unknown) => worker);
+
+        await expect(manager.run(task, old)).rejects.toBeInstanceOf(ResourceReleasedError);
+        expect(task).not.toHaveBeenCalled();
+
+        await expect(manager.run(task, current)).resolves.toBe(current);
+        expect(task).toHaveBeenCalledOnce();
+        await manager.dispose();
+    });
+
 });
