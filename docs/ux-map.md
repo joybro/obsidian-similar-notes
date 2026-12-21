@@ -60,7 +60,7 @@ Obsidian CLI (`CLAUDE.md` § Manual Verification), and each pair is marked
   - → note-footer (replace): open a result
 
 - screen: sidebar | states: loading, loading-downloading, empty, empty-no-note, ideal, ideal-linked, ideal-expanded, error-model-download, error-model-load, error-search
-  - 무엇을 보여주나: same list as note-footer for the active note, in a right-sidebar leaf (sidebar result count setting), under a toolbar row with two buttons (`docs/sidebar-toolbar-spec.md`)
+  - 무엇을 보여주나: same list as note-footer for the note in the most recently used main-area markdown tab (`docs/sidebar-toolbar-spec.md`), in a right-sidebar leaf (sidebar result count setting), under a toolbar row with two buttons (`docs/sidebar-toolbar-spec.md`)
   - 행동: same as note-footer; Expand all / Collapse all (hidden in empty); Semantic search…
   - error-search: the same failure line and retry path as note-footer.
   - empty-no-note: no note to follow (no markdown editor open, or the main-area tab used last is a canvas, PDF or image): "Open a note and similar notes will appear here."; the previous results are dropped

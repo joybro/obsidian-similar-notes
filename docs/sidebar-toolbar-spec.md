@@ -34,9 +34,11 @@ under a note gets no toolbar.
   from that editor. With no markdown editor there it shows the same notice.
   A note in reading view counts as no editor (same notice): its hidden editor
   would take the link at a cursor the user cannot see.
-- The same rule decides which note the sidebar follows while it has focus:
-  results keep refreshing for the note in the most recently used main-area
-  editor instead of being dropped until you click back into the note.
+- The same most-recent-editor rule decides which note the sidebar follows
+  while it has focus: results keep refreshing for the note in the most
+  recently used main-area editor instead of being dropped until you click
+  back into the note. Here a note in reading view still counts: the sidebar
+  keeps showing its similar notes, since nothing is written into it.
 - "Most recently used" means the one tab used last in the main area, asked
   from Obsidian each time (`workspace.getMostRecentLeaf()`); the plugin keeps
   no memory of its own. So after you close that editor, the sidebar and the
