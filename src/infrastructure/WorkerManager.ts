@@ -29,14 +29,18 @@ export class WorkerManager<T> {
      */
     async initialize(WorkerConstructor: new () => Worker): Promise<Comlink.Remote<T>> {
         // Clean up existing worker if any
-        await this.dispose();
+        this.releaseWorker();
 
         const rawWorker = new WorkerConstructor();
         this.rawWorker = rawWorker;
         // The worker exposes its class, so the wrapped proxy is a remote constructor.
         const WorkerWrapper = Comlink.wrap<new () => T>(rawWorker);
         // Comlink can't resolve Remote<new () => T> for a generic T, so name the result.
-        this.worker = (await new WorkerWrapper()) as Comlink.Remote<T>;
+        const proxy = await this.track(() => new WorkerWrapper()) as Comlink.Remote<T>;
+        if (this.rawWorker !== rawWorker) {
+            throw new ResourceReleasedError(`${this.workerName} was replaced`);
+        }
+        this.worker = proxy;
         
         log.info(`${this.workerName} initialized`, this.worker);
         
@@ -47,12 +51,16 @@ export class WorkerManager<T> {
         // Set log level if the worker supports it
         const worker = this.worker as unknown as { setLogLevel?: (level: log.LogLevelDesc) => Promise<void> };
         if (worker.setLogLevel && typeof worker.setLogLevel === 'function') {
-            await worker.setLogLevel(log.getLevel()).catch((err: unknown) =>
-                log.error(`Failed to set log level on ${this.workerName}`, err)
-            );
+            await this.track(() => worker.setLogLevel!(log.getLevel())).catch((err: unknown) => {
+                if (err instanceof ResourceReleasedError) throw err;
+                log.error(`Failed to set log level on ${this.workerName}`, err);
+            });
         }
 
-        return this.worker;
+        if (this.rawWorker !== rawWorker) {
+            throw new ResourceReleasedError(`${this.workerName} was replaced`);
+        }
+        return proxy;
     }
 
     /**
@@ -69,13 +77,22 @@ export class WorkerManager<T> {
     /**
      * Send a request to the current worker. The returned promise rejects with
      * ResourceReleasedError if the worker is disposed or replaced before it
-     * answers.
+     * answers. An expected proxy binds a follow-up request to the worker
+     * that was initialized for it.
      */
-    run<R>(task: (worker: Comlink.Remote<T>) => Promise<R>): Promise<R> {
+    run<R>(task: (worker: Comlink.Remote<T>) => Promise<R>, expectedWorker?: Comlink.Remote<T>): Promise<R> {
+        if (expectedWorker && this.worker !== expectedWorker) {
+            return Promise.reject(new ResourceReleasedError(`${this.workerName} was replaced`));
+        }
         const worker = this.getWorker();
+        return this.track(() => task(worker));
+    }
+
+    private track<R>(task: () => Promise<R>): Promise<R> {
         return new Promise<R>((resolve, reject) => {
             this.inFlight.add(reject);
-            task(worker)
+            const response = (async () => task())();
+            void response
                 .then(resolve, reject)
                 .finally(() => this.inFlight.delete(reject));
         });
@@ -115,6 +132,10 @@ export class WorkerManager<T> {
      * Dispose the worker and clean up resources
      */
     async dispose(): Promise<void> {
+        this.releaseWorker();
+    }
+
+    private releaseWorker(): void {
         if (!this.worker && !this.rawWorker) {
             return;
         }

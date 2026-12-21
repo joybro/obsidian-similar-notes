@@ -19,6 +19,8 @@ vi.mock("comlink", () => ({
     }),
 }));
 
+import * as Comlink from "comlink";
+import { ResourceReleasedError } from "../IdleResource";
 import { WorkerManager } from "../WorkerManager";
 
 // Minimal fake Worker that records terminate() calls.
@@ -65,4 +67,78 @@ describe("WorkerManager worker lifecycle (issue #8 — built-in model memory lea
         await manager.dispose();
         expect(terminate).toHaveBeenCalledTimes(2);
     });
+
+    it("rejects initialization when the worker is disposed before its constructor replies", async () => {
+        const { FakeWorker, terminate } = createFakeWorkerClass();
+        const manager = new WorkerManager("TestWorker");
+        let constructorStarted!: () => void;
+        const started = new Promise<void>((resolve) => { constructorStarted = resolve; });
+        vi.mocked(Comlink.wrap).mockImplementationOnce(() => {
+            return function WorkerWrapper() {
+                constructorStarted();
+                return new Promise(() => {});
+            } as never;
+        });
+
+        const initialization = manager.initialize(FakeWorker as unknown as new () => Worker);
+        const result = initialization.catch((error: unknown) => error);
+        await started;
+        await manager.dispose();
+
+        expect(terminate).toHaveBeenCalledOnce();
+        const outcome = await Promise.race([
+            result,
+            new Promise((resolve) => setTimeout(() => resolve("still pending"), 30)),
+        ]);
+        expect(outcome).toBeInstanceOf(ResourceReleasedError);
+        expect(manager.isInitialized()).toBe(false);
+    });
+
+    it("keeps the new proxy when the replaced constructor replies late", async () => {
+        const { FakeWorker, terminate } = createFakeWorkerClass();
+        const manager = new WorkerManager("TestWorker");
+        let finishOld!: (proxy: object) => void;
+        const oldReply = new Promise<object>((resolve) => { finishOld = resolve; });
+        vi.mocked(Comlink.wrap).mockImplementationOnce(() => {
+            return function WorkerWrapper() { return oldReply; } as never;
+        });
+        const old = manager.initialize(FakeWorker as unknown as new () => Worker);
+        const rejected = expect(old).rejects.toBeInstanceOf(ResourceReleasedError);
+        const current = await manager.initialize(FakeWorker as unknown as new () => Worker);
+        finishOld({ [releaseProxySymbol]: vi.fn() });
+        await rejected;
+        expect(manager.getWorker()).toBe(current);
+        expect(terminate).toHaveBeenCalledOnce();
+        await manager.dispose();
+        expect(terminate).toHaveBeenCalledTimes(2);
+    });
+
+    it("rejects initialization while the initial log level request is pending", async () => {
+        const { FakeWorker, terminate } = createFakeWorkerClass();
+        const manager = new WorkerManager("TestWorker");
+        let logStarted!: () => void;
+        const started = new Promise<void>((resolve) => { logStarted = resolve; });
+        vi.mocked(Comlink.wrap).mockImplementationOnce(() => {
+            return function WorkerWrapper() {
+                return Promise.resolve({
+                    [releaseProxySymbol]: vi.fn(),
+                    setLogLevel: () => {
+                        logStarted();
+                        return new Promise(() => {});
+                    },
+                });
+            } as never;
+        });
+        const initialization = manager.initialize(FakeWorker as unknown as new () => Worker);
+        const result = initialization.catch((error: unknown) => error);
+        await started;
+        await manager.dispose();
+        const outcome = await Promise.race([
+            result,
+            new Promise((resolve) => setTimeout(() => resolve("still pending"), 30)),
+        ]);
+        expect(outcome).toBeInstanceOf(ResourceReleasedError);
+        expect(terminate).toHaveBeenCalledOnce();
+    });
+
 });

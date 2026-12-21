@@ -26,10 +26,9 @@ export class OramaNoteChunkRepository implements NoteChunkRepository {
     ): Promise<boolean> {
         const worker = await this.workerManager.initialize(InlineWorker);
 
-        return await worker.init(
-            vectorSize,
-            vaultId,
-            loadExistingData
+        return await this.workerManager.run(
+            (current) => current.init(vectorSize, vaultId, loadExistingData),
+            worker
         );
     }
 

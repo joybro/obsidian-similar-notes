@@ -41,6 +41,11 @@ closed (`src/__tests__/unloadDuringModelLoad.test.ts`). With the built-in
 model the unload already makes such a load fail; the guard covers a load
 that still succeeds.
 
+The index worker can also be terminated while its remote constructor, initial
+log-level request or database open is pending. These requests reject with
+`ResourceReleasedError` on disposal or replacement, and a superseded
+initialization cannot install its worker proxy over a newer one.
+
 The services themselves are built after layout ready and the build awaits
 IndexedDB, so it can also end after the unload. The unloaded instance then
 registers no view, status bar item or command, loads no model, and
