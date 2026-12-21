@@ -57,7 +57,7 @@ export function matchesGlobPattern(path: string, pattern: string): boolean {
                 adjustedPattern = pattern + '**';
             }
             
-            matcher = picomatch(adjustedPattern);
+            matcher = picomatch(escapeLiteralParens(adjustedPattern));
             matcherCache.set(pattern, matcher);
         }
         
@@ -67,6 +67,35 @@ export function matchesGlobPattern(path: string, pattern: string): boolean {
         // Return false for invalid patterns
         return false;
     }
+}
+
+/**
+ * Escape parentheses that are not part of an extglob group (`@(…)`, `!(…)`,
+ * `?(…)`, `+(…)`, `*(…)`). In a plain glob a bare `(` is a literal character,
+ * as in folder names like `Archive (2023)/`, but picomatch reads it as a
+ * regex group and would then match `Archive 2023/` instead.
+ */
+function escapeLiteralParens(pattern: string): string {
+    const groups: boolean[] = []; // true = literal paren pair
+    let out = "";
+    for (let i = 0; i < pattern.length; i++) {
+        const ch = pattern[i];
+        if (ch === "\\") {
+            out += ch + (pattern[i + 1] ?? "");
+            i++;
+        } else if (ch === "(") {
+            const prev = i > 0 ? pattern[i - 1] : "";
+            const literal = prev === "" || !"@!?+*".includes(prev);
+            groups.push(literal);
+            out += literal ? "\\(" : "(";
+        } else if (ch === ")") {
+            const literal = groups.length === 0 || groups.pop() === true;
+            out += literal ? "\\)" : ")";
+        } else {
+            out += ch;
+        }
+    }
+    return out;
 }
 
 /**
