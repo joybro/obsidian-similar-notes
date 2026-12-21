@@ -85,7 +85,32 @@ line (panel-empty-states spec, "Model load") and the search for the active
 file runs when the model and the index are ready. Leaves that gained a view
 from an event during initialization keep it (no duplicate panel).
 
-## 5. Verification
+## 5. The bottom panel follows the note's backlinks between modes
+
+The bottom panel sits right before Obsidian's own "Linked mentions" block
+(the `.embedded-backlinks` element that "Backlinks in document" adds), in
+the editing view and in the reading view alike.
+
+Obsidian keeps one backlinks element per note and moves it when the note
+switches modes: in the editing view it lives in the editor (`.cm-sizer`), in
+the reading view in the preview footer (`.mod-footer`, the preview
+renderer's `footer.el`, which is off the page until the reading view is
+drawn). The panel used to be inserted next to the backlinks once, at
+creation, so switching a note to the reading view left the panel behind in
+the hidden editor, and a note opened straight into the reading view got no
+panel at all.
+
+The panel therefore:
+
+- looks for the backlinks element in the view and, when it is not on the
+  page, in the reading view footer;
+- watches both places and moves itself right before the backlinks whenever
+  Obsidian moves them, so it shows in whichever mode the note is in.
+
+A note with no backlinks element (the Backlinks core plugin or "Backlinks in
+document" turned off) still gets no bottom panel; the sidebar is unchanged.
+
+## 6. Verification
 
 - `src/adapter/ollama/__tests__/OllamaClient.test.ts` covers the
   `requestUrl` calls and the error paths.
@@ -95,3 +120,7 @@ from an event during initialization keep it (no duplicate panel).
 - Section 4: `src/application/__tests__/BaseViewManager.test.ts` covers the
   catch-up attach. By hand: with a note open, reload Obsidian and confirm
   the bottom panel and the sidebar show results without switching notes.
+- Section 5: `src/application/__tests__/BottomPanelAnchor.test.ts` covers
+  finding the backlinks in either place and following them across mode
+  switches. By hand: open a note in the reading view and switch it between
+  modes; the panel shows above "Linked mentions" in both.

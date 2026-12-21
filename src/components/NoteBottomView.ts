@@ -3,6 +3,7 @@ import { Component } from "obsidian";
 import * as React from "react";
 import { type Root, createRoot } from "react-dom/client";
 import type { Observable } from "rxjs";
+import type { BottomPanelAnchor } from "@/application/BottomPanelAnchor";
 import NoteBottomViewReact, {
     type NoteBottomViewModel,
 } from "./NoteBottomViewReact";
@@ -10,6 +11,7 @@ import NoteBottomViewReact, {
 export class NoteBottomView extends Component {
     private containerEl: HTMLElement;
     private root: Root;
+    private anchor: BottomPanelAnchor | null = null;
 
     constructor(
         private workspace: Workspace,
@@ -43,7 +45,12 @@ export class NoteBottomView extends Component {
         return this.containerEl;
     }
 
+    public keepAnchored(anchor: BottomPanelAnchor): void {
+        this.anchor = anchor;
+    }
+
     public unload(): void {
+        this.anchor?.disconnect();
         this.root.unmount();
         this.containerEl.remove();
     }

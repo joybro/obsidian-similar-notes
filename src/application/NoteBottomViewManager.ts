@@ -3,6 +3,7 @@ import log from "loglevel";
 import type { App, MarkdownView } from "obsidian";
 import type { Observable } from "rxjs";
 import { BaseViewManager } from "./BaseViewManager";
+import { BottomPanelAnchor, findEmbeddedBacklinks } from "./BottomPanelAnchor";
 import type { SimilarNoteCoordinator } from "./SimilarNoteCoordinator";
 import type { ViewCreationConfig } from "./ViewManager";
 import { logRejection } from "@/utils/logRejection";
@@ -53,15 +54,10 @@ export class NoteBottomViewManager extends BaseViewManager<NoteBottomView> {
                 return null;
             }
 
-            // Find embedded backlinks container
-            const embeddedBacklinksContainer = view.containerEl.querySelector(
-                ".embedded-backlinks"
-            );
+            // Obsidian's "Linked mentions" in the editor or the reading view
+            const embeddedBacklinks = findEmbeddedBacklinks(view);
 
-            if (
-                !embeddedBacklinksContainer ||
-                !embeddedBacklinksContainer?.parentElement
-            ) {
+            if (!embeddedBacklinks?.parentElement) {
                 // Some views might not have backlinks container - this is expected
                 return null;
             }
@@ -70,15 +66,13 @@ export class NoteBottomViewManager extends BaseViewManager<NoteBottomView> {
                 this.app.workspace,
                 this.app.vault.getName(),
                 view,
-                embeddedBacklinksContainer.parentElement,
+                embeddedBacklinks.parentElement,
                 this.similarNoteCoordinator.getNoteBottomViewModelObservable()
             );
 
-            // Move similar notes container before embedded backlinks container
-            const noteBottomViewContainerEl = noteBottomView.getContainerEl();
-            embeddedBacklinksContainer.parentElement.insertBefore(
-                noteBottomViewContainerEl,
-                embeddedBacklinksContainer
+            // Sit right before the backlinks, following them across mode switches
+            noteBottomView.keepAnchored(
+                new BottomPanelAnchor(view, noteBottomView.getContainerEl())
             );
 
             return noteBottomView;
