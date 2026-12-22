@@ -203,6 +203,36 @@ describe("Ollama Test connection uses the values currently in the form", () => {
     });
 });
 
+describe("Ollama server URL cleared in the form", () => {
+    it("tests the default URL that Apply will use, not the saved one", async () => {
+        notices.length = 0;
+        const urls: string[] = [];
+        const testModel = vi
+            .spyOn(OllamaClient.prototype, "testModel")
+            .mockImplementation(async function (this: OllamaClient) {
+                urls.push(this.getBaseUrl());
+                return true;
+            });
+        const result = getOllamaSettingBuilders({
+            settings: { ollamaUrl: "http://192.168.0.5:11434" } as SimilarNotesSettings,
+            tempOllamaUrl: undefined,
+            tempOllamaModel: "bge-m3",
+            onOllamaUrlChange: vi.fn(),
+            onOllamaModelChange: vi.fn(),
+            updateApplyButtonState: vi.fn(),
+            onDropdownCreated: vi.fn(),
+        });
+        const { setting, handlers } = makeFullFakeSetting();
+        result.builders.forEach((row) => row.render(setting as never, undefined as never));
+
+        handlers.text?.("");
+        await handlers.clicks[1]();
+
+        expect(urls).toEqual(["http://localhost:11434"]);
+        testModel.mockRestore();
+    });
+});
+
 describe("Ollama model list (fetchModels fills the dropdown)", () => {
     function fakeDropdown() {
         const options: { value: string; text: string; disabled: boolean }[] = [];

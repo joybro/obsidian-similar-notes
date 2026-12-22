@@ -180,7 +180,8 @@ function openaiTestConnectionRow(
                 button.setButtonText("Test").onClick(async () => {
                     // Use getter function to get latest temp values (avoids closure issues)
                     const tempValues = getTempValues?.() ?? {};
-                    const url = tempValues.url ?? settings.openaiUrl ?? DEFAULT_OPENAI_URL;
+                    // A cleared URL means the default, as it does after Apply
+                    const url = (tempValues.url ?? settings.openaiUrl) || DEFAULT_OPENAI_URL;
                     const apiKey = tempValues.apiKey ?? settings.openaiApiKey;
                     const model = tempValues.model ?? settings.openaiModel ?? "text-embedding-3-small";
 

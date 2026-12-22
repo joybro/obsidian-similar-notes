@@ -30,9 +30,7 @@ export function getOllamaSettingBuilders(props: OllamaSettingsSectionProps): Oll
         onDropdownCreated,
     } = props;
 
-    const resolveUrl = (value: string | undefined) =>
-        value || settings.ollamaUrl || "http://localhost:11434";
-    const ollamaUrl = resolveUrl(tempOllamaUrl);
+    const ollamaUrl = resolveOllamaUrl(tempOllamaUrl, settings);
     const ollamaClient = new OllamaClient(ollamaUrl);
 
     // The URL and model inputs do not re-render the section on change (see
@@ -78,7 +76,7 @@ export function getOllamaSettingBuilders(props: OllamaSettingsSectionProps): Oll
                             // rebuilds this very input element and steals focus
                             // after every keystroke (issue #43). Only the apply
                             // button state needs to react to the change.
-                            currentUrl = resolveUrl(value);
+                            currentUrl = resolveOllamaUrl(value, settings);
                             ollamaClient.setBaseUrl(currentUrl);
                             updateApplyButtonState();
                         });
@@ -120,6 +118,12 @@ export function getOllamaSettingBuilders(props: OllamaSettingsSectionProps): Oll
         builders,
         fetchModels: fetchOllamaModels,
     };
+}
+
+// A cleared field means the default server, as it does after Apply: only an
+// untouched (undefined) one falls back to the saved URL.
+function resolveOllamaUrl(value: string | undefined, settings: SimilarNotesSettings): string {
+    return (value ?? settings.ollamaUrl) || "http://localhost:11434";
 }
 
 async function loadOllamaModels(
