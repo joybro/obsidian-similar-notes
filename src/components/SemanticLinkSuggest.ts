@@ -83,6 +83,13 @@ export class SemanticLinkSuggest
      */
     private failureNoticeTrigger: string | null = null;
 
+    /**
+     * Counts started searches. The debounce drops only searches still waiting:
+     * one already sent to the provider can answer after a newer one, and
+     * Obsidian shows whatever a promise resolves with, whenever it resolves.
+     */
+    private latestSearch = 0;
+
     constructor(
         app: App,
         private readonly textSearchService: TextSearchService,
@@ -93,7 +100,10 @@ export class SemanticLinkSuggest
             (context: EditorSuggestContext, cb: (suggestions: SimilarNote[]) => void) => {
                 const sourcePath = context.file?.path ?? null;
                 const triggerKey = `${sourcePath ?? ""}:${context.start?.line}:${context.start?.ch}`;
-                void this.runSearch(context.query, sourcePath, triggerKey).then(cb);
+                void this.runSearch(context.query, sourcePath, triggerKey).then((notes) => {
+                    // Outdated: leave the promise pending, like a debounced one.
+                    if (notes) cb(notes);
+                });
             },
             DEBOUNCE_MS,
             true
@@ -136,26 +146,32 @@ export class SemanticLinkSuggest
 
     /**
      * The cursor left the `;;` being typed: forget its failure Notice and drop
-     * a search still waiting in the debounce, so a stale failure for the old
-     * query cannot show a Notice after the user erased it.
+     * a search still waiting in the debounce or at the provider, so a stale
+     * answer for the old query cannot reopen the popup or show a Notice after
+     * the user erased it.
      */
     private leaveTrigger(): void {
         this.failureNoticeTrigger = null;
         this.debouncedSearch.cancel();
+        this.latestSearch++;
     }
 
+    /** Resolves with null when a newer search started or the trigger was left. */
     private async runSearch(
         query: string,
         sourcePath: string | null,
         triggerKey: string
-    ): Promise<SimilarNote[]> {
+    ): Promise<SimilarNote[] | null> {
+        const searchId = ++this.latestSearch;
         try {
             const result = await this.textSearchService.findSimilarNotesFromText(query);
+            if (searchId !== this.latestSearch) return null;
             this.failureNoticeTrigger = null;
             // The note being edited is never a useful link target for itself.
             return result.similarNotes.filter((note) => note.path !== sourcePath);
         } catch (error) {
             log.error("[SemanticLinkSuggest] search failed", error);
+            if (searchId !== this.latestSearch) return null;
             // An empty popup would read as "nothing similar": say the search
             // failed instead, once per trigger.
             if (this.failureNoticeTrigger !== triggerKey) {

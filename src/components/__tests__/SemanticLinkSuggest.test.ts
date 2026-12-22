@@ -371,3 +371,63 @@ describe("SemanticLinkSuggest search failure", () => {
         expect(notices).toEqual([]);
     });
 });
+
+// Obsidian shows whatever a getSuggestions promise resolves with, whenever it
+// resolves, so an outdated search must never settle its promise.
+describe("SemanticLinkSuggest overlapping searches", () => {
+    function setup() {
+        vi.useFakeTimers();
+        const answers = new Map<string, { ok: () => void; fail: () => void }>();
+        const service = {
+            findSimilarNotesFromText: vi.fn(
+                (q: string) =>
+                    new Promise((resolve, reject) => {
+                        answers.set(q, {
+                            ok: () => resolve({ similarNotes: [makeNote(q)] }),
+                            fail: () => reject(new Error("net::ERR_CONNECTION_REFUSED")),
+                        });
+                    })
+            ),
+        };
+        const suggest = makeSuggest({ service });
+        const shown: string[][] = [];
+        const type = async (query: string) => {
+            void suggest
+                .getSuggestions({ query, start: { line: 0, ch: 0 }, file: { path: "Draft.md" } } as never)
+                .then((notes) => shown.push(notes.map((n) => n.title)));
+            await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+        };
+        const answer = async (query: string, how: "ok" | "fail") => {
+            answers.get(query)?.[how]();
+            await vi.advanceTimersByTimeAsync(0);
+        };
+        return { suggest, shown, type, answer };
+    }
+
+    it("keeps the newer query's suggestions when the older search answers last", async () => {
+        const { shown, type, answer } = setup();
+        await type("rom");
+        await type("roman law");
+        await answer("roman law", "ok");
+        await answer("rom", "ok");
+        expect(shown).toEqual([["roman law"]]);
+    });
+
+    it("ignores an older search that fails after the newer one succeeded", async () => {
+        const { shown, type, answer } = setup();
+        await type("rom");
+        await type("roman law");
+        await answer("roman law", "ok");
+        await answer("rom", "fail");
+        expect(shown).toEqual([["roman law"]]);
+        expect(notices).toEqual([]);
+    });
+
+    it("drops a running search once the query is erased", async () => {
+        const { shown, type, answer } = setup();
+        await type("rom");
+        await type("");
+        await answer("rom", "ok");
+        expect(shown).toEqual([[]]);
+    });
+});
