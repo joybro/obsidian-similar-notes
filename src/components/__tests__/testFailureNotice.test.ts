@@ -1,0 +1,159 @@
+import { describe, expect, it, vi } from "vitest";
+import { GeminiClient } from "@/adapter/gemini";
+import { OpenAIClient } from "@/adapter/openai";
+import type { SimilarNotesSettings } from "@/application/SettingsService";
+import { getGeminiSettingBuilders } from "../GeminiSettingsSection";
+import { getOpenAISettingBuilders } from "../OpenAISettingsSection";
+import type { SettingRow } from "../settingDefinitions";
+import { testFailureNoticeText } from "../testFailureNotice";
+
+const notices = vi.hoisted(() => [] as string[]);
+vi.mock("obsidian", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("obsidian")>();
+    class Notice {
+        constructor(message: string) {
+            notices.push(message);
+        }
+    }
+    return { ...actual, Notice };
+});
+
+describe("testFailureNoticeText", () => {
+    it("names a rejected key", () => {
+        // The body OpenAI sends for a wrong key.
+        const error = new Error(
+            `Failed to generate embedding: 401. {"error":{"message":"Incorrect API key provided: sk-x.","code":"invalid_api_key"}}`
+        );
+        expect(testFailureNoticeText(error)).toBe(
+            "Test failed: the API key was rejected. Check it in settings."
+        );
+    });
+
+    it("names a missing model", () => {
+        const error = new Error(
+            `Failed to generate embedding: 404. {"error":{"message":"The model \`x\` does not exist","code":"model_not_found"}}`
+        );
+        expect(testFailureNoticeText(error)).toBe(
+            "Test failed: the model wasn't found. Check the model name in settings."
+        );
+    });
+
+    it("names a server that is not listening", () => {
+        expect(testFailureNoticeText(new Error("net::ERR_CONNECTION_REFUSED"))).toBe(
+            "Test failed: couldn't reach the model server. If you use Ollama, check that it's running."
+        );
+    });
+
+    it("shows any other error as it came", () => {
+        expect(
+            testFailureNoticeText(new Error("Failed to generate embedding: 500. upstream down"))
+        ).toBe("Test failed. Failed to generate embedding: 500. upstream down");
+    });
+});
+
+// Renders the "Test connection" row and returns its click handler.
+function testClick(rows: SettingRow[]): () => Promise<void> {
+    let click: (() => Promise<void>) | undefined;
+    const button = {
+        setButtonText: () => button,
+        onClick: (fn: () => Promise<void>) => {
+            click = fn;
+            return button;
+        },
+    };
+    const setting = {
+        setName: () => setting,
+        setDesc: () => setting,
+        addButton: (cb: (b: typeof button) => void) => {
+            cb(button);
+            return setting;
+        },
+    };
+    rows.find((row) => row.name === "Test connection")?.render(setting as never, undefined as never);
+    if (!click) throw new Error("no Test button");
+    return click;
+}
+
+const WRONG_KEY = new Error(
+    `Failed to generate embedding: 401. {"error":{"message":"Incorrect API key provided: sk-x.","code":"invalid_api_key"}}`
+);
+
+describe("Test connection says what failed", () => {
+    it("OpenAI: a rejected key is not reported as a failed connection", async () => {
+        notices.length = 0;
+        const spy = vi.spyOn(OpenAIClient.prototype, "embedText").mockRejectedValue(WRONG_KEY);
+        const values = { url: "http://localhost:1234/v1", apiKey: "sk-x", model: "m" };
+        const click = testClick(
+            getOpenAISettingBuilders({
+                settings: {} as SimilarNotesSettings,
+                tempOpenaiUrl: values.url,
+                tempOpenaiApiKey: values.apiKey,
+                tempOpenaiModel: values.model,
+                tempOpenaiMaxTokens: undefined,
+                onOpenaiUrlChange: vi.fn(),
+                onOpenaiApiKeyChange: vi.fn(),
+                onOpenaiModelChange: vi.fn(),
+                onOpenaiMaxTokensChange: vi.fn(),
+                onRender: vi.fn(),
+                getTempValues: () => values,
+            })
+        );
+
+        await click();
+
+        expect(notices.at(-1)).toBe("Test failed: the API key was rejected. Check it in settings.");
+        spy.mockRestore();
+    });
+
+    it("Gemini: a rejected key is not reported as a failed connection", async () => {
+        notices.length = 0;
+        const spy = vi.spyOn(GeminiClient.prototype, "embedText").mockRejectedValue(
+            new Error(
+                `Failed to generate embedding: 400. {"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}`
+            )
+        );
+        const values = { apiKey: "bad", model: "gemini-embedding-001" };
+        const click = testClick(
+            getGeminiSettingBuilders({
+                settings: {} as SimilarNotesSettings,
+                tempGeminiApiKey: values.apiKey,
+                tempGeminiModel: values.model,
+                onGeminiApiKeyChange: vi.fn(),
+                onGeminiModelChange: vi.fn(),
+                onRender: vi.fn(),
+                getTempValues: () => values,
+            })
+        );
+
+        await click();
+
+        expect(notices.at(-1)).toBe("Test failed: the API key was rejected. Check it in settings.");
+        spy.mockRestore();
+    });
+
+    it("OpenAI: success still says so", async () => {
+        notices.length = 0;
+        const spy = vi.spyOn(OpenAIClient.prototype, "embedText").mockResolvedValue({} as never);
+        const values = { url: "http://localhost:1234/v1", apiKey: "sk-x", model: "m" };
+        const click = testClick(
+            getOpenAISettingBuilders({
+                settings: {} as SimilarNotesSettings,
+                tempOpenaiUrl: values.url,
+                tempOpenaiApiKey: values.apiKey,
+                tempOpenaiModel: values.model,
+                tempOpenaiMaxTokens: undefined,
+                onOpenaiUrlChange: vi.fn(),
+                onOpenaiApiKeyChange: vi.fn(),
+                onOpenaiModelChange: vi.fn(),
+                onOpenaiMaxTokensChange: vi.fn(),
+                onRender: vi.fn(),
+                getTempValues: () => values,
+            })
+        );
+
+        await click();
+
+        expect(notices.at(-1)).toBe("Connection successful! Model is ready for embeddings.");
+        spy.mockRestore();
+    });
+});

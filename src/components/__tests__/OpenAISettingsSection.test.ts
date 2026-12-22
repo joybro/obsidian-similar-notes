@@ -9,10 +9,10 @@ describe("OpenAI Test connection with the server URL cleared", () => {
     it("tests the default URL, the one Apply will use", async () => {
         const urls: string[] = [];
         const testConnection = vi
-            .spyOn(OpenAIClient.prototype, "testConnection")
+            .spyOn(OpenAIClient.prototype, "embedText")
             .mockImplementation(async function (this: OpenAIClient) {
                 urls.push(this.getBaseUrl());
-                return true;
+                return {} as never;
             });
         const rows = getOpenAISettingBuilders({
             settings: { openaiUrl: "http://localhost:1234/v1" } as SimilarNotesSettings,

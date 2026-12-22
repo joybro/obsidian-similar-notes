@@ -2,6 +2,7 @@ import { GeminiClient } from "@/adapter/gemini";
 import type { SimilarNotesSettings } from "@/application/SettingsService";
 import { Notice } from "obsidian";
 import type { SettingRow } from "./settingDefinitions";
+import { testFailureNoticeText } from "./testFailureNotice";
 
 export type { SettingBuilder } from "./settingDefinitions";
 
@@ -132,16 +133,12 @@ function geminiTestConnectionRow(
 
                     try {
                         const client = new GeminiClient(apiKey);
-                        const success = await client.testConnection(model);
-
-                        if (success) {
-                            new Notice("Connection successful! Model is ready for embeddings.");
-                        } else {
-                            new Notice("Connection failed: Could not generate test embedding");
-                        }
+                        // Not client.testConnection: it answers false for every
+                        // failure, and the notice has to say which one happened.
+                        await client.embedText(model, "test");
+                        new Notice("Connection successful! Model is ready for embeddings.");
                     } catch (error) {
-                        const errorMessage = error instanceof Error ? error.message : String(error);
-                        new Notice(`Connection failed: ${errorMessage}`);
+                        new Notice(testFailureNoticeText(error));
                     }
                 });
             });

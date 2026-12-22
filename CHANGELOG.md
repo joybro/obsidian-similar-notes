@@ -22,6 +22,8 @@ All notable changes to this project will be documented in this file.
 
 -   **A lost index is rebuilt at the next start**: if the stored index was removed while the list of indexed notes remained, the notes still counted as indexed but the panel said "No similar notes found." until you ran "Reindex all notes". The next start now indexes every note again by itself.
 
+-   **The OpenAI and Gemini Test buttons say what went wrong**: every failed test showed "Connection failed: Could not generate test embedding", whether the key was rejected, the model did not exist or the server could not be reached. The notice now names the cause, or shows the error the server returned.
+
 ## [1.11.0] - 2026-12-22
 
 ### Added
