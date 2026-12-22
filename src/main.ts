@@ -403,7 +403,14 @@ export default class MainPlugin extends Plugin {
         // Start keeps the stored index; a reindex starts empty. An index of
         // another vector size (a model change whose load failed) is
         // discarded on open, and then every note is indexed again.
-        const loaded = await this.noteChunkRepository.init(vectorSize, vaultId, firstTime);
+        // With no note metadata at all, stored rows are left over from a model
+        // change or reindex that stopped before its model loaded: start empty.
+        // (Errored notes alone mean indexing ran, so they are not retried.)
+        const keepStored = firstTime && (
+            this.indexedNotesMTimeStore.getCurrentIndexedNoteCount() > 0 ||
+            this.erroredNoteStore.getCurrentErroredCount() > 0
+        );
+        const loaded = await this.noteChunkRepository.init(vectorSize, vaultId, keepStored);
         if (!loaded) {
             if (firstTime) await this.indexedNotesMTimeStore.clear();
             logRejection(this.noteChangeQueue.enqueueAllNotes(), "queue all notes for reindex");

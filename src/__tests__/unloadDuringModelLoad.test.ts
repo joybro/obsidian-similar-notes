@@ -75,7 +75,7 @@ function setup() {
             dispose: vi.fn(async () => calls.push("repo:dispose")),
         },
         noteChangeQueue: { enqueueAllNotes: vi.fn(async () => {}), cleanup: () => {} },
-        indexedNotesMTimeStore: { clear: vi.fn(async () => {}), close: () => {} },
+        indexedNotesMTimeStore: { getCurrentIndexedNoteCount: () => 1, clear: vi.fn(async () => {}), close: () => {} },
         erroredNoteStore: { clear: vi.fn(async () => {}), close: () => {} },
         settingTab: { setNoteChunkRepository: vi.fn(async () => {}) },
     });

@@ -84,7 +84,7 @@ test("a model change that failed to load, then loads on the next start: indexing
             init: (size: number, vault: string, loadExisting: boolean) => db.init(size, vault, loadExisting),
         },
         noteChangeQueue: { enqueueAllNotes: vi.fn(async () => calls.push("enqueueAll")) },
-        indexedNotesMTimeStore: { clear: vi.fn(async () => calls.push("clearMTimes")) },
+        indexedNotesMTimeStore: { getCurrentIndexedNoteCount: () => 1, clear: vi.fn(async () => calls.push("clearMTimes")) },
         erroredNoteStore: { clear: vi.fn(async () => {}) },
         settingTab: { setNoteChunkRepository: vi.fn(async () => {}) },
     });

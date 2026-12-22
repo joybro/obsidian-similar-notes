@@ -103,7 +103,7 @@ function setup() {
         noteChangeQueue: {
             enqueueAllNotes: vi.fn(async () => calls.push("enqueueAll")),
         },
-        indexedNotesMTimeStore: { clear: vi.fn(async () => calls.push("clearMTimes")) },
+        indexedNotesMTimeStore: { getCurrentIndexedNoteCount: () => 1, clear: vi.fn(async () => calls.push("clearMTimes")) },
         erroredNoteStore: { clear: vi.fn(async () => {}) },
         settingTab: { setNoteChunkRepository: vi.fn(async () => {}) },
     });
