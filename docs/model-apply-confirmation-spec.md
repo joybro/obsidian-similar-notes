@@ -22,6 +22,8 @@ Setting fields start from the saved values, and only the fields a person edited 
 
 When the button is pressed, it reads the provider selected and the values entered at that moment, and opens a confirmation dialog if there is a change to apply. Pressing `Continue` in the dialog saves the selected provider's settings, then reloads the model and rebuilds the index. Cancelling does not apply the model with the values being edited and saves nothing. The values being edited stay in the fields and the button stays enabled, so the person can press it again to apply, or return the values to the saved values to disable the button. Leaving the settings tab (closing the settings window, picking another settings tab) discards unapplied edits, and when it is reopened the fields show the saved values and the button is disabled. There is no confirmation dialog when leaving. Redrawing after switching the provider within the same tab is not leaving, so the edited values are kept. Clearing `Max tokens` and applying releases the saved custom limit, so the provider's default limit is used. Input that is non-empty and cannot be parsed as a number, and numbers smaller than 1 (`0`, negatives), cannot be used as a limit, so the existing saved value is used when applying, and that input alone does not enable the button.
 
+`Max tokens` belongs to a custom model. While the selected model is one of the listed models, at any server URL, the field is hidden and the saved limit is not used: the provider's default limit applies. An edit made before the field was hidden does not enable the button and is not saved. The saved limit is kept, so applying the custom model again uses it again.
+
 After `Continue` is pressed and before saving, the model information (parameter count, vector size) is looked up. The built-in model asks Hugging Face, Ollama asks the server URL being applied this time, and OpenAI and Gemini look it up in a table of known models without sending a request. If the lookup fails (server unreachable, no such model) or there is no answer, saving is not blocked: the settings are saved without model information and the model is reloaded. A wrong server URL, API key or model shows up in that model load, and the person sees the notice "Similar Notes: Failed to load <provider> model: <reason>". If the API key is empty for the OpenAI default URL or for Gemini, no request is sent and it stops in a state that says the key is missing.
 
 ## Confirmation dialog
@@ -36,7 +38,7 @@ For the built-in provider, the existing download wording is kept.
 
 ## After applying
 
-Even when applied with the same provider and the same model, the provider connection is created anew: the URL, API key, max tokens and GPU settings applied this time are used in the reindexing that follows.
+Even when applied with the same provider and the same model, the provider connection is created anew: the URL, API key, max tokens (for a custom model) and GPU settings applied this time are used in the reindexing that follows.
 If a new model load fails and the stored index stays with the old model's vectors, and then the new model loads on the next start (or retry), stored vectors of a different size are not opened but discarded, and all notes are reindexed.
 
 ## Map delta

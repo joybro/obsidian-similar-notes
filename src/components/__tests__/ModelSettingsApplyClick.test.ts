@@ -55,7 +55,9 @@ async function renderSection(overrides: Partial<SimilarNotesSettings> = {}) {
         rerender: vi.fn(),
     });
     // The rows the settings tab draws (temp state initialised from saved settings).
-    const rows = section.getDefinitionGroups().flatMap((g) => ("items" in g ? g.items : [])) as Row[];
+    const drawRows = () =>
+        section.getDefinitionGroups().flatMap((g) => ("items" in g ? g.items : [])) as Row[];
+    let rows = drawRows();
     const button = fakeButton();
     const apply = { desc: "" };
     const applySetting = {
@@ -81,7 +83,24 @@ async function renderSection(overrides: Partial<SimilarNotesSettings> = {}) {
         rows.find((r) => r.id === `openai:${rowName}`)?.render(setting);
         onChange?.(value);
     };
-    return { button, apply, type, settingsService, saved: () => saved };
+    // Pick in the Model dropdown; the tab then redraws its rows.
+    const pickModel = (value: string) => {
+        let onChange: ((value: string) => void) | undefined;
+        const dropdown = {
+            addOption: () => dropdown,
+            setValue: () => dropdown,
+            onChange: (cb: (value: string) => void) => ((onChange = cb), dropdown),
+        };
+        const setting = {
+            setName: () => setting,
+            setDesc: () => setting,
+            addDropdown: (cb: (d: typeof dropdown) => void) => (cb(dropdown), setting),
+        };
+        rows.find((r) => r.id === "openai:Model")?.render(setting);
+        onChange?.(value);
+        rows = drawRows();
+    };
+    return { button, apply, type, pickModel, settingsService, saved: () => saved };
 }
 
 describe("Apply Changes click after typing a provider field", () => {
@@ -175,5 +194,31 @@ describe("Apply Changes click after typing a provider field", () => {
         const { button, type } = await renderSection({ openaiModel: "local-embedding-model" });
         type("Max tokens", "");
         expect(button.state.disabled).toBe(true);
+    });
+
+    it("keeps Apply Changes off for a Max tokens edit hidden by going back to the listed model", async () => {
+        const { apply, button, type, pickModel } = await renderSection({ openaiMaxTokens: 256 });
+        pickModel("custom");
+        type("Max tokens", "512");
+        expect(button.state.disabled).toBe(false);
+        pickModel("text-embedding-3-small");
+        expect(button.state.disabled).toBe(true);
+        expect(apply.desc).toMatch(/^No changes to apply/);
+        await button.state.click?.();
+        expect(confirm).toBeUndefined();
+    });
+
+    it.each(["", "512"])("keeps the saved limit when a listed model is applied after typing '%s'", async (value) => {
+        const { button, type, pickModel, saved } = await renderSection({
+            openaiModel: "local-embedding-model",
+            openaiMaxTokens: 256,
+        });
+        type("Max tokens", value);
+        pickModel("text-embedding-3-large");
+        expect(button.state.disabled).toBe(false);
+        await button.state.click?.();
+        await confirm?.();
+        expect(saved().openaiModel).toBe("text-embedding-3-large");
+        expect(saved().openaiMaxTokens).toBe(256);
     });
 });

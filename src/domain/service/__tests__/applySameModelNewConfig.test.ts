@@ -80,7 +80,7 @@ describe("Apply with the same provider and model but a new connection", () => {
         const service = new EmbeddingService();
         const base = {
             modelProvider: "openai",
-            openaiModel: "text-embedding-3-small",
+            openaiModel: "local-embedding-model",
             openaiUrl: "http://server-a:1234/v1",
             openaiApiKey: "k",
         } as SimilarNotesSettings;
@@ -90,6 +90,31 @@ describe("Apply with the same provider and model but a new connection", () => {
 
         await service.switchProvider(base);
         expect(service.getMaxTokens()).toBe(8191);
+    });
+
+    test.each([
+        ["https://api.openai.com/v1", "text-embedding-3-small"],
+        ["http://server-a:1234/v1", "text-embedding-3-large"],
+        ["http://server-a:1234/v1", undefined],
+    ])("ignores the custom token limit at %s with the listed model %s", async (openaiUrl, openaiModel) => {
+        request.mockResolvedValue(openaiResponse(3));
+        const service = new EmbeddingService();
+        const settings = {
+            modelProvider: "openai",
+            openaiModel: "local-embedding-model",
+            openaiUrl,
+            openaiApiKey: "k",
+            openaiMaxTokens: 256,
+        } as SimilarNotesSettings;
+
+        await service.switchProvider(settings);
+        expect(service.getMaxTokens()).toBe(256);
+
+        await service.switchProvider({ ...settings, openaiModel });
+        expect(service.getMaxTokens()).toBe(8191);
+
+        await service.switchProvider(settings);
+        expect(service.getMaxTokens()).toBe(256);
     });
 
     test("Ollama: a new server URL is used by the reindex", async () => {

@@ -1,5 +1,6 @@
 import { OpenAIClient } from "@/adapter/openai";
 import type { SimilarNotesSettings } from "@/application/SettingsService";
+import { isCustomOpenAIModel, OPENAI_MODELS } from "@/domain/service/openaiModels";
 import { Notice } from "obsidian";
 import type { SettingRow } from "./settingDefinitions";
 
@@ -19,13 +20,6 @@ interface OpenAISettingsSectionProps {
     // Getter functions to get latest temp values (to avoid closure issues)
     getTempValues?: () => { url?: string; apiKey?: string; model?: string };
 }
-
-// Predefined OpenAI embedding models
-const OPENAI_MODELS = [
-    { id: "text-embedding-3-small", name: "text-embedding-3-small (Recommended)" },
-    { id: "text-embedding-3-large", name: "text-embedding-3-large" },
-    { id: "text-embedding-ada-002", name: "text-embedding-ada-002 (Legacy)" },
-];
 
 const DEFAULT_OPENAI_URL = "https://api.openai.com/v1";
 
@@ -47,7 +41,7 @@ export function getOpenAISettingBuilders(props: OpenAISettingsSectionProps): Set
     const openaiUrl = tempOpenaiUrl ?? settings.openaiUrl ?? DEFAULT_OPENAI_URL;
     const openaiApiKey = tempOpenaiApiKey ?? settings.openaiApiKey ?? "";
     const openaiModel = tempOpenaiModel ?? settings.openaiModel ?? "text-embedding-3-small";
-    const isCustomModel = !OPENAI_MODELS.some((m) => m.id === openaiModel);
+    const isCustomModel = isCustomOpenAIModel(openaiModel);
 
     const builders: SettingRow[] = [
         // Server URL

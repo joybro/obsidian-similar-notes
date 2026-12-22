@@ -1,6 +1,7 @@
 import type { SettingsService } from "@/application/SettingsService";
 import type { SimilarNotesSettings } from "@/application/SettingsService";
 import type { EmbeddingService } from "@/domain/service/EmbeddingService";
+import { isCustomOpenAIModel } from "@/domain/service/openaiModels";
 import { Platform } from "obsidian";
 import type { App, ButtonComponent, Setting } from "obsidian";
 import type MainPlugin from "../main";
@@ -414,6 +415,8 @@ export class ModelSettingsSection {
                     this.tempOpenaiApiKey !== settings.openaiApiKey ||
                     this.tempOpenaiModel !== settings.openaiModel ||
                     (this.tempOpenaiMaxTokens !== undefined &&
+                        // Hidden for a listed model, where it has no effect
+                        isCustomOpenAIModel(this.tempOpenaiModel) &&
                         (this.tempOpenaiMaxTokens ?? undefined) !== settings.openaiMaxTokens))) ||
             (this.tempModelProvider === "gemini" &&
                 (this.tempGeminiApiKey !== settings.geminiApiKey ||

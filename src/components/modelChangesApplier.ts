@@ -1,4 +1,5 @@
 import type { SimilarNotesSettings, SettingsService } from "@/application/SettingsService";
+import { isCustomOpenAIModel } from "@/domain/service/openaiModels";
 import type { App } from "obsidian";
 import type MainPlugin from "../main";
 import { applyConfirmMessage } from "./applyConfirmMessage";
@@ -103,9 +104,12 @@ export async function applyModelChanges(params: ModelChangesApplierParams): Prom
                 updateData.openaiUrl = tempOpenaiUrl ?? settings.openaiUrl;
                 updateData.openaiApiKey = tempOpenaiApiKey ?? settings.openaiApiKey;
                 updateData.openaiModel = tempOpenaiModel ?? "text-embedding-3-small";
-                updateData.openaiMaxTokens = tempOpenaiMaxTokens === undefined
-                    ? settings.openaiMaxTokens
-                    : tempOpenaiMaxTokens ?? undefined;
+                // For a listed model the field is hidden: keep the saved limit
+                // for when the custom model is picked again.
+                updateData.openaiMaxTokens =
+                    tempOpenaiMaxTokens === undefined || !isCustomOpenAIModel(tempOpenaiModel)
+                        ? settings.openaiMaxTokens
+                        : tempOpenaiMaxTokens ?? undefined;
             } else if (provider === "gemini") {
                 updateData.geminiApiKey = tempGeminiApiKey ?? settings.geminiApiKey;
                 updateData.geminiModel = tempGeminiModel ?? "gemini-embedding-001";

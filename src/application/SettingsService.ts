@@ -33,7 +33,7 @@ export interface SimilarNotesSettings {
     openaiUrl?: string; // OpenAI-compatible server URL (default: https://api.openai.com/v1)
     openaiApiKey?: string; // OpenAI API key
     openaiModel?: string; // OpenAI model name (default: text-embedding-3-small)
-    openaiMaxTokens?: number; // Max tokens for custom OpenAI-compatible models (default: 8191)
+    openaiMaxTokens?: number; // Max tokens for custom OpenAI-compatible models (default: 8191); not applied to a listed model
     openaiPricePerMillionTokens?: number; // Price per million tokens for cost estimation
     geminiApiKey?: string; // Google Gemini API key
     geminiModel?: string; // Gemini model name (default: text-embedding-004)

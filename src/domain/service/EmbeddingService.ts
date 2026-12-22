@@ -15,6 +15,7 @@ import {
     OpenAIEmbeddingProvider,
     type OpenAIConfig,
 } from "./OpenAIEmbeddingProvider";
+import { isCustomOpenAIModel } from "./openaiModels";
 import {
     TransformersEmbeddingProvider,
     type TransformersConfig,
@@ -89,7 +90,11 @@ export class EmbeddingService {
                 url: settings.openaiUrl || "https://api.openai.com/v1",
                 apiKey: settings.openaiApiKey,
                 model: settings.openaiModel || "text-embedding-3-small",
-                maxTokens: settings.openaiMaxTokens,
+                // The saved limit belongs to a custom model; a listed model
+                // uses the default limit and leaves the saved one alone.
+                maxTokens: isCustomOpenAIModel(settings.openaiModel)
+                    ? settings.openaiMaxTokens
+                    : undefined,
                 settingsService: this.settingsService,
             };
             this.provider = new OpenAIEmbeddingProvider(openaiConfig);
