@@ -28,6 +28,9 @@ export interface ModelChangesApplierParams {
     onComplete: () => void;
 }
 
+/** Counts confirmed applies: only the latest one may save (see applyModelChanges). */
+let latestApply = 0;
+
 /**
  * Applies model configuration changes and triggers reindexing
  */
@@ -73,12 +76,17 @@ export async function applyModelChanges(params: ModelChangesApplierParams): Prom
         app,
         message,
         async () => {
+            const applyId = ++latestApply;
             const modelId = getModelId();
             const cachedModelInfo = await fetchAndCacheModelInfo(
                 provider,
                 modelId,
                 provider === "ollama" ? tempOllamaUrl : undefined
             );
+
+            // The lookup can wait minutes on a stalled server. If the user
+            // applied other settings meanwhile, saving these would undo them.
+            if (applyId !== latestApply) return;
 
             const updateData: Partial<SimilarNotesSettings> = {
                 modelProvider: provider,
