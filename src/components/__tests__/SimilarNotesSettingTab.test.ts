@@ -114,6 +114,23 @@ function isVisible(v: boolean | (() => boolean) | undefined): boolean {
     return v === undefined ? true : typeof v === "function" ? v() : v;
 }
 
+describe("SimilarNotesSettingTab chunk count", () => {
+    it("is counted again when the tab is reopened after notes were edited", async () => {
+        const tab = makeTab("builtin");
+        let chunks = 231;
+        await tab.setNoteChunkRepository({ count: async () => chunks } as never);
+        const shown = async () => {
+            tab.display();
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            return /\((\d+) chunks\)/.exec(tab.containerEl.textContent ?? "")?.[1];
+        };
+        expect(await shown()).toBe("231");
+        // Shortened notes: fewer chunks, the same number of notes.
+        chunks = 111;
+        expect(await shown()).toBe("111");
+    });
+});
+
 describe("SimilarNotesSettingTab getSettingDefinitions() (Obsidian 1.13+)", () => {
     beforeEach(() => {
         vi.useFakeTimers();

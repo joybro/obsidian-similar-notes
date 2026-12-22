@@ -125,7 +125,7 @@ export class IndexSettingsSection {
     getDefinitionGroups(getStats: () => {
         indexedNoteCount: number;
         indexedChunkCount: number;
-    }): SettingRowGroup[] {
+    }, onStatsRendered?: () => void): SettingRowGroup[] {
         const indexRows = this.getIndexSettingBuilders();
         // The first row starts a render cycle of this section: drop the
         // element refs of the previous render, and once every row is in the
@@ -141,6 +141,7 @@ export class IndexSettingsSection {
                     this.updateErroredFilesList();
                     this.updateExcludedFilesList();
                     this.regexpTester.run();
+                    onStatsRendered?.();
                 }, 0);
             },
         };

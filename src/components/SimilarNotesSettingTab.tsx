@@ -72,7 +72,11 @@ export class SimilarNotesSettingTab extends PluginSettingTab {
 
     private async onIndexedNoteCountChange(count: number): Promise<void> {
         this.indexedNoteCount = count;
-        // Update chunk count when note count changes
+        await this.refreshStats();
+    }
+
+    /** Counts the chunks again and shows the index stats if the tab is open. */
+    private async refreshStats(): Promise<void> {
         if (this.noteChunkRepository) {
             try {
                 this.indexedChunkCount = await this.noteChunkRepository.count();
@@ -119,26 +123,7 @@ export class SimilarNotesSettingTab extends PluginSettingTab {
      */
     async setNoteChunkRepository(noteChunkRepository: NoteChunkRepository): Promise<void> {
         this.noteChunkRepository = noteChunkRepository;
-
-        // Get the initial chunk count
-        if (this.noteChunkRepository) {
-            try {
-                this.indexedChunkCount = await this.noteChunkRepository.count();
-                // Update stats without full redraw if possible
-                if (this.containerEl.isShown()) {
-                    if (this.indexSettingsSection) {
-                        this.indexSettingsSection.updateStats({
-                            indexedNoteCount: this.indexedNoteCount,
-                            indexedChunkCount: this.indexedChunkCount
-                        });
-                    } else {
-                        this.rerender();
-                    }
-                }
-            } catch (error) {
-                log.error("Failed to get chunk count", error);
-            }
-        }
+        await this.refreshStats();
     }
 
     /**
@@ -258,7 +243,11 @@ export class SimilarNotesSettingTab extends PluginSettingTab {
             ...this.indexSettingsSection.getDefinitionGroups(() => ({
                 indexedNoteCount: this.indexedNoteCount,
                 indexedChunkCount: this.indexedChunkCount,
-            })),
+            }), () => {
+                // Editing a note changes its chunks but not the note count,
+                // the only change the tab is told about: count on every render.
+                logRejection(this.refreshStats(), "refresh index stats");
+            }),
             { type: "group", heading: "Display", items: this.getDisplaySettingBuilders() },
             { type: "group", heading: "Debug and support", items: this.getDebugSettingBuilders() },
         ];
