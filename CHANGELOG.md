@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+-   **Listed OpenAI models ignore the saved custom Max tokens limit**: a small limit saved for a custom model could still split notes into small chunks with a listed OpenAI model, even though the field was hidden. Listed models now use their default limit. If you indexed notes with the affected settings, run "Reindex all notes" to rebuild their chunks.
+
 -   **Semantic link suggestions keep the results for what you typed last**: while typing after the semantic link trigger (`;;` by default), a slow answer for an earlier query replaced the suggestions for the text you had typed since. Late answers for an earlier query are now ignored.
 
 -   **The chunk count in settings is current**: after you edited notes, "Indexed: N notes (M chunks)" in the settings kept the old number of chunks until the plugin was restarted. It is now counted again each time the settings tab is opened.
