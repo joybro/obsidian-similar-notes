@@ -20,6 +20,8 @@ All notable changes to this project will be documented in this file.
 
 -   **The Ollama model list keeps the current model on a server with no models**: on a server with no models, the list showed only "No models found" while Apply and Test still used the saved model. The current model now stays selected there, marked "(not found)".
 
+-   **A lost index is rebuilt at the next start**: if the stored index was removed while the list of indexed notes remained, the notes still counted as indexed but the panel said "No similar notes found." until you ran "Reindex all notes". The next start now indexes every note again by itself.
+
 ## [1.11.0] - 2026-12-22
 
 ### Added
