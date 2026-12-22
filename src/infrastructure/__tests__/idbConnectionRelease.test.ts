@@ -36,6 +36,22 @@ describe.each(storages)("the %s database connection", (_label, suffix, create) =
         expect(await within(deleted)).toBe("deleted");
     });
 
+    it("reports itself as not initialized after it gave way", async () => {
+        const vaultId = `release-${sequence++}`;
+        const old = create();
+        await old.init(vaultId);
+        await new Promise<void>((resolve) => {
+            const request = indexedDB.deleteDatabase(`${vaultId}-${suffix}`);
+            request.onsuccess = () => resolve();
+            request.onerror = () => resolve();
+        });
+        // Not the browser's error for a transaction on a closed connection,
+        // and no reopen: that would bring the deleted database back.
+        await expect(old.clear()).rejects.toThrow(/not initialized/);
+        const names = (await indexedDB.databases()).map((info) => info.name);
+        expect(names).not.toContain(`${vaultId}-${suffix}`);
+    });
+
     it("does not keep the next instance from opening after the database is deleted", async () => {
         const vaultId = `release-${sequence++}`;
         await create().init(vaultId);
