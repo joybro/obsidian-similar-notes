@@ -24,6 +24,8 @@ All notable changes to this project will be documented in this file.
 
 -   **The OpenAI and Gemini Test buttons say what went wrong**: every failed test showed "Connection failed: Could not generate test embedding", whether the key was rejected, the model did not exist or the server could not be reached. The notice now names the cause, or shows the error the server returned.
 
+-   **Opening the settings contacts the Ollama server only when Ollama is selected**: with the built-in model, OpenAI or Gemini selected, opening the plugin settings still asked the Ollama server URL (by default `http://localhost:11434`) for its model list. The request is now sent only while Ollama is the selected provider.
+
 ## [1.11.0] - 2026-12-22
 
 ### Added
