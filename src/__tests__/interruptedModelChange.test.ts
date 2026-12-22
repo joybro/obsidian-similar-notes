@@ -71,7 +71,7 @@ async function startAfter(prepare: {
         await new Promise<void>((resolve, reject) => {
             const request = indexedDB.deleteDatabase(`${vaultId}-similar-notes`);
             request.onsuccess = () => resolve();
-            request.onerror = () => reject(request.error);
+            request.onerror = () => reject(new Error(String(request.error)));
         });
     }
 
