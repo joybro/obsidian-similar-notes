@@ -72,7 +72,8 @@ export class IndexedDBErroredStorage {
         return new Promise((resolve, reject) => {
             const tx = db.transaction([this.storeName], "readwrite");
             const request = tx.objectStore(this.storeName).put(entry);
-            request.onsuccess = () => resolve();
+            tx.oncomplete = () => resolve();
+            tx.onabort = () => reject(idbError(tx.error));
             request.onerror = () => {
                 log.error("Failed to set errored entry:", request.error);
                 reject(idbError(request.error));
@@ -88,7 +89,8 @@ export class IndexedDBErroredStorage {
         return new Promise((resolve, reject) => {
             const tx = db.transaction([this.storeName], "readwrite");
             const request = tx.objectStore(this.storeName).delete(path);
-            request.onsuccess = () => resolve();
+            tx.oncomplete = () => resolve();
+            tx.onabort = () => reject(idbError(tx.error));
             request.onerror = () => {
                 log.error("Failed to delete errored entry:", request.error);
                 reject(idbError(request.error));
@@ -127,10 +129,11 @@ export class IndexedDBErroredStorage {
         return new Promise((resolve, reject) => {
             const tx = db.transaction([this.storeName], "readwrite");
             const request = tx.objectStore(this.storeName).clear();
-            request.onsuccess = () => {
+            tx.oncomplete = () => {
                 log.info("Cleared all errored entries from IndexedDB");
                 resolve();
             };
+            tx.onabort = () => reject(idbError(tx.error));
             request.onerror = () => {
                 log.error("Failed to clear errored entries:", request.error);
                 reject(idbError(request.error));

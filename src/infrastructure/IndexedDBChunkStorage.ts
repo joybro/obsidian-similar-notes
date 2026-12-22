@@ -232,11 +232,11 @@ export class IndexedDBChunkStorage {
                     cursor.delete();
                     removedCount++;
                     cursor.continue();
-                } else {
-                    // No more matching records
-                    resolve(removedCount);
                 }
             };
+            // The rows are gone only once the transaction completes.
+            transaction.oncomplete = () => resolve(removedCount);
+            transaction.onabort = () => reject(idbError(transaction.error));
 
             request.onerror = () => {
                 log.error("Failed to remove chunks by path:", request.error);
@@ -420,10 +420,11 @@ export class IndexedDBChunkStorage {
             const store = transaction.objectStore(this.chunksStoreName);
             const request = store.clear();
 
-            request.onsuccess = () => {
+            transaction.oncomplete = () => {
                 log.info("Cleared all chunks from IndexedDB");
                 resolve();
             };
+            transaction.onabort = () => reject(idbError(transaction.error));
 
             request.onerror = () => {
                 log.error("Failed to clear chunks:", request.error);
