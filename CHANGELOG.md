@@ -12,6 +12,8 @@ All notable changes to this project will be documented in this file.
 
 -   **The chunk count in settings is current**: after you edited notes, "Indexed: N notes (M chunks)" in the settings kept the old number of chunks until the plugin was restarted. It is now counted again each time the settings tab is opened.
 
+-   **Indexing recovers when the browser closes the index databases**: for example after the disk was full for a moment, new and changed notes were no longer indexed and the panel said "Couldn't search for similar notes" until you restarted Obsidian. The plugin now opens the databases again and continues.
+
 ## [1.11.0] - 2026-12-22
 
 ### Added

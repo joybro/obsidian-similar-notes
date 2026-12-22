@@ -61,8 +61,8 @@ queues behind that request forever: the plugin then loads with no status
 bar and no results (seen with the sidebar open: turn off, delete the index
 databases, turn on).
 
-The browser can also close a connection on its own (storage trouble, an app
-put in the background on a phone). It fires `close`, and every later
+The browser can also close a connection on its own (a full disk, other storage
+trouble, an app put in the background on a phone). It fires `close`, and every later
 transaction on that connection throws. The next read or write then opens the
 same database again (`src/infrastructure/IdbConnection.ts`), so notes keep
 being saved without a restart. A connection closed on purpose, by the
