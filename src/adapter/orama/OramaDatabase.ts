@@ -9,7 +9,6 @@ import {
     type TypedDocument,
     count,
     create,
-    insert,
     insertMultiple,
     remove,
     search,
@@ -36,6 +35,8 @@ export class OramaWorker {
     // Paths that had body chunks but no title row (chunkIndex < 0) when the
     // index was loaded from IndexedDB. Snapshot for the title backfill.
     private pathsWithoutTitleChunk: string[] = [];
+    // Orama ids of the title rows held in memory (see count()).
+    private titleRowIds = new Set<string>();
 
     setLogLevel(level: log.LogLevelDesc): void {
         log.setLevel(level);
@@ -50,6 +51,7 @@ export class OramaWorker {
         this.vectorSize = vectorSize;
         this.db = null;
         this.pathsWithoutTitleChunk = [];
+        this.titleRowIds.clear();
         this.schema = {
             path: "string",
             pathHash: "string",
@@ -116,7 +118,7 @@ export class OramaWorker {
                         chunk.path
                     );
                 }
-                await insertMultiple(db, batch as Doc[]);
+                await this.insertRows(db, batch);
             },
             (processed, total) => {
                 loadedCount = processed;
@@ -134,6 +136,7 @@ export class OramaWorker {
             );
             await this.storage.clear();
             this.db = create({ schema: this.schema });
+            this.titleRowIds.clear();
             return false;
         }
         log.info(
@@ -164,7 +167,7 @@ export class OramaWorker {
         };
 
         // Insert to both Orama (in-memory) and IndexedDB (persistent)
-        await insert(this.db, internalNoteChunk as Doc);
+        await this.insertRows(this.db, [internalNoteChunk]);
         await this.storage.put(internalNoteChunk);
     }
 
@@ -201,7 +204,7 @@ export class OramaWorker {
         );
 
         // Insert to both Orama (in-memory) and IndexedDB (persistent)
-        await insertMultiple(this.db, internalChunks as Doc[]);
+        await this.insertRows(this.db, internalChunks);
         await this.storage.putMulti(internalChunks);
     }
 
@@ -226,7 +229,7 @@ export class OramaWorker {
         }));
         await this.storage.replaceByPath(path, internalChunks);
         await this.removeFromMemory(pathHash);
-        await insertMultiple(this.db, internalChunks as Doc[]);
+        await this.insertRows(this.db, internalChunks);
     }
 
     /**
@@ -278,6 +281,16 @@ export class OramaWorker {
         return removedCount > 0;
     }
 
+    private async insertRows(
+        db: Orama<Schema>,
+        rows: NoteChunkInternal[]
+    ): Promise<void> {
+        const ids = await insertMultiple(db, rows as Doc[]);
+        rows.forEach((row, i) => {
+            if (row.chunkIndex < 0) this.titleRowIds.add(ids[i]);
+        });
+    }
+
     private async removeFromMemory(pathHash: string): Promise<void> {
         if (!this.db) return;
         // Remove from Orama. A search returns at most `limit` hits, and a long
@@ -293,6 +306,7 @@ export class OramaWorker {
             let removed = 0;
             for (const hit of results.hits) {
                 if (await remove(this.db, hit.id)) removed++;
+                this.titleRowIds.delete(hit.id);
             }
             // Guard against a hit that cannot be removed looping forever.
             if (removed === 0) break;
@@ -329,7 +343,7 @@ export class OramaWorker {
         // destination write fails, the source rows are still available for retry.
         await this.storage.replaceByPath(oldPath, renamed);
         await this.removeFromMemory(oldPathHash);
-        await insertMultiple(this.db, renamed as Doc[]);
+        await this.insertRows(this.db, renamed);
 
         return true;
     }
@@ -434,17 +448,17 @@ export class OramaWorker {
         return allResults;
     }
 
-    /** Number of body chunks; title rows (chunkIndex < 0) are not counted. */
+    /**
+     * Number of body chunks; title rows (chunkIndex < 0) are not counted.
+     * They are tracked here rather than searched for: Orama's numeric index can
+     * lose entries when rows are removed, so `where: { chunkIndex: { lt: 0 } }`
+     * misses title rows after ordinary edits.
+     */
     async count(): Promise<number> {
         if (!this.db) {
             throw new Error("Database not loaded");
         }
-        const titleRows = await search(this.db, {
-            term: "",
-            where: { chunkIndex: { lt: 0 } },
-            limit: 0,
-        });
-        return count(this.db) - titleRows.count;
+        return count(this.db) - this.titleRowIds.size;
     }
 
     getPathsWithoutTitleChunk(): string[] {
