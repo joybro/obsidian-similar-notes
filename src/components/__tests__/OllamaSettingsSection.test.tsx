@@ -327,6 +327,33 @@ describe("Ollama model list (fetchModels fills the dropdown)", () => {
         spy.mockRestore();
     });
 
+    it("shows the current model even when the server does not list it", async () => {
+        const spy = vi
+            .spyOn(OllamaClient.prototype, "getModelsWithEmbeddingInfo")
+            .mockResolvedValue([{ name: "nomic-embed-text", isEmbeddingModel: true }]);
+        // A real select: it falls back to its first option when the value is not listed.
+        const selectEl = document.createElement("select");
+        Object.assign(selectEl, { empty: () => selectEl.replaceChildren() });
+        const dropdown = {
+            selectEl,
+            addOption: (value: string, text: string) => {
+                selectEl.add(new Option(text, value));
+                return dropdown;
+            },
+            setValue: (value: string) => {
+                selectEl.value = value;
+                return dropdown;
+            },
+        };
+        const result = buildWith(dropdown, "bge-m3");
+
+        await result.fetchModels();
+
+        // Apply and Test use bge-m3, so the dropdown must not read "Select a model".
+        expect(selectEl.selectedOptions[0].text).toBe("bge-m3 (not found)");
+        spy.mockRestore();
+    });
+
     it("shows the load error as the only option", async () => {
         const spy = vi
             .spyOn(OllamaClient.prototype, "getModelsWithEmbeddingInfo")

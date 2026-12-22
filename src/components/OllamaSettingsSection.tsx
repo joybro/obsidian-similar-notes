@@ -176,9 +176,12 @@ function fillOllamaModelDropdown(
         }
     });
 
-    // Set current value if it exists in the list
-    const modelNames = ollamaModels.map(m => m.name);
-    if (currentModel && modelNames.includes(currentModel)) {
+    // Apply and Test use the current model even when this server does not list
+    // it: show it, instead of letting the select fall back to "Select a model".
+    if (currentModel) {
+        if (!ollamaModels.some((m) => m.name === currentModel)) {
+            dropdown.addOption(currentModel, `${currentModel} (not found)`);
+        }
         dropdown.setValue(currentModel);
     }
 }
