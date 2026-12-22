@@ -301,6 +301,32 @@ describe("Ollama model list (fetchModels fills the dropdown)", () => {
         spy.mockRestore();
     });
 
+    it("keeps the latest list when an earlier request answers last", async () => {
+        const answers: Array<(names: string[]) => void> = [];
+        const spy = vi
+            .spyOn(OllamaClient.prototype, "getModelsWithEmbeddingInfo")
+            .mockImplementation(
+                () =>
+                    new Promise((resolve) => {
+                        answers.push((names) =>
+                            resolve(names.map((name) => ({ name, isEmbeddingModel: true })))
+                        );
+                    })
+            );
+        const { dropdown, options } = fakeDropdown();
+        const result = buildWith(dropdown, undefined);
+
+        const first = result.fetchModels();
+        const second = result.fetchModels();
+        answers[1](["on-new-server"]);
+        await second;
+        answers[0](["on-old-server"]);
+        await first;
+
+        expect(options.map((o) => o.text)).toEqual(["Select a model", "on-new-server"]);
+        spy.mockRestore();
+    });
+
     it("shows the load error as the only option", async () => {
         const spy = vi
             .spyOn(OllamaClient.prototype, "getModelsWithEmbeddingInfo")

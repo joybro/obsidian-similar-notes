@@ -39,22 +39,23 @@ export function getOllamaSettingBuilders(props: OllamaSettingsSectionProps): Oll
     let currentUrl = ollamaUrl;
     let currentModel = tempOllamaModel;
 
-    // State for Ollama models
-    let ollamaModels: OllamaModelWithEmbeddingInfo[] = [];
-    let modelLoadError: string | null = null;
     let dropdownComponent: DropdownComponent | null = null;
+    let latestFetch = 0;
 
     // Function to fetch Ollama models
     const fetchOllamaModels = async () => {
-        ({ models: ollamaModels, error: modelLoadError } =
-            await loadOllamaModels(ollamaClient));
+        const fetchId = ++latestFetch;
+        const { models, error } = await loadOllamaModels(ollamaClient);
+        // A slower earlier request (often to the previous URL) must not
+        // replace the list of a later Refresh.
+        if (fetchId !== latestFetch) return;
 
         // Update dropdown if it exists
         if (dropdownComponent) {
             fillOllamaModelDropdown(
                 dropdownComponent,
-                ollamaModels,
-                modelLoadError,
+                models,
+                error,
                 currentModel
             );
         }
