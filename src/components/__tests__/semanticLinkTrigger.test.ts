@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseTrigger } from "../semanticLinkTrigger";
+import { isInsideFencedCode, parseTrigger } from "../semanticLinkTrigger";
 
 describe("parseTrigger (spec item 1: trigger parsing)", () => {
     it("matches the trigger at the start and returns the query + start offset", () => {
@@ -35,5 +35,45 @@ describe("parseTrigger (spec item 1: trigger parsing)", () => {
 
     it("returns null for a trigger starting with '[' (would collide with [[)", () => {
         expect(parseTrigger("[[abc", "[[")).toBeNull();
+    });
+});
+
+describe("isInsideFencedCode", () => {
+    const inside = (lines: string[], line: number) =>
+        isInsideFencedCode((i) => lines[i], line);
+
+    it("is false in prose, before and after a closed block", () => {
+        const lines = ["before", "```", "code", "```", "after"];
+        expect(inside(lines, 0)).toBe(false);
+        expect(inside(lines, 4)).toBe(false);
+    });
+
+    it("is true between the fences and on the fence lines", () => {
+        const lines = ["before", "```js", "code", "```", "after"];
+        expect(inside(lines, 1)).toBe(true);
+        expect(inside(lines, 2)).toBe(true);
+        expect(inside(lines, 3)).toBe(true);
+    });
+
+    it("runs an unclosed block to the end of the note", () => {
+        expect(inside(["~~~", "code", "more"], 2)).toBe(true);
+    });
+
+    it("closes only on the same fence character, at least as long, with nothing after it", () => {
+        const lines = ["````", "```", "~~~~", "```` js", "still code", "`````", "after"];
+        expect(inside(lines, 4)).toBe(true);
+        expect(inside(lines, 6)).toBe(false);
+        expect(inside(["```", "~~~", "code"], 2)).toBe(true);
+    });
+
+    it("reads a fence inside a list item or a quote", () => {
+        expect(inside(["- item", "    ```", "    code"], 2)).toBe(true);
+        expect(inside(["> ```", "> code", "> ```", "> prose"], 1)).toBe(true);
+        expect(inside(["> ```", "> code", "> ```", "> prose"], 3)).toBe(false);
+    });
+
+    it("does not take inline code that starts a line for a fence", () => {
+        expect(inside(["```inline``` words", "prose"], 1)).toBe(false);
+        expect(inside(["``two`` words", "prose"], 1)).toBe(false);
     });
 });

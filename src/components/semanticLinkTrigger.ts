@@ -28,3 +28,38 @@ export function parseTrigger(
         startCh: idx,
     };
 }
+
+// A fence line: optional indent or blockquote markers, then 3+ backticks or
+// tildes. Group 1 is the fence itself, group 2 what follows it.
+const FENCE = /^[\s>]*(`{3,}|~{3,})(.*)$/;
+
+/**
+ * Whether `line` sits inside a fenced code block (``` or ~~~), reading the
+ * lines above it. A block left open runs to the end of the note, as it does
+ * in the editor. The fence lines themselves count as inside.
+ */
+export function isInsideFencedCode(
+    getLine: (line: number) => string,
+    line: number
+): boolean {
+    let open: string | null = null;
+    for (let i = 0; i <= line; i++) {
+        const match = FENCE.exec(getLine(i));
+        if (!match) continue;
+        const [, fence, rest] = match;
+        if (open === null) {
+            // A backtick fence cannot carry a backtick in its info string:
+            // that line is inline code, not a fence.
+            if (fence[0] === "`" && rest.includes("`")) continue;
+            open = fence;
+        } else if (
+            fence[0] === open[0] &&
+            fence.length >= open.length &&
+            rest.trim() === ""
+        ) {
+            if (i === line) return true;
+            open = null;
+        }
+    }
+    return open !== null;
+}

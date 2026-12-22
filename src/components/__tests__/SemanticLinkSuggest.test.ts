@@ -85,6 +85,18 @@ describe("SemanticLinkSuggest.onTrigger (spec item 1)", () => {
         });
     });
 
+    it("does not open inside a fenced code block", () => {
+        const suggest = makeSuggest({ trigger: ";;" });
+        const lines = ["Some prose", "```c", "for (;;) {", "```", "after ;;loop"];
+        const editor = { getLine: (line: number) => lines[line] };
+        expect(suggest.onTrigger({ line: 2, ch: 10 }, editor as never, null)).toBeNull();
+        expect(suggest.onTrigger({ line: 4, ch: 12 }, editor as never, null)).toEqual({
+            start: { line: 4, ch: 6 },
+            end: { line: 4, ch: 12 },
+            query: "loop",
+        });
+    });
+
     it("returns null when the trigger is disabled (empty)", () => {
         const suggest = makeSuggest({ trigger: "" });
         const editor = { getLine: () => "anything" };

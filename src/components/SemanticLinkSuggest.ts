@@ -17,7 +17,7 @@ import type { SettingsService } from "@/application/SettingsService";
 import type { SimilarNote } from "@/domain/model/SimilarNote";
 import type { TextSearchService } from "@/domain/service/TextSearchService";
 import { triggerHoverLink } from "./hoverLinkPreview";
-import { parseTrigger } from "./semanticLinkTrigger";
+import { isInsideFencedCode, parseTrigger } from "./semanticLinkTrigger";
 import { resolveWikilink } from "./semanticSearchActions";
 import { searchFailureNoticeText } from "@/utils/errorHandling";
 
@@ -119,7 +119,9 @@ export class SemanticLinkSuggest
         const lineUpToCursor = editor.getLine(cursor.line).slice(0, cursor.ch);
 
         const match = parseTrigger(lineUpToCursor, trigger);
-        if (!match) {
+        // Code often holds the trigger itself (`for (;;)`), and a link put in
+        // a code block is not a link: no popup and no search request there.
+        if (!match || isInsideFencedCode((line) => editor.getLine(line), cursor.line)) {
             this.leaveTrigger();
             return null;
         }
