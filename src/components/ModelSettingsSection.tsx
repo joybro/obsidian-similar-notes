@@ -310,14 +310,17 @@ export class ModelSettingsSection {
             },
         });
         const ollama = [...ollamaResult.builders];
-        // Fetch models after the Ollama rows render (only when they are shown,
-        // not when definitions are built for search indexing).
+        // Fetch models after the Ollama rows render, and only while Ollama is
+        // the selected provider: Obsidian draws the hidden rows of the other
+        // providers too, and the list request goes to the Ollama server.
+        // Selecting Ollama re-renders the tab, which draws this row again.
         if (ollama.length > 0) {
             const first = ollama[0];
             ollama[0] = {
                 ...first,
                 render: (setting, group) => {
                     first.render(setting, group);
+                    if (this.tempModelProvider !== "ollama") return;
                     window.setTimeout(() => void ollamaResult.fetchModels(), 0);
                 },
             };
