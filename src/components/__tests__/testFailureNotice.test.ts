@@ -8,11 +8,15 @@ import type { SettingRow } from "../settingDefinitions";
 import { testFailureNoticeText } from "../testFailureNotice";
 
 const notices = vi.hoisted(() => [] as string[]);
+const hidden = vi.hoisted(() => [] as string[]);
 vi.mock("obsidian", async (importOriginal) => {
     const actual = await importOriginal<typeof import("obsidian")>();
     class Notice {
-        constructor(message: string) {
+        constructor(private message: string) {
             notices.push(message);
+        }
+        hide() {
+            hidden.push(this.message);
         }
     }
     return { ...actual, Notice };
@@ -99,9 +103,11 @@ describe("Test connection says what failed", () => {
             })
         );
 
+        hidden.length = 0;
         await click();
 
         expect(notices.at(-1)).toBe("Test failed: the API key was rejected. Check it in settings.");
+        expect(hidden).toEqual([notices[0]]);
         spy.mockRestore();
     });
 
@@ -125,9 +131,11 @@ describe("Test connection says what failed", () => {
             })
         );
 
+        hidden.length = 0;
         await click();
 
         expect(notices.at(-1)).toBe("Test failed: the API key was rejected. Check it in settings.");
+        expect(hidden).toEqual([notices[0]]);
         spy.mockRestore();
     });
 
@@ -151,9 +159,11 @@ describe("Test connection says what failed", () => {
             })
         );
 
+        hidden.length = 0;
         await click();
 
         expect(notices.at(-1)).toBe("Connection successful! Model is ready for embeddings.");
+        expect(hidden).toEqual([notices[0]]);
         spy.mockRestore();
     });
 });

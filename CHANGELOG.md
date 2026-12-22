@@ -26,6 +26,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Opening the settings contacts the Ollama server only when Ollama is selected**: with the built-in model, OpenAI or Gemini selected, opening the plugin settings still asked the Ollama server URL (by default `http://localhost:11434`) for its model list. The request is now sent only while Ollama is the selected provider.
 
+-   **One notice per connection test**: the "Testing connection..." notice stayed next to the result, and on a slow server it disappeared before the result came. It now stays until the answer comes and is then replaced by it.
+
 ## [1.11.0] - 2026-12-22
 
 ### Added

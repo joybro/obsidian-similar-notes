@@ -5,11 +5,15 @@ import { OllamaClient } from "@/adapter/ollama";
 import { ProviderRequestTimeoutError } from "@/utils/requestWithTimeout";
 
 const notices = vi.hoisted(() => [] as string[]);
+const hidden = vi.hoisted(() => [] as string[]);
 vi.mock("obsidian", async (importOriginal) => {
     const actual = await importOriginal<typeof import("obsidian")>();
     class Notice {
-        constructor(message: string) {
+        constructor(private message: string) {
             notices.push(message);
+        }
+        hide() {
+            hidden.push(this.message);
         }
     }
     return { ...actual, Notice };
@@ -221,9 +225,12 @@ describe("Ollama Test connection says what failed", () => {
         });
         const { setting, handlers } = makeFullFakeSetting();
         result.builders.forEach((row) => row.render(setting as never, undefined as never));
+        hidden.length = 0;
         await handlers.clicks[1]();
         spy.mockRestore();
         expect(notices).toHaveLength(2);
+        // One press, one answer: the progress notice is taken down.
+        expect(hidden).toEqual([notices[0]]);
         return notices[1];
     }
 

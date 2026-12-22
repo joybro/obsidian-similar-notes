@@ -129,15 +129,18 @@ function geminiTestConnectionRow(
                         return;
                     }
 
-                    new Notice(`Testing connection with model ${model}...`);
+                    // Stays up until the answer comes (duration 0), then gives way to it.
+                    const progress = new Notice(`Testing connection with model ${model}...`, 0);
 
                     try {
                         const client = new GeminiClient(apiKey);
                         // Not client.testConnection: it answers false for every
                         // failure, and the notice has to say which one happened.
                         await client.embedText(model, "test");
+                        progress.hide();
                         new Notice("Connection successful! Model is ready for embeddings.");
                     } catch (error) {
+                        progress.hide();
                         new Notice(testFailureNoticeText(error));
                     }
                 });
