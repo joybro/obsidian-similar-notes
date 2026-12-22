@@ -406,11 +406,19 @@ export default class MainPlugin extends Plugin {
         // With no note metadata at all, stored rows are left over from a model
         // change or reindex that stopped before its model loaded: start empty.
         // (Errored notes alone mean indexing ran, so they are not retried.)
+        const indexedNotes = this.indexedNotesMTimeStore.getCurrentIndexedNoteCount();
         const keepStored = firstTime && (
-            this.indexedNotesMTimeStore.getCurrentIndexedNoteCount() > 0 ||
+            indexedNotes > 0 ||
             this.erroredNoteStore.getCurrentErroredCount() > 0
         );
-        const loaded = await this.noteChunkRepository.init(vectorSize, vaultId, keepStored);
+        let loaded = await this.noteChunkRepository.init(vectorSize, vaultId, keepStored);
+        // Notes are listed as indexed but not one row is stored: the chunk
+        // database was lost on its own (the metadata lives in another one).
+        // Without this, no note would be indexed again or ever be found.
+        if (loaded && keepStored && indexedNotes > 0 && (await this.noteChunkRepository.count()) === 0) {
+            log.warn("No stored chunks for", indexedNotes, "indexed notes; indexing every note again");
+            loaded = false;
+        }
         if (!loaded) {
             if (firstTime) await this.indexedNotesMTimeStore.clear();
             logRejection(this.noteChangeQueue.enqueueAllNotes(), "queue all notes for reindex");

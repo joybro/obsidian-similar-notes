@@ -51,6 +51,7 @@ const SETTINGS = {
 async function startAfter(prepare: {
     clearMetadata: boolean;
     erroredPath?: string;
+    dropChunkDatabase?: boolean;
 }) {
     const vaultId = `interrupted-model-change-${Math.random()}`;
     const row = (path: string) => ({
@@ -66,6 +67,13 @@ async function startAfter(prepare: {
     await before.setMetadata("kept.md", 1, "v1:x");
     if (prepare.clearMetadata) await before.clear();
     before.close();
+    if (prepare.dropChunkDatabase) {
+        await new Promise<void>((resolve, reject) => {
+            const request = indexedDB.deleteDatabase(`${vaultId}-similar-notes`);
+            request.onsuccess = () => resolve();
+            request.onerror = () => reject(request.error);
+        });
+    }
 
     // Next start: deleted.md is gone from the vault.
     const file = { path: "kept.md", extension: "md", stat: { mtime: 1 } };
@@ -110,6 +118,7 @@ async function startAfter(prepare: {
         noteChunkRepository: {
             init: (size: number, vault: string, loadExisting: boolean) =>
                 db.init(size, vault, loadExisting),
+            count: () => db.count(),
         },
         noteChangeQueue: queue,
         indexedNotesMTimeStore: mtimes,
@@ -139,4 +148,14 @@ test("(control) an ordinary start keeps the rows and queues only the deletion", 
 test("(control) notes that only errored are not queued again on every start", async () => {
     const { queued } = await startAfter({ clearMetadata: true, erroredPath: "kept.md" });
     expect(queued).toEqual([]);
+});
+
+// The note metadata lives in its own database. When only the chunk database is
+// lost (removed by the browser, or by hand), the next start opens a new empty
+// one while the metadata still lists every note as indexed: no note would be
+// indexed again, and none would ever be found.
+test("a lost chunk database is rebuilt on the next start", async () => {
+    const { found, queued } = await startAfter({ clearMetadata: false, dropChunkDatabase: true });
+    expect(found).toEqual([]);
+    expect(queued).toContain("modified kept.md");
 });

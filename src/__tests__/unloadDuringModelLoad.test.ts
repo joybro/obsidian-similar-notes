@@ -72,6 +72,7 @@ function setup() {
         noteChunkingService: { init: vi.fn(async () => {}) },
         noteChunkRepository: {
             init: vi.fn(async () => calls.push("repo:init")),
+            count: async () => 1,
             dispose: vi.fn(async () => calls.push("repo:dispose")),
         },
         noteChangeQueue: { enqueueAllNotes: vi.fn(async () => {}), cleanup: () => {} },

@@ -71,6 +71,15 @@ database as well, the reopen fails and creates nothing: a new empty one would
 hold only the notes saved from then on, while the other databases still list
 every note as indexed.
 
+A chunk database that is gone is rebuilt at the next start, with no setting or
+command. The start opens a new empty chunk database; when the note metadata
+lists indexed notes but not one body row is stored, the metadata is cleared and
+every note is indexed again, as on a first install
+(`src/__tests__/interruptedModelChange.test.ts`). When all three databases are
+gone, nothing lists a note as indexed, and the start is a first install. A vault
+whose indexed notes all have no indexable text matches the same condition and
+is queued again at each start; those notes send no embedding request.
+
 ## 3. The editor drop handler defers to earlier handlers
 
 The `editor-drop` handler that turns a dragged Similar notes result into a

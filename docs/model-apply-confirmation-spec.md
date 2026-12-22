@@ -40,6 +40,7 @@ For the built-in provider, the existing download wording is kept.
 
 Even when applied with the same provider and the same model, the provider connection is created anew: the URL, API key, max tokens (for a custom model) and GPU settings applied this time are used in the reindexing that follows.
 If a new model load fails and the stored index stays with the old model's vectors, and then the new model loads on the next start (or retry), stored vectors of a different size are not opened but discarded, and all notes are reindexed.
+Changing the model, like `Reindex all notes`, clears the note metadata (the list of indexed notes with their modification times) at once, but the stored rows only after the new model has loaded, which can be a long download. If Obsidian closes in between, the next start finds stored rows with no note metadata and no errored notes: it discards those rows and starts from an empty index, and all notes are indexed again (`src/__tests__/interruptedModelChange.test.ts`). Kept rows would never be removed for a note deleted in the meantime, and rows of an old model with the same vector size would be searched with the new model's vectors. Errored notes alone mean indexing ran: that start keeps what is stored and does not queue them again.
 
 ## Map delta
 
