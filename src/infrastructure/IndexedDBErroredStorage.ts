@@ -1,4 +1,5 @@
 import log from "loglevel";
+import { IdbConnection } from "./IdbConnection";
 import { idbError } from "./idbError";
 
 /**
@@ -19,56 +20,32 @@ export interface ErroredNoteEntry {
  * on every launch.
  */
 export class IndexedDBErroredStorage {
-    private dbName = "";
     private readonly storeName = "errored";
-    private readonly version = 1;
-    private db: IDBDatabase | null = null;
+    private readonly connection = new IdbConnection(
+        1,
+        (db) => {
+            if (!db.objectStoreNames.contains(this.storeName)) {
+                db.createObjectStore(this.storeName, { keyPath: "path" });
+            }
+        },
+        "IndexedDBErroredStorage not initialized. Call init() first."
+    );
 
     /**
      * Initialize the IndexedDB database
      * @param vaultId - Unique identifier for the vault (app.appId)
      */
     async init(vaultId: string): Promise<void> {
-        this.dbName = `${vaultId}-similar-notes-errored`;
-        log.info(`Initializing IndexedDB for errored notes: ${this.dbName}`);
-
-        return new Promise((resolve, reject) => {
-            const request = indexedDB.open(this.dbName, this.version);
-
-            request.onerror = () => {
-                log.error("Failed to open errored IndexedDB:", request.error);
-                reject(idbError(request.error));
-            };
-
-            request.onsuccess = () => {
-                this.db = request.result;
-                // Close when another connection needs the database (a deleteDatabase,
-                // a version upgrade by a newer plugin instance): an instance that was
-                // turned off but is still referenced would otherwise block it, and
-                // every later open would queue behind it forever.
-                this.db.onversionchange = () => {
-                    this.db?.close();
-                    this.db = null;
-                };
-                log.info("IndexedDB for errored notes initialized successfully");
-                resolve();
-            };
-
-            request.onupgradeneeded = (event) => {
-                const db = (event.target as IDBOpenDBRequest).result;
-                if (!db.objectStoreNames.contains(this.storeName)) {
-                    db.createObjectStore(this.storeName, { keyPath: "path" });
-                    log.info("Created errored object store");
-                }
-            };
-        });
+        const dbName = `${vaultId}-similar-notes-errored`;
+        log.info(`Initializing IndexedDB for errored notes: ${dbName}`);
+        await this.connection.open(dbName);
     }
 
     /**
      * Insert or update an errored entry
      */
     async set(entry: ErroredNoteEntry): Promise<void> {
-        const db = this.ensureDb();
+        const db = this.connection.current ?? (await this.connection.reopen());
         return new Promise((resolve, reject) => {
             const tx = db.transaction([this.storeName], "readwrite");
             const request = tx.objectStore(this.storeName).put(entry);
@@ -85,7 +62,7 @@ export class IndexedDBErroredStorage {
      * Delete an errored entry by path
      */
     async delete(path: string): Promise<void> {
-        const db = this.ensureDb();
+        const db = this.connection.current ?? (await this.connection.reopen());
         return new Promise((resolve, reject) => {
             const tx = db.transaction([this.storeName], "readwrite");
             const request = tx.objectStore(this.storeName).delete(path);
@@ -102,7 +79,7 @@ export class IndexedDBErroredStorage {
      * Get all errored entries as a path-keyed map
      */
     async getAll(): Promise<Record<string, ErroredNoteEntry>> {
-        const db = this.ensureDb();
+        const db = this.connection.current ?? (await this.connection.reopen());
         return new Promise((resolve, reject) => {
             const tx = db.transaction([this.storeName], "readonly");
             const request = tx.objectStore(this.storeName).getAll();
@@ -125,7 +102,7 @@ export class IndexedDBErroredStorage {
      * Clear all errored entries
      */
     async clear(): Promise<void> {
-        const db = this.ensureDb();
+        const db = this.connection.current ?? (await this.connection.reopen());
         return new Promise((resolve, reject) => {
             const tx = db.transaction([this.storeName], "readwrite");
             const request = tx.objectStore(this.storeName).clear();
@@ -145,19 +122,7 @@ export class IndexedDBErroredStorage {
      * Close the database connection
      */
     close(): void {
-        if (this.db) {
-            this.db.close();
-            this.db = null;
-            log.info("IndexedDB for errored notes closed");
-        }
-    }
-
-    private ensureDb(): IDBDatabase {
-        if (!this.db) {
-            throw new Error(
-                "IndexedDBErroredStorage not initialized. Call init() first."
-            );
-        }
-        return this.db;
+        this.connection.close();
+        log.info("IndexedDB for errored notes closed");
     }
 }

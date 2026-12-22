@@ -61,6 +61,16 @@ queues behind that request forever: the plugin then loads with no status
 bar and no results (seen with the sidebar open: turn off, delete the index
 databases, turn on).
 
+The browser can also close a connection on its own (storage trouble, an app
+put in the background on a phone). It fires `close`, and every later
+transaction on that connection throws. The next read or write then opens the
+same database again (`src/infrastructure/IdbConnection.ts`), so notes keep
+being saved without a restart. A connection closed on purpose, by the
+teardown or on `versionchange`, stays closed. If the browser removed the
+database as well, the reopen fails and creates nothing: a new empty one would
+hold only the notes saved from then on, while the other databases still list
+every note as indexed.
+
 ## 3. The editor drop handler defers to earlier handlers
 
 The `editor-drop` handler that turns a dragged Similar notes result into a

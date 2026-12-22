@@ -1,4 +1,5 @@
 import log from "loglevel";
+import { IdbConnection } from "./IdbConnection";
 import { idbError, toError } from "./idbError";
 
 /**
@@ -31,11 +32,25 @@ interface Metadata {
  * Provides memory-efficient batch loading and persistence
  */
 export class IndexedDBChunkStorage {
-    private dbName = "";
     private readonly chunksStoreName = "chunks";
     private readonly metadataStoreName = "metadata";
-    private readonly version = 1;
-    private db: IDBDatabase | null = null;
+    private readonly connection = new IdbConnection(
+        1,
+        (db) => {
+            if (!db.objectStoreNames.contains(this.chunksStoreName)) {
+                const chunksStore = db.createObjectStore(this.chunksStoreName, {
+                    keyPath: "id",
+                    autoIncrement: true,
+                });
+                chunksStore.createIndex("path", "path", { unique: false });
+                chunksStore.createIndex("pathHash", "pathHash", { unique: false });
+            }
+            if (!db.objectStoreNames.contains(this.metadataStoreName)) {
+                db.createObjectStore(this.metadataStoreName, { keyPath: "key" });
+            }
+        },
+        "IndexedDB not initialized. Call init() first."
+    );
 
     /**
      * Initialize the IndexedDB database
@@ -44,70 +59,16 @@ export class IndexedDBChunkStorage {
      */
     async init(vaultId: string): Promise<void> {
         // Use Obsidian's naming pattern: {vaultId}-{purpose}
-        this.dbName = `${vaultId}-similar-notes`;
-        log.info(`Initializing IndexedDB: ${this.dbName}`);
-        return new Promise((resolve, reject) => {
-            const request = indexedDB.open(this.dbName, this.version);
-
-            request.onerror = () => {
-                log.error("Failed to open IndexedDB:", request.error);
-                reject(idbError(request.error));
-            };
-
-            request.onsuccess = () => {
-                this.db = request.result;
-                // Close when another connection needs the database (a deleteDatabase,
-                // a version upgrade by a newer plugin instance): an instance that was
-                // turned off but is still referenced would otherwise block it, and
-                // every later open would queue behind it forever.
-                this.db.onversionchange = () => {
-                    this.db?.close();
-                    this.db = null;
-                };
-                log.info("IndexedDB initialized successfully");
-                resolve();
-            };
-
-            request.onupgradeneeded = (event) => {
-                const db = (event.target as IDBOpenDBRequest).result;
-
-                // Create chunks store
-                if (!db.objectStoreNames.contains(this.chunksStoreName)) {
-                    const chunksStore = db.createObjectStore(
-                        this.chunksStoreName,
-                        { keyPath: "id", autoIncrement: true }
-                    );
-
-                    // Create indexes for efficient querying
-                    chunksStore.createIndex("path", "path", { unique: false });
-                    chunksStore.createIndex("pathHash", "pathHash", {
-                        unique: false,
-                    });
-
-                    log.info("Created chunks object store with indexes");
-                }
-
-                // Create metadata store
-                if (!db.objectStoreNames.contains(this.metadataStoreName)) {
-                    db.createObjectStore(this.metadataStoreName, {
-                        keyPath: "key",
-                    });
-
-                    log.info("Created metadata object store");
-                }
-            };
-        });
+        const dbName = `${vaultId}-similar-notes`;
+        log.info(`Initializing IndexedDB: ${dbName}`);
+        await this.connection.open(dbName);
     }
 
     /**
      * Insert a single chunk into IndexedDB
      */
     async put(chunk: NoteChunkInternal): Promise<void> {
-        this.ensureInitialized();
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(
@@ -131,11 +92,7 @@ export class IndexedDBChunkStorage {
      * More efficient than calling put() multiple times
      */
     async putMulti(chunks: NoteChunkInternal[]): Promise<void> {
-        this.ensureInitialized();
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         if (chunks.length === 0) {
             return;
@@ -165,11 +122,7 @@ export class IndexedDBChunkStorage {
      * Returns an array of chunks
      */
     async getByPath(path: string): Promise<NoteChunkInternal[]> {
-        this.ensureInitialized();
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(
@@ -207,11 +160,7 @@ export class IndexedDBChunkStorage {
      * Returns the number of chunks removed
      */
     async removeByPath(path: string): Promise<number> {
-        this.ensureInitialized();
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(
@@ -251,11 +200,7 @@ export class IndexedDBChunkStorage {
      * a rename. If the transaction fails, the source rows remain intact.
      */
     async replaceByPath(path: string, chunks: NoteChunkInternal[]): Promise<void> {
-        this.ensureInitialized();
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(
@@ -290,11 +235,7 @@ export class IndexedDBChunkStorage {
      * Get the total number of chunks in the database
      */
     async count(): Promise<number> {
-        this.ensureInitialized();
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(
@@ -326,15 +267,10 @@ export class IndexedDBChunkStorage {
         onBatch: (chunks: NoteChunkInternal[]) => Promise<void>,
         onProgress?: (processed: number, total: number) => void
     ): Promise<void> {
-        this.ensureInitialized();
-
         const total = await this.count();
         let processed = 0;
 
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(
@@ -406,11 +342,7 @@ export class IndexedDBChunkStorage {
      * Useful for testing or when changing models
      */
     async clear(): Promise<void> {
-        this.ensureInitialized();
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(
@@ -438,11 +370,7 @@ export class IndexedDBChunkStorage {
      * Returns true if migration from JSON to IndexedDB has been completed
      */
     async getMigrationFlag(): Promise<boolean> {
-        this.ensureInitialized();
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(
@@ -469,11 +397,7 @@ export class IndexedDBChunkStorage {
      * Used to track whether JSON to IndexedDB migration has been completed
      */
     async setMigrationFlag(value: boolean): Promise<void> {
-        this.ensureInitialized();
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(
@@ -507,22 +431,7 @@ export class IndexedDBChunkStorage {
      * Should be called when the plugin is unloaded
      */
     async close(): Promise<void> {
-        if (this.db) {
-            this.db.close();
-            this.db = null;
-            log.info("IndexedDB connection closed");
-        }
-    }
-
-    /**
-     * Ensure the database is initialized before operations
-     * Throws an error if not initialized
-     */
-    private ensureInitialized(): void {
-        if (!this.db) {
-            throw new Error(
-                "IndexedDB not initialized. Call init() first."
-            );
-        }
+        this.connection.close();
+        log.info("IndexedDB connection closed");
     }
 }

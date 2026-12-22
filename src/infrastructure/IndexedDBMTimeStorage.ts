@@ -1,4 +1,5 @@
 import log from "loglevel";
+import { IdbConnection } from "./IdbConnection";
 import { idbError } from "./idbError";
 
 /**
@@ -24,11 +25,20 @@ interface Metadata {
  * Provides persistent storage for tracking indexed notes
  */
 export class IndexedDBMTimeStorage {
-    private dbName = "";
     private readonly mtimesStoreName = "mtimes";
     private readonly metadataStoreName = "metadata";
-    private readonly version = 1;
-    private db: IDBDatabase | null = null;
+    private readonly connection = new IdbConnection(
+        1,
+        (db) => {
+            if (!db.objectStoreNames.contains(this.mtimesStoreName)) {
+                db.createObjectStore(this.mtimesStoreName, { keyPath: "path" });
+            }
+            if (!db.objectStoreNames.contains(this.metadataStoreName)) {
+                db.createObjectStore(this.metadataStoreName, { keyPath: "key" });
+            }
+        },
+        "IndexedDBMTimeStorage not initialized. Call init() first."
+    );
 
     /**
      * Initialize the IndexedDB database
@@ -36,63 +46,16 @@ export class IndexedDBMTimeStorage {
      */
     async init(vaultId: string): Promise<void> {
         // Use Obsidian's naming pattern: {vaultId}-{purpose}
-        this.dbName = `${vaultId}-similar-notes-mtimes`;
-        log.info(`Initializing IndexedDB for mtimes: ${this.dbName}`);
-
-        return new Promise((resolve, reject) => {
-            const request = indexedDB.open(this.dbName, this.version);
-
-            request.onerror = () => {
-                log.error("Failed to open IndexedDB:", request.error);
-                reject(idbError(request.error));
-            };
-
-            request.onsuccess = () => {
-                this.db = request.result;
-                // Close when another connection needs the database (a deleteDatabase,
-                // a version upgrade by a newer plugin instance): an instance that was
-                // turned off but is still referenced would otherwise block it, and
-                // every later open would queue behind it forever.
-                this.db.onversionchange = () => {
-                    this.db?.close();
-                    this.db = null;
-                };
-                log.info("IndexedDB for mtimes initialized successfully");
-                resolve();
-            };
-
-            request.onupgradeneeded = (event) => {
-                const db = (event.target as IDBOpenDBRequest).result;
-
-                // Create mtimes object store
-                if (!db.objectStoreNames.contains(this.mtimesStoreName)) {
-                    db.createObjectStore(
-                        this.mtimesStoreName,
-                        { keyPath: "path" }
-                    );
-                    log.info("Created mtimes object store");
-                }
-
-                // Create metadata object store
-                if (!db.objectStoreNames.contains(this.metadataStoreName)) {
-                    db.createObjectStore(this.metadataStoreName, {
-                        keyPath: "key",
-                    });
-                    log.info("Created metadata object store");
-                }
-            };
-        });
+        const dbName = `${vaultId}-similar-notes-mtimes`;
+        log.info(`Initializing IndexedDB for mtimes: ${dbName}`);
+        await this.connection.open(dbName);
     }
 
     /**
      * Get modification time for a specific path
      */
     async get(path: string): Promise<MTimeEntry | undefined> {
-        this.ensureInitialized();
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(
@@ -122,11 +85,7 @@ export class IndexedDBMTimeStorage {
         mtime: number,
         indexableTextHash?: string
     ): Promise<void> {
-        this.ensureInitialized();
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(
@@ -159,11 +118,7 @@ export class IndexedDBMTimeStorage {
         mtime: number,
         indexableTextHash?: string
     ): Promise<void> {
-        this.ensureInitialized();
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(
@@ -195,11 +150,7 @@ export class IndexedDBMTimeStorage {
      * Delete modification time for a specific path
      */
     async delete(path: string): Promise<void> {
-        this.ensureInitialized();
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(
@@ -223,11 +174,7 @@ export class IndexedDBMTimeStorage {
      * Get all modification times as a map
      */
     async getAll(): Promise<Record<string, MTimeEntry>> {
-        this.ensureInitialized();
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(
@@ -257,11 +204,7 @@ export class IndexedDBMTimeStorage {
      * Clear all modification times
      */
     async clear(): Promise<void> {
-        this.ensureInitialized();
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(
@@ -288,11 +231,7 @@ export class IndexedDBMTimeStorage {
      * Check if migration from JSON has been completed
      */
     async getMigrationFlag(): Promise<boolean> {
-        this.ensureInitialized();
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(
@@ -318,11 +257,7 @@ export class IndexedDBMTimeStorage {
      * Set migration flag to indicate JSON migration is complete
      */
     async setMigrationFlag(value: boolean): Promise<void> {
-        this.ensureInitialized();
-        const db = this.db;
-        if (!db) {
-            throw new Error("Database not initialized");
-        }
+        const db = this.connection.current ?? (await this.connection.reopen());
 
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(
@@ -352,18 +287,7 @@ export class IndexedDBMTimeStorage {
      * Close the database connection
      */
     close(): void {
-        if (this.db) {
-            this.db.close();
-            this.db = null;
-            log.info("IndexedDB for mtimes closed");
-        }
-    }
-
-    private ensureInitialized(): void {
-        if (!this.db) {
-            throw new Error(
-                "IndexedDBMTimeStorage not initialized. Call init() first."
-            );
-        }
+        this.connection.close();
+        log.info("IndexedDB for mtimes closed");
     }
 }
