@@ -62,6 +62,50 @@ describe("folderExclusion", () => {
             expect(shouldExcludeFile("a/b.md", patterns)).toBe(false);
         });
 
+        test("keeps bare alternation groups working", () => {
+            const patterns = ["(Daily|Work)/", "Notes/(a|b)/**"];
+            expect(shouldExcludeFile("Daily/a.md", patterns)).toBe(true);
+            expect(shouldExcludeFile("Work/sub/a.md", patterns)).toBe(true);
+            expect(shouldExcludeFile("Notes/b/x.md", patterns)).toBe(true);
+            expect(shouldExcludeFile("Home/a.md", patterns)).toBe(false);
+            expect(shouldExcludeFile("Notes/c/x.md", patterns)).toBe(false);
+        });
+
+        test("reads each parenthesis pair on its own", () => {
+            const inside = ["(Work (old)|Daily)/"];
+            expect(shouldExcludeFile("Work (old)/x.md", inside)).toBe(true);
+            expect(shouldExcludeFile("Daily/x.md", inside)).toBe(true);
+            expect(shouldExcludeFile("Work old/x.md", inside)).toBe(false);
+
+            const beside = ["Archive (2023)/(Daily|Work)/"];
+            expect(shouldExcludeFile("Archive (2023)/Work/x.md", beside)).toBe(true);
+            expect(shouldExcludeFile("Archive 2023/Work/x.md", beside)).toBe(false);
+
+            const nested = ["((a|b)|c)/", "@(d|(e|f))/"];
+            for (const folder of ["a", "b", "c", "d", "e", "f"]) {
+                expect(shouldExcludeFile(`${folder}/x.md`, nested)).toBe(true);
+            }
+        });
+
+        test("keeps regex groups working", () => {
+            expect(shouldExcludeFile("Daily/a.md", ["(?!Work)*/"])).toBe(true);
+            expect(shouldExcludeFile("Work/a.md", ["(?!Work)*/"])).toBe(false);
+            expect(shouldExcludeFile("Daily/a.md", ["(?:Daily)/"])).toBe(true);
+            // "?" as a wildcard inside a literal pair is not a regex group
+            expect(shouldExcludeFile("Archive (2023)/a.md", ["Archive (????)/"])).toBe(true);
+        });
+
+        test("matches an unpaired parenthesis literally", () => {
+            expect(shouldExcludeFile("a) list/x.md", ["a) list/"])).toBe(true);
+            expect(shouldExcludeFile("(draft/x.md", ["(draft/"])).toBe(true);
+        });
+
+        test("matches an escaped bar in parentheses literally", () => {
+            const patterns = ["(Daily\\|Work)/"];
+            expect(shouldExcludeFile("(Daily|Work)/x.md", patterns)).toBe(true);
+            expect(shouldExcludeFile("Daily/x.md", patterns)).toBe(false);
+        });
+
         test("should handle empty patterns array", () => {
             expect(shouldExcludeFile("any/file.md", [])).toBe(false);
         });

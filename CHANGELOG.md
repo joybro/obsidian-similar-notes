@@ -10,11 +10,11 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
--   **Reindex all works after the model failed to load at start**: when the model could not be loaded at start (for example Ollama was not running yet), starting the provider and running "Reindex all notes" showed "Reindexing all notes..." and then nothing: no notes were indexed and the panel kept saying it couldn't load the model. Reindex all now loads the model again and rebuilds the index. If the model still cannot be loaded, only the load failure notice appears, without "Reindexing started".
+-   **Reindex all works after the model failed to load at start**: when the model could not be loaded at start (for example Ollama was not running yet), starting the provider and running "Reindex all notes" showed "Reindexing all notes..." and then nothing: no notes were indexed and the panel kept saying it couldn't load the model. Reindex all now loads the model again and rebuilds the index. If the model still cannot be loaded, "Reindexing started" no longer appears.
 
 -   **The similar notes panel shows at the bottom of notes in the reading view**: the panel disappeared when you switched a note to the reading view, and a note opened in the reading view had no panel at all. It now shows at the bottom of the note in both the reading view and the editing view.
 
--   **Path exclusion patterns with parentheses exclude the folder**: a pattern such as `Archive (2023)/` excluded nothing, so notes in that folder were still indexed and shown. Parentheses in a path pattern are now matched as written. Glob groups such as `@(a|b)` keep working.
+-   **Path exclusion patterns with parentheses exclude the folder**: a pattern such as `Archive (2023)/` excluded nothing, so notes in that folder were still indexed and shown. Parentheses in a path pattern are now matched as written. Groups such as `@(a|b)/` and `(a|b)/` keep working.
 
 -   **Creating a note from the semantic search query no longer makes a second empty note**: when new notes go to the vault's top folder, Shift+Enter created the note and then opened a second, empty note named "<query> 1". If a note with that name was already there, Shift+Enter did nothing. It now creates one note and opens it, or opens the existing note.
 

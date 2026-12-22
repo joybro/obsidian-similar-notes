@@ -123,6 +123,12 @@ In the settings tab's exclusion group (renamed "Exclude files from index"):
 - **Path patterns** — the existing glob textarea, renamed from "Folder
   patterns" (globs match file paths, not just folders). Internal settings key
   `excludeFolderPatterns` is unchanged (no migration).
+  Parentheses in a path pattern are plain characters (`Archive (2023)/` names
+  that folder), except where the pair is a group: an extglob (`@(a|b)/`), a
+  bare pair with its own `|` (`(a|b)/`), or a regex group (`(?:…)`, `(?=…)`,
+  `(?!…)`, `(?<…)`). Bare groups are not advertised, but they worked before
+  parentheses became literal; breaking them would silently index folders the
+  user had excluded, and send them to a cloud provider when one is in use.
 - **Frontmatter properties** — new textarea, one rule per line, syntax above.
 - Excluded-files preview shows both sources with a badge per row.
 - "Apply folder patterns" button renamed "Apply exclusion rules"; it syncs

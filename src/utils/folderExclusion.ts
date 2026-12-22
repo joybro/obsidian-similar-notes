@@ -70,32 +70,42 @@ export function matchesGlobPattern(path: string, pattern: string): boolean {
 }
 
 /**
- * Escape parentheses that are not part of an extglob group (`@(…)`, `!(…)`,
- * `?(…)`, `+(…)`, `*(…)`). In a plain glob a bare `(` is a literal character,
- * as in folder names like `Archive (2023)/`, but picomatch reads it as a
- * regex group and would then match `Archive 2023/` instead.
+ * Escape parentheses that are plain characters, as in folder names like
+ * `Archive (2023)/`: picomatch reads a bare pair as a regex group and would
+ * then match `Archive 2023/` instead. A pair stays a group when it is
+ *   - an extglob: `@(…)`, `!(…)`, `?(…)`, `+(…)`, `*(…)`
+ *   - an alternation: a bare pair with its own `|`, as in `(Daily|Work)/`
+ *   - a regex group: `(?:…)`, `(?=…)`, `(?!…)`, `(?<…)`
+ * The last two have always worked here, so escaping them would silently put
+ * excluded folders back into the index.
  */
 function escapeLiteralParens(pattern: string): string {
-    const groups: boolean[] = []; // true = literal paren pair
-    let out = "";
-    for (let i = 0; i < pattern.length; i++) {
-        const ch = pattern[i];
+    const chars = [...pattern];
+    const open: { index: number; group: boolean }[] = [];
+    const literal = new Set<number>();
+    for (let i = 0; i < chars.length; i++) {
+        const ch = chars[i];
         if (ch === "\\") {
-            out += ch + (pattern[i + 1] ?? "");
             i++;
         } else if (ch === "(") {
-            const prev = i > 0 ? pattern[i - 1] : "";
-            const literal = prev === "" || !"@!?+*".includes(prev);
-            groups.push(literal);
-            out += literal ? "\\(" : "(";
+            const extglob = i > 0 && "@!?+*".includes(chars[i - 1]);
+            const regexGroup =
+                chars[i + 1] === "?" && ":=!<".includes(chars[i + 2] ?? " ");
+            open.push({ index: i, group: extglob || regexGroup });
+        } else if (ch === "|" && open.length > 0) {
+            open[open.length - 1].group = true;
         } else if (ch === ")") {
-            const literal = groups.length === 0 || groups.pop() === true;
-            out += literal ? "\\)" : ")";
-        } else {
-            out += ch;
+            const pair = open.pop();
+            if (!pair) {
+                literal.add(i);
+            } else if (!pair.group) {
+                literal.add(pair.index).add(i);
+            }
         }
     }
-    return out;
+    // An opening parenthesis that is never closed cannot start a group
+    for (const { index } of open) literal.add(index);
+    return chars.map((ch, i) => (literal.has(i) ? `\\${ch}` : ch)).join("");
 }
 
 /**
