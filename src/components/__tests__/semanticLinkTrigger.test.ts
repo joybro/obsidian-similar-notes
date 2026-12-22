@@ -72,8 +72,18 @@ describe("isInsideFencedCode", () => {
         expect(inside(["> ```", "> code", "> ```", "> prose"], 3)).toBe(false);
     });
 
+    it("reads a fence opened on the list marker line", () => {
+        for (const marker of ["- ", "* ", "+ ", "1. ", "2) ", "- [ ] ", "> - "]) {
+            const lines = [`${marker}\`\`\`js`, "  code", "  ```", "prose", "more prose"];
+            expect(inside(lines, 1), marker).toBe(true);
+            expect(inside(lines, 3), marker).toBe(false);
+            expect(inside(lines, 4), marker).toBe(false);
+        }
+    });
+
     it("does not take inline code that starts a line for a fence", () => {
         expect(inside(["```inline``` words", "prose"], 1)).toBe(false);
         expect(inside(["``two`` words", "prose"], 1)).toBe(false);
+        expect(inside(["- ```inline``` words", "prose"], 1)).toBe(false);
     });
 });

@@ -32,6 +32,10 @@ export function parseTrigger(
 // A fence line: optional indent or blockquote markers, then 3+ backticks or
 // tildes. Group 1 is the fence itself, group 2 what follows it.
 const FENCE = /^[\s>]*(`{3,}|~{3,})(.*)$/;
+// An opening fence may also sit on the line that starts a list item
+// ("- ```js", "1. ```", "- [ ] ```"); the closing one never does.
+const OPENING_FENCE =
+    /^(?:[\s>]|(?:[-*+]|\d{1,9}[.)])[ \t](?:\[.\][ \t])?)*(`{3,}|~{3,})(.*)$/;
 
 /**
  * Whether `line` sits inside a fenced code block (``` or ~~~), reading the
@@ -44,9 +48,11 @@ export function isInsideFencedCode(
 ): boolean {
     let open: string | null = null;
     for (let i = 0; i <= line; i++) {
-        const match = FENCE.exec(getLine(i));
+        const pattern: RegExp = open === null ? OPENING_FENCE : FENCE;
+        const match: RegExpExecArray | null = pattern.exec(getLine(i));
         if (!match) continue;
-        const [, fence, rest] = match;
+        const fence: string = match[1];
+        const rest: string = match[2];
         if (open === null) {
             // A backtick fence cannot carry a backtick in its info string:
             // that line is inline code, not a fence.

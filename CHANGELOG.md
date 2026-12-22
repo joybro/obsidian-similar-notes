@@ -14,6 +14,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Indexing recovers when the browser closes the index databases**: for example after the disk was full for a moment, new and changed notes were no longer indexed and the panel said "Couldn't search for similar notes" until you restarted Obsidian. The plugin now opens the databases again and continues.
 
+-   **Semantic link suggestions stay closed inside code blocks**: typing the trigger inside a fenced code block, as in `for (;;) x`, opened the suggestion popup and sent a search for the rest of the line. The trigger is now ignored inside fenced code blocks.
+
 ## [1.11.0] - 2026-12-22
 
 ### Added
