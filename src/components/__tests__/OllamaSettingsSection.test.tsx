@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { getOllamaSettingBuilders } from "../OllamaSettingsSection";
 import type { SimilarNotesSettings } from "@/application/SettingsService";
 import { OllamaClient } from "@/adapter/ollama";
+import { ProviderRequestTimeoutError } from "@/utils/requestWithTimeout";
 
 const notices = vi.hoisted(() => [] as string[]);
 vi.mock("obsidian", async (importOriginal) => {
@@ -162,37 +163,37 @@ describe("Ollama Test connection uses the values currently in the form", () => {
     it("tests the model picked in the dropdown after the section was rendered", async () => {
         notices.length = 0;
         const testModel = vi
-            .spyOn(OllamaClient.prototype, "testModel")
-            .mockResolvedValue(true);
+            .spyOn(OllamaClient.prototype, "generateEmbedding")
+            .mockResolvedValue([0.1]);
         const handlers = build(undefined);
 
         handlers.dropdown?.("nomic-embed-text");
         await handlers.clicks[1]();
 
         expect(notices).not.toContain("Please select a model first");
-        expect(testModel).toHaveBeenCalledWith("nomic-embed-text");
+        expect(testModel).toHaveBeenCalledWith("nomic-embed-text", "test");
         testModel.mockRestore();
     });
 
     it("tests the newly picked model, not the one shown at render", async () => {
         notices.length = 0;
         const testModel = vi
-            .spyOn(OllamaClient.prototype, "testModel")
-            .mockResolvedValue(true);
+            .spyOn(OllamaClient.prototype, "generateEmbedding")
+            .mockResolvedValue([0.1]);
         const handlers = build("old-model");
 
         handlers.dropdown?.("new-model");
         await handlers.clicks[1]();
 
-        expect(testModel).toHaveBeenCalledWith("new-model");
+        expect(testModel).toHaveBeenCalledWith("new-model", "test");
         testModel.mockRestore();
     });
 
     it("names the URL typed after the section was rendered", async () => {
         notices.length = 0;
         const testModel = vi
-            .spyOn(OllamaClient.prototype, "testModel")
-            .mockResolvedValue(true);
+            .spyOn(OllamaClient.prototype, "generateEmbedding")
+            .mockResolvedValue([0.1]);
         const handlers = build("nomic-embed-text");
 
         handlers.text?.("http://192.168.0.5:11434");
@@ -203,15 +204,102 @@ describe("Ollama Test connection uses the values currently in the form", () => {
     });
 });
 
+describe("Ollama Test connection says what failed", () => {
+    async function noticeAfterFailure(error: Error): Promise<string> {
+        notices.length = 0;
+        const spy = vi
+            .spyOn(OllamaClient.prototype, "generateEmbedding")
+            .mockRejectedValue(error);
+        const result = getOllamaSettingBuilders({
+            settings: { ollamaUrl: "http://localhost:11434" } as SimilarNotesSettings,
+            tempOllamaUrl: undefined,
+            tempOllamaModel: "bge-m3",
+            onOllamaUrlChange: vi.fn(),
+            onOllamaModelChange: vi.fn(),
+            updateApplyButtonState: vi.fn(),
+            onDropdownCreated: vi.fn(),
+        });
+        const { setting, handlers } = makeFullFakeSetting();
+        result.builders.forEach((row) => row.render(setting as never, undefined as never));
+        await handlers.clicks[1]();
+        spy.mockRestore();
+        expect(notices).toHaveLength(2);
+        return notices[1];
+    }
+
+    it("names the missing model when the server answers but does not have it", async () => {
+        // The body Ollama 0.40 sends for an unknown model on /api/embed.
+        const notice = await noticeAfterFailure(
+            new Error(
+                `Failed to generate embedding: HTTP 404. {"error":"model 'bge-m3' not found"}`
+            )
+        );
+
+        expect(notice).toBe(
+            "The Ollama server doesn't have the model bge-m3. Pull it with \"ollama pull bge-m3\" or pick another model."
+        );
+    });
+
+    it("says the server did not answer when the request itself failed", async () => {
+        const notice = await noticeAfterFailure(new Error("net::ERR_CONNECTION_REFUSED"));
+
+        expect(notice).toBe(
+            "Couldn't reach the Ollama server at http://localhost:11434. Check the server URL and that Ollama is running."
+        );
+    });
+
+    it("says the server did not answer when the request timed out", async () => {
+        const notice = await noticeAfterFailure(
+            new ProviderRequestTimeoutError("http://localhost:11434/api/embed", 60000)
+        );
+
+        expect(notice).toContain("Couldn't reach the Ollama server at http://localhost:11434.");
+    });
+
+    it("shows the server's own error text for any other answer", async () => {
+        const notice = await noticeAfterFailure(
+            new Error(
+                `Failed to generate embedding: HTTP 400. {"error":"this model does not support embeddings"}`
+            )
+        );
+
+        expect(notice).toBe("Test failed. The server said: this model does not support embeddings");
+    });
+
+    it("keeps a non-JSON error body readable", async () => {
+        const notice = await noticeAfterFailure(
+            new Error("Failed to generate embedding: HTTP 502. Bad Gateway")
+        );
+
+        expect(notice).toBe("Test failed. The server said: HTTP 502. Bad Gateway");
+    });
+
+    it("does not call a 404 from a wrong address a missing model", async () => {
+        const notice = await noticeAfterFailure(
+            new Error("Failed to generate embedding: HTTP 404. 404 page not found")
+        );
+
+        expect(notice).toBe("Test failed. The server said: HTTP 404. 404 page not found");
+    });
+
+    it("reports an answer without embeddings as it is", async () => {
+        const notice = await noticeAfterFailure(
+            new Error("Invalid embedding response from Ollama")
+        );
+
+        expect(notice).toBe("Test failed. Invalid embedding response from Ollama");
+    });
+});
+
 describe("Ollama server URL cleared in the form", () => {
     it("tests the default URL that Apply will use, not the saved one", async () => {
         notices.length = 0;
         const urls: string[] = [];
         const testModel = vi
-            .spyOn(OllamaClient.prototype, "testModel")
+            .spyOn(OllamaClient.prototype, "generateEmbedding")
             .mockImplementation(async function (this: OllamaClient) {
                 urls.push(this.getBaseUrl());
-                return true;
+                return [0.1];
             });
         const result = getOllamaSettingBuilders({
             settings: { ollamaUrl: "http://192.168.0.5:11434" } as SimilarNotesSettings,
@@ -351,6 +439,34 @@ describe("Ollama model list (fetchModels fills the dropdown)", () => {
 
         // Apply and Test use bge-m3, so the dropdown must not read "Select a model".
         expect(selectEl.selectedOptions[0].text).toBe("bge-m3 (not found)");
+        spy.mockRestore();
+    });
+
+    it("shows the current model on a server with no models at all", async () => {
+        const spy = vi
+            .spyOn(OllamaClient.prototype, "getModelsWithEmbeddingInfo")
+            .mockResolvedValue([]);
+        const { dropdown, options } = fakeDropdown();
+        const result = buildWith(dropdown, "bge-m3");
+
+        await result.fetchModels();
+
+        // Apply and Test still use bge-m3, so the dropdown keeps it selected.
+        expect(options.map((o) => o.text)).toEqual(["No models found", "bge-m3 (not found)"]);
+        expect(dropdown.value).toBe("bge-m3");
+        spy.mockRestore();
+    });
+
+    it("shows only the empty line when no model is set either", async () => {
+        const spy = vi
+            .spyOn(OllamaClient.prototype, "getModelsWithEmbeddingInfo")
+            .mockResolvedValue([]);
+        const { dropdown, options } = fakeDropdown();
+        const result = buildWith(dropdown, undefined);
+
+        await result.fetchModels();
+
+        expect(options.map((o) => o.text)).toEqual(["No models found"]);
         spy.mockRestore();
     });
 

@@ -16,6 +16,10 @@ All notable changes to this project will be documented in this file.
 
 -   **Semantic link suggestions stay closed inside code blocks**: typing the trigger inside a fenced code block, as in `for (;;) x`, opened the suggestion popup and sent a search for the rest of the line. The trigger is now ignored inside fenced code blocks.
 
+-   **The Ollama Test button says what went wrong**: every failed test showed "Connection failed: Model test failed", even when the server answered and only the model was missing. The notice now says whether the server could not be reached, the server does not have the model, or shows the error the server returned.
+
+-   **The Ollama model list keeps the current model on a server with no models**: on a server with no models, the list showed only "No models found" while Apply and Test still used the saved model. The current model now stays selected there, marked "(not found)".
+
 ## [1.11.0] - 2026-12-22
 
 ### Added

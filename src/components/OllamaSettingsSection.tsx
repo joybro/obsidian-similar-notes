@@ -156,6 +156,7 @@ function fillOllamaModelDropdown(
     }
     if (ollamaModels.length === 0) {
         dropdown.addOption("", "No models found");
+        showCurrentModel(dropdown, ollamaModels, currentModel);
         return;
     }
 
@@ -176,14 +177,22 @@ function fillOllamaModelDropdown(
         }
     });
 
-    // Apply and Test use the current model even when this server does not list
-    // it: show it, instead of letting the select fall back to "Select a model".
-    if (currentModel) {
-        if (!ollamaModels.some((m) => m.name === currentModel)) {
-            dropdown.addOption(currentModel, `${currentModel} (not found)`);
-        }
-        dropdown.setValue(currentModel);
+    showCurrentModel(dropdown, ollamaModels, currentModel);
+}
+
+// Apply and Test use the current model even when this server does not list
+// it (or lists nothing): show it selected, instead of letting the select fall
+// back to its first line.
+function showCurrentModel(
+    dropdown: DropdownComponent,
+    ollamaModels: OllamaModelWithEmbeddingInfo[],
+    currentModel: string | undefined
+): void {
+    if (!currentModel) return;
+    if (!ollamaModels.some((m) => m.name === currentModel)) {
+        dropdown.addOption(currentModel, `${currentModel} (not found)`);
     }
+    dropdown.setValue(currentModel);
 }
 
 async function testOllamaConnection(
@@ -199,15 +208,51 @@ async function testOllamaConnection(
     new Notice(`Testing connection to ${url} with model ${model}...`);
 
     try {
-        const success = await client.testModel(model);
-        if (success) {
-            new Notice("Connection successful! Model is ready for embeddings.");
-        } else {
-            new Notice(`Connection failed: Model test failed`);
-        }
+        // Not client.testModel: it answers false for every failure, and the
+        // notice has to say which one happened.
+        await client.generateEmbedding(model, "test");
+        new Notice("Connection successful! Model is ready for embeddings.");
     } catch (error) {
-        new Notice(`Connection failed: ${error}`);
+        new Notice(describeOllamaTestFailure(error, url, model));
     }
+}
+
+// One thing that happened and one thing to do next. OllamaClient throws
+// "Failed to generate embedding: HTTP <status>. <body>" when the server
+// answered with an error, and "Invalid embedding response from Ollama" when
+// the answer held no embedding; anything else means no answer came back
+// (connection refused, DNS, timeout).
+function describeOllamaTestFailure(error: unknown, url: string, model: string): string {
+    const message = error instanceof Error ? error.message : String(error);
+    const answered = /^Failed to generate embedding: (HTTP (\d{3})\. ([\s\S]*))$/.exec(message);
+    if (answered) {
+        const [, statusAndBody, status, body] = answered;
+        const serverError = readOllamaError(body);
+        // Ollama: {"error":"model 'x' not found"}. A 404 without that body
+        // is a wrong address, not a missing model.
+        if (status === "404" && serverError !== null && /\bmodel\b.*\bnot found/i.test(serverError)) {
+            return `The Ollama server doesn't have the model ${model}. Pull it with "ollama pull ${model}" or pick another model.`;
+        }
+        return `Test failed. The server said: ${serverError ?? statusAndBody}`;
+    }
+    if (message.startsWith("Invalid embedding response")) {
+        return `Test failed. ${message}`;
+    }
+    return `Couldn't reach the Ollama server at ${url}. Check the server URL and that Ollama is running.`;
+}
+
+/** The `error` text of an Ollama JSON error body, or null when it is not one. */
+function readOllamaError(body: string): string | null {
+    try {
+        const parsed: unknown = JSON.parse(body);
+        if (typeof parsed === "object" && parsed !== null && "error" in parsed) {
+            const text: unknown = parsed.error;
+            return typeof text === "string" && text !== "" ? text : null;
+        }
+    } catch {
+        // Not JSON: the caller shows the status and raw body.
+    }
+    return null;
 }
 
 // Model dropdown with a Refresh button. The list fills in later
