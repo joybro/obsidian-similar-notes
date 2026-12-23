@@ -90,6 +90,14 @@ describe("testFailureNoticeText", () => {
         );
     });
 
+    it("says a server that never answered did not answer in time", () => {
+        const error = new Error("Request timed out after 300s without an answer: https://x/v1");
+        error.name = "ProviderRequestTimeoutError";
+        expect(testFailureNoticeText(error)).toBe(
+            "Test failed: the model server didn't answer in time. Wait a moment and try again."
+        );
+    });
+
     it("shows any other error as it came", () => {
         expect(
             testFailureNoticeText(new Error("Failed to generate embedding: 500. upstream down"))

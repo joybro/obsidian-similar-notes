@@ -279,12 +279,14 @@ describe("Ollama Test connection says what failed", () => {
         );
     });
 
-    it("says the server did not answer when the request timed out", async () => {
+    it("does not call a server that never answered an unreachable one", async () => {
         const notice = await noticeAfterFailure(
             new ProviderRequestTimeoutError("http://localhost:11434/api/embed", 60000)
         );
 
-        expect(notice).toContain("Couldn't reach the Ollama server at http://localhost:11434.");
+        expect(notice).toBe(
+            "Test failed: the model server didn't answer in time. Wait a moment and try again."
+        );
     });
 
     it("shows the server's own error text for any other answer", async () => {

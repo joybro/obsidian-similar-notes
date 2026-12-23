@@ -3,6 +3,8 @@ import type { SimilarNotesSettings } from "@/application/SettingsService";
 import { Notice } from "obsidian";
 import type { DropdownComponent } from "obsidian";
 import type { SettingRow } from "./settingDefinitions";
+import { testFailureNoticeText } from "./testFailureNotice";
+import { ProviderRequestTimeoutError } from "@/utils/requestWithTimeout";
 
 interface OllamaSettingsSectionProps {
     settings: SimilarNotesSettings;
@@ -223,8 +225,9 @@ async function testOllamaConnection(
 // One thing that happened and one thing to do next. OllamaClient throws
 // "Failed to generate embedding: HTTP <status>. <body>" when the server
 // answered with an error, and "Invalid embedding response from Ollama" when
-// the answer held no embedding; anything else means no answer came back
-// (connection refused, DNS, timeout).
+// the answer held no embedding. A timeout means the server may have been
+// reached but never answered; anything else means none was reached
+// (connection refused, DNS).
 function describeOllamaTestFailure(error: unknown, url: string, model: string): string {
     const message = error instanceof Error ? error.message : String(error);
     const answered = /^Failed to generate embedding: (HTTP (\d{3})\. ([\s\S]*))$/.exec(message);
@@ -240,6 +243,9 @@ function describeOllamaTestFailure(error: unknown, url: string, model: string): 
     }
     if (message.startsWith("Invalid embedding response")) {
         return `Test failed. ${message}`;
+    }
+    if (error instanceof ProviderRequestTimeoutError) {
+        return testFailureNoticeText(error);
     }
     return `Couldn't reach the Ollama server at ${url}. Check the server URL and that Ollama is running.`;
 }
