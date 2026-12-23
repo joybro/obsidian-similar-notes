@@ -204,9 +204,8 @@ export default class MainPlugin extends Plugin {
             noteChunkRepository: this.noteChunkRepository,
             modelService: this.modelService,
             isExcluded,
-            onRetry: () => {
-                logRejection(this.init(this.settingsService.get().modelId, true, false), "retry model load");
-            },
+            onRetry: () => logRejection(this.init(this.settingsService.get().modelId, true, false), "retry model load"),
+            canRetryLoad: () => this.modelLoadGate.canRetry(),
             onOpenSettings: () => openPluginSettings(this.app),
         });
     }

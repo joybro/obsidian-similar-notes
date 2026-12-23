@@ -20,6 +20,9 @@ export interface StatusBarViewConfig {
     noteChunkRepository: NoteChunkRepository;
     modelService: EmbeddingService;
     onRetry: () => void;
+    // Whether the failed model load is one that trying again can fix (the
+    // gate holds it: ModelLoadGate.canRetry).
+    canRetryLoad?: () => boolean;
     onOpenSettings: () => void;
     // Current exclusion rules; excluded notes are left out of the total so
     // the count matches the Indexed line in settings.
@@ -194,8 +197,10 @@ export class StatusBarView {
             item.setTitle(`⚠ ${lastError}`).setIsLabel(true)
         );
 
-        // Show Retry only for Ollama connection errors
-        if (this.isOllamaConnectionError(lastError)) {
+        // Retry when trying again can fix it without a settings change: a
+        // server that was not reached (any provider) or a failed download,
+        // and the Ollama errors (start Ollama or pull the model, then retry).
+        if (this.config.canRetryLoad?.() || this.isOllamaConnectionError(lastError)) {
             menu.addItem((item) =>
                 item
                     .setTitle("Retry")

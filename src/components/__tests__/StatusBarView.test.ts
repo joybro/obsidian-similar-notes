@@ -49,6 +49,7 @@ vi.mock("obsidian", () => ({
 }));
 
 import { StatusBarView, type StatusBarViewConfig } from "../StatusBarView";
+import { ModelLoadGate } from "@/application/ModelLoadGate";
 
 function createFakeStatusBarItem() {
     return {
@@ -396,5 +397,97 @@ describe("제목 백필과 일반 색인의 진행 알림", () => {
             "Similar Notes: 200 notes remaining to index",
             "Similar Notes: 100 notes remaining to index",
         ]);
+    });
+});
+
+// The menu's Retry starts the failed model load again. It is offered exactly
+// when opening a note would start that load again too (ModelLoadGate holds
+// the load: a server that was not reached, any provider, or a failed
+// built-in download), and for the Ollama errors it always was.
+describe("StatusBarView error menu offers Retry when the failed load can be tried again", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        capturedTitles.length = 0;
+        capturedActions.clear();
+    });
+
+    const again = async (): Promise<void> => {};
+
+    // The gate after a load of `provider` failed with `error`, as main.ts reports it.
+    function failedGate(error: unknown, provider: string): ModelLoadGate {
+        const gate = new ModelLoadGate({ setWaiting: () => {} });
+        gate.fail(error, provider, again, gate.begin());
+        return gate;
+    }
+
+    async function menuTitles(lastError: string, gate: ModelLoadGate | null): Promise<string[]> {
+        const { config, statusBarItem, modelError$ } = createConfig();
+        if (gate) {
+            config.canRetryLoad = () => gate.canRetry();
+        }
+        new StatusBarView(config);
+        modelError$.next(lastError);
+        const handler = statusBarItem.addEventListener.mock.calls[0][1] as (
+            evt: MouseEvent
+        ) => void;
+        handler({} as MouseEvent);
+        await vi.waitFor(() => expect(capturedTitles).toContain("Settings"));
+        return [...capturedTitles];
+    }
+
+    const GEMINI = "couldn't reach the Gemini server. Check your internet connection.";
+    const TYPED =
+        "couldn't reach the server at http://127.0.0.1:1234/v1. Check the server URL and that the server is running.";
+
+    it.each([
+        ["Gemini, host name not resolved", GEMINI, "gemini", "net::ERR_NAME_NOT_RESOLVED"],
+        ["a server at a typed address, refused", TYPED, "openai", "net::ERR_CONNECTION_REFUSED"],
+    ])("%s: the error and Retry", async (_name, lastError, provider, raw) => {
+        const titles = await menuTitles(lastError, failedGate(new Error(raw), provider));
+
+        expect(titles).toContain(`⚠ ${lastError}`);
+        expect(titles).toContain("Retry");
+    });
+
+    it("a failed built-in download: Retry", async () => {
+        const gate = failedGate(new TypeError("Failed to fetch"), "builtin");
+
+        expect(await menuTitles("Network error", gate)).toContain("Retry");
+    });
+
+    it("a failure the gate does not try again (a refused key): no Retry", async () => {
+        const lastError = "authentication failed (401). Check your API key.";
+        const titles = await menuTitles(lastError, failedGate(new Error("401 Unauthorized"), "openai"));
+
+        expect(titles).toContain(`⚠ ${lastError}`);
+        expect(titles).not.toContain("Retry");
+    });
+
+    it("once the next load has begun the gate holds nothing to retry", () => {
+        const gate = failedGate(new Error("net::ERR_CONNECTION_REFUSED"), "openai");
+        expect(gate.canRetry()).toBe(true);
+
+        gate.begin();
+
+        expect(gate.canRetry()).toBe(false);
+    });
+
+    it("an Ollama error keeps Retry with no gate answer", async () => {
+        const lastError = "Cannot connect to Ollama server - check if Ollama is running";
+
+        expect(await menuTitles(lastError, null)).toContain("Retry");
+    });
+
+    it("Retry runs the load the plugin wired", async () => {
+        const { config, statusBarItem, modelError$ } = createConfig();
+        config.canRetryLoad = () => true;
+        new StatusBarView(config);
+        modelError$.next(GEMINI);
+        (statusBarItem.addEventListener.mock.calls[0][1] as (evt: MouseEvent) => void)({} as MouseEvent);
+        await vi.waitFor(() => expect(capturedActions.has("Retry")).toBe(true));
+
+        capturedActions.get("Retry")?.();
+
+        expect(config.onRetry).toHaveBeenCalledTimes(1);
     });
 });

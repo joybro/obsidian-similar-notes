@@ -228,6 +228,15 @@ export class ModelLoadGate {
     }
 
     /**
+     * Whether a failed load is held that opening a note would start again (a
+     * server that was not reached, a failed built-in download). The status
+     * bar menu offers Retry for the same loads.
+     */
+    canRetry(): boolean {
+        return this.retry !== null;
+    }
+
+    /**
      * A note was opened, or the network came back: start a load that failed
      * to download or to reach its server again (see fail).
      */
