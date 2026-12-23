@@ -1,6 +1,6 @@
 import type { EmptyReason } from "@/components/emptyStateText";
 import { MissingApiKeyError } from "@/domain/service/missingApiKey";
-import { isNetworkError, loadFailureNotices } from "@/utils/errorHandling";
+import { isNetworkError, loadFailureNotices, ModelNotReadyError } from "@/utils/errorHandling";
 import { logRejection } from "@/utils/logRejection";
 import { Subject, type Observable, type Subscription } from "rxjs";
 import { serverFailureReason } from "./serverFailureReason";
@@ -207,7 +207,11 @@ export class ModelLoadGate {
         }
         const failure = modelLoadFailure(error, provider);
         this.end({ failed: failure });
-        this.retry = failure === "download" ? retry : null;
+        this.retry = null;
+        if (failure === "download") {
+            this.retry = retry;
+            this.loadError = new ModelNotReadyError("download-failed");
+        }
     }
 
     /**
@@ -272,7 +276,9 @@ export class ModelLoadGate {
      * again, as opening a note does, and waits for it. Any failed load that
      * is still held (also one no search starts again: a limit, a refused key)
      * throws its error, so the search Notice names the cause the panel line
-     * names. With no failed load held the search runs.
+     * names. A load still running that no note open started (plugin start,
+     * Apply, reindex) is not waited for, since it can be a long download: the
+     * search fails at once and says so. Otherwise the search runs.
      */
     async readyForSearch(): Promise<void> {
         if (this.searchRetries) {
@@ -284,6 +290,9 @@ export class ModelLoadGate {
         }
         if (this.loadError) {
             throw this.loadError;
+        }
+        if (this.loading) {
+            throw new ModelNotReadyError(this.downloadShown ? "downloading" : "loading");
         }
     }
 

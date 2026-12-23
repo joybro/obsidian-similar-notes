@@ -101,6 +101,25 @@ export const GEMINI_ERROR_PATTERNS: ErrorPattern[] = [
     }
 ];
 
+/**
+ * A text search asked for while there is no model to search with, for a
+ * reason the model settings are not to blame for: the model is being
+ * downloaded or loaded, or its download failed (ModelLoadGate).
+ */
+export class ModelNotReadyError extends Error {
+    constructor(readonly state: "downloading" | "loading" | "download-failed") {
+        super(`Model not ready: ${state}`);
+        this.name = "ModelNotReadyError";
+    }
+}
+
+const NOT_READY = {
+    downloading: "the model is still being downloaded. Try again when it's ready.",
+    loading: "the model is still loading. Try again in a moment.",
+    // Opening a note is what starts a failed download again.
+    "download-failed": "couldn't download the model. Check your connection, then open a note to try again.",
+} as const;
+
 /** The HTTP status in an error one of our embedding adapters threw, else null. */
 function answeredStatus(error: Error): string | null {
     return /^Failed to generate embeddings?: (?:HTTP )?(\d{3})\b/.exec(error.message)?.[1] ?? null;
@@ -181,6 +200,7 @@ export function describeSearchFailure(error: unknown): string | null {
     if (error instanceof MissingApiKeyError) {
         return `add your ${error.provider} API key in Settings.`;
     }
+    if (error instanceof ModelNotReadyError) return NOT_READY[error.state];
     const message = error.message;
 
     const status = answeredStatus(error);

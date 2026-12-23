@@ -18,6 +18,7 @@ vi.mock("obsidian", async (importOriginal) => ({
     },
 }));
 
+import { Subject } from "rxjs";
 import { ModelLoadGate } from "@/application/ModelLoadGate";
 import { describeSearchFailure, loadFailureNotices, searchFailureNoticeText } from "@/utils/errorHandling";
 import { GeminiEmbeddingProvider } from "../GeminiEmbeddingProvider";
@@ -181,7 +182,11 @@ describe("a text search after a model load that reached no server", () => {
         const gate = new ModelLoadGate({ setWaiting: () => {} });
         const retry = vi.fn(async () => {});
         gate.fail(new Error("Failed to fetch"), "builtin", retry, gate.begin());
-        await expect(gate.readyForSearch()).rejects.toThrow("Failed to fetch");
+        await expect(gate.readyForSearch()).rejects.toSatisfy(
+            (error) =>
+                searchFailureNoticeText(error) ===
+                "Similar Notes: search failed: couldn't download the model. Check your connection, then open a note to try again."
+        );
         expect(retry).not.toHaveBeenCalled();
         // Opening a note still does.
         gate.noteOpened();
@@ -216,6 +221,48 @@ describe("a text search after a model load the server refused", () => {
         request.mockResolvedValue(ANSWER);
         await load();
         expect((await search.findSimilarNotesFromText("query")).similarNotes).toHaveLength(1);
+    });
+});
+
+// The first minutes after an install: the built-in model is on its way.
+describe("a text search while the model is not ready yet", () => {
+    const notice = (gate: ModelLoadGate) =>
+        gate.readyForSearch().then(() => "searched", searchFailureNoticeText);
+
+    test("says loading, then downloading once the panel does, and runs when the load ends", async () => {
+        vi.useFakeTimers();
+        try {
+            const progress$ = new Subject<number>();
+            const gate = new ModelLoadGate({ setWaiting: () => {} }, 2000);
+            gate.watch(progress$);
+            const load = gate.begin();
+            progress$.next(5);
+            expect(await notice(gate)).toBe(
+                "Similar Notes: search failed: the model is still loading. Try again in a moment."
+            );
+            vi.advanceTimersByTime(2000);
+            expect(await notice(gate)).toBe(
+                "Similar Notes: search failed: the model is still being downloaded. Try again when it's ready."
+            );
+            gate.finish(load);
+            expect(await notice(gate)).toBe("searched");
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    // Chromium and WebKit word a failed download differently.
+    test.each(["Failed to fetch", "Load failed"])("%s: the download failed; opening a note starts it again and the search waits for it", async (message) => {
+        const gate = new ModelLoadGate({ setWaiting: () => {} });
+        const retry = async (): Promise<void> => {
+            const load = gate.begin();
+            await Promise.resolve();
+            gate.finish(load);
+        };
+        gate.fail(new Error(message), "builtin", retry, gate.begin());
+        expect(await notice(gate)).toContain("couldn't download the model.");
+        gate.noteOpened();
+        expect(await notice(gate)).toBe("searched");
     });
 });
 

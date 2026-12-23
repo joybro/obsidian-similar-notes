@@ -77,7 +77,11 @@ failed for another reason (a limit, a refused key, a missing model) a search
 does not start it again, but its Notice names the load's cause too, when it is
 a known one, since that is why there is no model to search with. A search does not
 start a failed built-in download again and does not wait for a load the user
-started (start, Apply, reindex): those fail as before. The status bar takes its
+started (start, Apply, reindex), which can be a long download: it fails at once
+and its Notice says which it is ("couldn't download the model. Check your
+connection, then open a note to try again.", "the model is still being
+downloaded. Try again when it's ready." while the panel says `downloading`,
+"the model is still loading. Try again in a moment." before that). The status bar takes its
 download percent from the same gate, so it shows a percent exactly when the
 panel says `downloading`, with the same number. In its error state the
 status bar menu offers Retry while the gate holds a failed load that
