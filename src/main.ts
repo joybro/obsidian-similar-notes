@@ -121,8 +121,12 @@ export default class MainPlugin extends Plugin {
                 await this.similarNoteCoordinator?.onFileOpen(file);
             })
         );
-        // The network came back: a load that reached no server tries again.
-        this.registerDomEvent(window, "online", () => this.modelLoadGate?.noteOpened());
+        // The network came back: a load that reached no server tries again,
+        // and so do the notes that could not be embedded meanwhile.
+        this.registerDomEvent(window, "online", () => {
+            this.modelLoadGate?.noteOpened();
+            logRejection(this.noteChangeQueue?.retryUnreachable(), "retry unreachable notes");
+        });
 
         this.registerEvent(
             this.app.workspace.on("layout-change", async () => {

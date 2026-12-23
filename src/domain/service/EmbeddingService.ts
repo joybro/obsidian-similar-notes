@@ -29,6 +29,7 @@ export class EmbeddingService {
 
     // Proxy subjects that relay provider's observables
     private modelBusy$ = new Subject<boolean>();
+    private answered$ = new Subject<void>();
     private downloadProgress$ = new Subject<number>();
     private modelError$ = new Subject<string | null>();
 
@@ -115,6 +116,7 @@ export class EmbeddingService {
         }
 
         log.info("Successfully switched to provider:", newProviderType);
+        this.answered$.next();
     }
 
     /**
@@ -164,6 +166,11 @@ export class EmbeddingService {
         await this.provider.unloadModel();
     }
 
+    /** Emits each time the model answered: a load or an embedding worked. */
+    getAnswered$(): Observable<void> {
+        return this.answered$.asObservable();
+    }
+
     getModelBusy$(): Observable<boolean> {
         return this.modelBusy$.asObservable();
     }
@@ -202,6 +209,7 @@ export class EmbeddingService {
         }
         const cancelled = replaced();
         if (cancelled) throw cancelled;
+        this.answered$.next();
         return embeddings;
     }
 

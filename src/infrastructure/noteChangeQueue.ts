@@ -2,6 +2,7 @@ import type { SettingsService } from "@/application/SettingsService";
 import type { ErroredNoteStore } from "@/infrastructure/ErroredNoteStore";
 import type { IndexedNoteMTimeStore } from "@/infrastructure/IndexedNoteMTimeStore";
 import { filterMarkdownFiles } from "@/utils/folderExclusion";
+import { isNoConnectionError } from "@/utils/noConnection";
 import { isNoteExcluded } from "@/utils/noteExclusion";
 import log from "loglevel";
 import { Subject, type Observable } from "rxjs";
@@ -265,6 +266,29 @@ export class NoteChangeQueue {
      */
     async retryErrored(): Promise<void> {
         const paths = this.erroredNoteStore.getAllPaths();
+        this.enqueueForReprocessing(paths);
+        await this.erroredNoteStore.clear();
+        log.info(`Retrying ${paths.length} errored notes`);
+    }
+
+    /**
+     * Re-enqueues the errored notes whose model server was not reached: the
+     * note was not the cause. Called when a server answered or the network
+     * came back (indexing-status spec §3, "Retry triggers"). Entries leave
+     * the store before the first await, so calls in a row queue a note once.
+     */
+    async retryUnreachable(): Promise<void> {
+        const paths = Object.entries(this.erroredNoteStore.getAll())
+            .filter(([, entry]) => isNoConnectionError(new Error(entry.error)))
+            .map(([path]) => path);
+        if (paths.length === 0) return;
+        const removed = Promise.all(paths.map((path) => this.erroredNoteStore.delete(path)));
+        this.enqueueForReprocessing(paths);
+        await removed;
+        log.info(`Retrying ${paths.length} notes that failed without a connection`);
+    }
+
+    private enqueueForReprocessing(paths: string[]): void {
         for (const path of paths) {
             const file = this.vault.getAbstractFileByPath(path);
             if (file instanceof TFile) {
@@ -276,8 +300,6 @@ export class NoteChangeQueue {
                 }]);
             }
         }
-        await this.erroredNoteStore.clear();
-        log.info(`Retrying ${paths.length} errored notes`);
     }
 
     /**

@@ -1,4 +1,5 @@
 import type { App } from "obsidian";
+import { logRejection } from "@/utils/logRejection";
 import { isNoteExcluded } from "@/utils/noteExclusion";
 import { OramaNoteChunkRepository } from "@/adapter/orama/OramaNoteChunkRepository";
 import type { SimilarNotesSettingTab } from "@/components/SimilarNotesSettingTab";
@@ -132,6 +133,11 @@ export const buildPluginServices = async (
         stores.erroredNoteStore
     );
     await noteChangeQueue.initialize();
+    // The model server answers: notes that failed because it was not reached
+    // are queued again.
+    modelService.getAnswered$().subscribe(() => {
+        logRejection(noteChangeQueue.retryUnreachable(), "retry unreachable notes");
+    });
 
     const noteIndexingService = new NoteIndexingService(
         noteRepository,

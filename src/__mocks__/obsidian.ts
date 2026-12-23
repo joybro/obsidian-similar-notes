@@ -146,6 +146,9 @@ export class Notice {
     constructor(_message: string, _duration?: number) {
         // Mock implementation
     }
+    setMessage(_message: string): this {
+        return this;
+    }
     hide(): void {
         // Mock implementation
     }

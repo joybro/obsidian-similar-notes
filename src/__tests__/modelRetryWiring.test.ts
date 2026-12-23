@@ -105,6 +105,7 @@ async function startPlugin(message: string, provider = "openai") {
     const failure = { message: message as string | null };
     const modelError$ = new BehaviorSubject<string | null>(null);
     let loads = 0;
+    let noteRetries = 0;
     let indexOpen = false;
     // Whether each opening of the index kept the stored rows.
     const keptStored: boolean[] = [];
@@ -155,7 +156,11 @@ async function startPlugin(message: string, provider = "openai") {
             getNoteBottomViewModelObservable: () => NEVER,
         },
         leafViewCoordinator: { renderNotesOpenAtStartup: async () => {}, onUnload: async () => {} },
-        noteChangeQueue: { getNotifiableChangeCount: () => 0, cleanup: () => {} },
+        noteChangeQueue: {
+            getNotifiableChangeCount: () => 0,
+            retryUnreachable: async () => void noteRetries++,
+            cleanup: () => {},
+        },
         noteIndexingService: {
             getNoteChangeCount$: () => of(0),
             stopLoop: () => {},
@@ -188,6 +193,7 @@ async function startPlugin(message: string, provider = "openai") {
 
     return {
         loads: () => loads,
+        noteRetries: () => noteRetries,
         keptStored,
         serverBack: () => (failure.message = null),
         search: () => textSearchService.findSimilarNotesFromText("query"),
@@ -223,6 +229,8 @@ describe("after the plugin's first model load reached no server", () => {
         window.dispatchEvent(new Event("online"));
         await flush();
         expect(plugin.loads()).toBe(2);
+        // The notes that could not be embedded meanwhile are tried again too.
+        expect(plugin.noteRetries()).toBe(1);
         // The model is loaded now: nothing is left to retry.
         window.dispatchEvent(new Event("online"));
         await flush();

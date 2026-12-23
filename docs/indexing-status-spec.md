@@ -115,11 +115,19 @@ rules:
 |---|---|---|
 | File edited while plugin running | `vault.on("modify")` → fresh NoteChange (attempts=0) enqueued + cleared from ErroredNoteStore | ✅ |
 | File edited while plugin off | On restart, `analyzeSyncNeeds` sees vault mtime ≠ ErroredNoteStore's recorded mtime → clears errored + re-queues | ✅ |
-| File unchanged, external cause fixed (model swap, Ollama restored, settings) | No file signal to detect | ❌ → **"Retry errored" button** (or reindex all) |
+| File unchanged, the model server was not reached (`isNoConnectionError`: refused, host name not resolved, offline) | The next time the server answers (a note, a panel search or a semantic search is embedded, or a model load works) or the browser's `online` event fires, those notes are queued again (`NoteChangeQueue.retryUnreachable`) | ✅ |
+| File unchanged, any other cause fixed (model swap, a server that answered with an error, settings) | No signal that says it is fixed | ❌ → **"Retry errored" button** (or reindex all) |
 
 Rationale: *content changed → auto-retry* (trimming a too-big note is the main
 self-heal path for #45/#46-B); *content unchanged, environment changed →
-manual button.* The ErroredNoteStore therefore **records the mtime at error
+manual button*, except for a server that was not reached: that says nothing
+about the note, so trying it again cannot bring back the #45 loop, and without
+it a note edited on a train kept its old results until the user found the
+button. A 5xx or a timeout stays manual, since a note can cause those itself
+(#46-B). Whether an entry is of this kind is read from its stored error text,
+so the stored format is unchanged and entries from older versions count too.
+The names in that text are Chromium's: on a phone these notes may still need
+the button (not checked). The ErroredNoteStore therefore **records the mtime at error
 time**, so an offline edit is detectable on restart.
 
 ### Stale-embedding decision
@@ -298,8 +306,7 @@ once the server answers again. The slow-machine risk above is about the local
 worker: a working server answers in seconds, and loading a model takes tens of
 seconds, so 300 seconds does not fail it. The timeout only stops the waiting;
 `requestUrl` cannot be aborted, so the request itself ends on its own. A timed
-out search shows the general search-failed notice (no cause sentence of its
-own). Not checked: `requestUrl` on mobile.
+out search says that the model server didn't answer in time. Not checked: `requestUrl` on mobile.
 
 ## 5. Data flow (failure path)
 
