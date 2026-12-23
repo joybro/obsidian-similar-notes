@@ -54,9 +54,12 @@ export class ModelLoadGate {
     private retrying = false;
     // Whether the newest load was started by noteOpened (a retry).
     private fromRetry = false;
-    // The error of a load whose server was not reached or failed by itself,
-    // while its line is held.
-    private serverError: Error | null = null;
+    // The error of the newest load while its failure is held, for a search
+    // that then finds no model (readyForSearch).
+    private loadError: Error | null = null;
+    // Whether a search starts that load again: its server was not reached or
+    // failed by itself.
+    private searchRetries = false;
     // Number of the newest load begun; a load replaced by a newer one (the
     // model changed meanwhile) no longer ends or fails the gate.
     private loadId = 0;
@@ -91,7 +94,8 @@ export class ModelLoadGate {
         this.reset();
         this.retry = null;
         this.fromRetry = this.retrying;
-        this.serverError = null;
+        this.loadError = null;
+        this.searchRetries = false;
         this.lastFailed = false;
         this.mayPass = false;
         this.loading = true;
@@ -180,6 +184,7 @@ export class ModelLoadGate {
             return;
         }
         this.lastFailed = true;
+        this.loadError = error instanceof Error ? error : new Error(String(error));
         const reason = serverFailureReason(error, { provider, openaiUrl, scope: "load" });
         const limited = reason?.kind === "limit-reached";
         this.mayPass = provider === "ollama" || limited;
@@ -197,7 +202,7 @@ export class ModelLoadGate {
                 return;
             }
             this.retry = retry;
-            this.serverError = error instanceof Error ? error : new Error(String(error));
+            this.searchRetries = true;
             return;
         }
         const failure = modelLoadFailure(error, provider);
@@ -264,20 +269,21 @@ export class ModelLoadGate {
      * A text search (semantic search modal, `;;` link suggest) is about to
      * run. After a load whose server was not reached or failed by itself the
      * search is the same model's problem as the panel's: it starts that load
-     * again, as opening a note does, and waits for it. If it fails the same
-     * way it throws the load's error, so the search Notice names the cause the panel line
-     * names. Any other state is left to the search itself.
+     * again, as opening a note does, and waits for it. Any failed load that
+     * is still held (also one no search starts again: a limit, a refused key)
+     * throws its error, so the search Notice names the cause the panel line
+     * names. With no failed load held the search runs.
      */
     async readyForSearch(): Promise<void> {
-        if (this.serverError) {
+        if (this.searchRetries) {
             this.noteOpened();
         }
         // Resolves at once when that retry has already ended.
         if (this.fromRetry) {
             await this.settled();
         }
-        if (this.serverError) {
-            throw this.serverError;
+        if (this.loadError) {
+            throw this.loadError;
         }
     }
 

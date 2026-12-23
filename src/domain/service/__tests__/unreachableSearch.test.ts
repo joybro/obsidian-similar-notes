@@ -181,11 +181,41 @@ describe("a text search after a model load that reached no server", () => {
         const gate = new ModelLoadGate({ setWaiting: () => {} });
         const retry = vi.fn(async () => {});
         gate.fail(new Error("Failed to fetch"), "builtin", retry, gate.begin());
-        await gate.readyForSearch();
+        await expect(gate.readyForSearch()).rejects.toThrow("Failed to fetch");
         expect(retry).not.toHaveBeenCalled();
         // Opening a note still does.
         gate.noteOpened();
         expect(retry).toHaveBeenCalledTimes(1);
+    });
+});
+
+// The server answered and refused: a search does not start the load again (it
+// would spend more of a limit, or fail the same way), but says why there is
+// no model instead of the general "Check your model settings".
+describe("a text search after a model load the server refused", () => {
+    test.each([
+        [429, "{}", "the provider's usage limit was reached. Check your plan and usage limits with the provider."],
+        [429, '{"error":{"code":"rate_limit_exceeded"}}', "the provider's rate limit was reached. Wait a moment and try again."],
+        [401, "{}", "the provider couldn't authenticate the request. Check your API key in settings."],
+        [418, "{}", null],
+    ])("%i %s: the load's cause, no new request; Retry brings the search back", async (status, text, cause) => {
+        request.mockResolvedValue({ status, text, json: {} });
+        const { gate, load, search } = openai();
+        await load();
+        const sent = request.mock.calls.length;
+        const error: unknown = await search.findSimilarNotesFromText("query").catch((e: unknown) => e);
+        expect(searchFailureNoticeText(error)).toBe(
+            cause
+                ? `Similar Notes: search failed: ${cause}`
+                : "Similar Notes: search failed. Check your model settings and try again."
+        );
+        gate.noteOpened();
+        expect(request).toHaveBeenCalledTimes(sent);
+
+        // Retry in the status bar menu, or a changed setting, loads again.
+        request.mockResolvedValue(ANSWER);
+        await load();
+        expect((await search.findSimilarNotesFromText("query")).similarNotes).toHaveLength(1);
     });
 });
 
