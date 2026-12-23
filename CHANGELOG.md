@@ -38,6 +38,8 @@ All notable changes to this project will be documented in this file.
 
 -   **A model server that could not be reached is tried again when you open a note**: when the model server could not be reached at start, for example because Obsidian was opened before Ollama was running, the panel kept "Couldn't load the model. Check the model in Settings." on every note, even after the server was back, until you reindexed, changed the model or restarted Obsidian. The panel now says "Couldn't reach the model server." with what to check, and opening a note loads the model again. OpenAI and Gemini without a connection at start are retried the same way. While the server stays unreachable, the notice is shown at most once a minute.
 
+-   **Semantic search works again once the model server is back**: after a start where the model server could not be reached, semantic search failed with "search failed. Check your model settings and try again.", and kept failing after the server was back until you opened another note. A search now loads the model again first, and if the server still cannot be reached its notice says so, with what to check. Semantic link suggestions use the same search.
+
 ## [1.11.0] - 2026-12-22
 
 ### Added
