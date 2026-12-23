@@ -9,6 +9,14 @@ const openNote = (workspace: Workspace, file: TFile, newTab = false) => {
     logRejection(workspace.openLinkText(file.path, "", newTab), "open note");
 };
 
+/**
+ * The obsidian://open link for a note. Both values are percent-encoded: a
+ * raw "&" or "#" in a note path would end the file parameter early, and a
+ * raw space would split the link when it is pasted into a note.
+ */
+export const obsidianOpenUrl = (vaultName: string, path: string): string =>
+    `obsidian://open?vault=${encodeURIComponent(vaultName)}&file=${encodeURIComponent(path)}`;
+
 const showNoteContextMenu = (
     workspace: Workspace,
     vaultName: string,
@@ -30,7 +38,7 @@ const showNoteContextMenu = (
     menu.addSeparator();
     menu.addItem((item) =>
         item.setTitle("Copy Obsidian URL").onClick(() => {
-            const uri = `obsidian://open?vault=${vaultName}&file=${file.path}`;
+            const uri = obsidianOpenUrl(vaultName, file.path);
             logRejection(navigator.clipboard.writeText(uri), "copy Obsidian URL");
         })
     );
