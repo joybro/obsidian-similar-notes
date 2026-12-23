@@ -326,16 +326,23 @@ export class OllamaClient {
     }
 
     /**
-     * Test connection to Ollama server by checking if API is accessible
+     * Test connection to Ollama server by checking if API is accessible.
+     * False when no server answered. A server that answered with an HTTP error
+     * is also false, or throws with `throwOnErrorStatus`; that error has the
+     * shape of an embedding failure, which errorHandling reads the status from.
      */
-    async testConnection(): Promise<boolean> {
+    async testConnection(throwOnErrorStatus = false): Promise<boolean> {
+        let response: RequestUrlResponse;
         try {
-            const response = await ollamaRequest(`${this.baseUrl}/api/tags`);
-            return isOk(response);
+            response = await ollamaRequest(`${this.baseUrl}/api/tags`);
         } catch (error) {
             log.error("Failed to connect to Ollama server", error);
             return false;
         }
+        if (throwOnErrorStatus && !isOk(response)) {
+            throw new Error(`Failed to generate embedding: HTTP ${response.status}. ${response.text}`);
+        }
+        return isOk(response);
     }
 
     /**

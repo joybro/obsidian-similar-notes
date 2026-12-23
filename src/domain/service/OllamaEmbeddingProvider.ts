@@ -110,7 +110,9 @@ export class OllamaEmbeddingProvider implements EmbeddingProvider {
 
         // Test connection and model availability
         try {
-            const isConnected = await this.ollamaClient.testConnection();
+            // A server that answered with an HTTP error throws here: it was
+            // reached, so it must not read as "Cannot connect".
+            const isConnected = await this.ollamaClient.testConnection(true);
             if (!isConnected) {
                 throw new Error(`Cannot connect to Ollama server at ${finalConfig.url}`);
             }
