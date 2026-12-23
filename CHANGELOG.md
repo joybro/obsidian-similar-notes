@@ -28,6 +28,8 @@ All notable changes to this project will be documented in this file.
 
 -   **One notice per connection test**: the "Testing connection..." notice stayed next to the result, and on a slow server it disappeared before the result came. It now stays until the answer comes and is then replaced by it.
 
+-   **Copy Obsidian URL encodes the vault name and note path**: the link copied from a result's right-click menu contained both as they are, so a `&` or `#` in a note path ended the path early and a space in the vault name split the link. Both are now percent-encoded, as the Obsidian URI format asks.
+
 ## [1.11.0] - 2026-12-22
 
 ### Added
