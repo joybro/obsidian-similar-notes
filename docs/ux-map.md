@@ -95,7 +95,7 @@ Obsidian CLI (`CLAUDE.md` § Manual Verification), and each pair is marked
 - screen: status-bar | states: ideal, loading-downloading, loading-indexing, partial-errored, error
   - 무엇을 보여주나: model download %, "N to index", or idle; menu with Indexed X/Y notes, errored count, model and provider
   - 행동: open the menu
-  - 오류에서: a warning triangle with no text; the menu shows the last error ("⚠ <cause>", the cause the load's Notice names). When trying again can fix it without a settings change (the model server was not reached, any provider; the built-in model download failed; any failed Ollama load, also one the server answered with an HTTP error) the menu has Retry, which starts the model load again and shows its failure Notice each time. Otherwise fix the provider in settings, then Retry errored notes
+  - 오류에서: a warning triangle with no text; the menu shows the last error ("⚠ <cause>", the cause the load's Notice names). When trying again can fix it without a settings change (the model server was not reached, or failed with 408, 429, 5xx or no answer in time, any provider; the built-in model download failed; any failed Ollama load, also one the server answered with an HTTP error) the menu has Retry, which starts the model load again and shows its failure Notice each time. Otherwise fix the provider in settings, then Retry errored notes
 
 - screen: settings | states: ideal, ideal-mobile-warning, partial-unapplied-model, ideal-trigger-off
   - 무엇을 보여주나: model provider and model, display options, link-suggestion trigger (empty trigger turns it off), index exclusions with preview and Apply rules, usage stats, Reindex and Clear

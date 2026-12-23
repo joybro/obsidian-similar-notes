@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
--   **The status bar menu offers Retry for any model server that could not be reached**: after a model load that reached no server, the status bar menu had Retry only for Ollama. With Gemini or an OpenAI-compatible server at your own address it showed the cause and Settings only, also after the server was back. Retry is now in the menu for these too and loads the model again without opening a note.
+-   **The status bar menu offers Retry for any model server that could not be reached**: after a model load that reached no server, the status bar menu had Retry only for Ollama. With Gemini or an OpenAI-compatible server at your own address it showed the cause and Settings only, also after the server was back. Retry is now in the menu for these too and loads the model again without opening a note. It is also there when the server answered with an error that can pass, such as a rate or usage limit (429) or a server error (503).
 
 -   **Listed OpenAI models ignore the saved custom Max tokens limit**: a small limit saved for a custom model could still split notes into small chunks with a listed OpenAI model, even though the field was hidden. Listed models now use their default limit. If you indexed notes with the affected settings, run "Reindex all notes" to rebuild their chunks.
 

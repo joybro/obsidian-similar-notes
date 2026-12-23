@@ -50,6 +50,7 @@ vi.mock("obsidian", () => ({
 
 import { StatusBarView, type StatusBarViewConfig } from "../StatusBarView";
 import { ModelLoadGate } from "@/application/ModelLoadGate";
+import { ProviderRequestTimeoutError } from "@/utils/requestWithTimeout";
 
 function createFakeStatusBarItem() {
     return {
@@ -468,6 +469,27 @@ describe("StatusBarView error menu offers Retry when the failed load can be trie
 
         gate.begin();
         expect(gate.offersRetry()).toBe(false);
+    });
+
+    it.each([
+        ["429", "gemini", true],
+        ["503", "gemini", true],
+        ["500", "openai", true],
+        ["408", "openai", true],
+        ["400", "gemini", false],
+        ["403", "openai", false],
+        ["404", "openai", false],
+    ])("a server that answered the load with %s (%s): Retry %s", async (status, provider, offered) => {
+        const gate = failedGate(new Error(`Failed to generate embedding: ${status}. {}`), provider);
+
+        expect((await menuTitles("the load failed", gate)).includes("Retry")).toBe(offered);
+        expect(gate.canRetry()).toBe(false);
+    });
+
+    it("a server that gave no answer in time: Retry", async () => {
+        const gate = failedGate(new ProviderRequestTimeoutError("http://x/v1", 300_000), "openai");
+
+        expect(await menuTitles("the load failed", gate)).toContain("Retry");
     });
 
     it("a failure the gate does not try again (a refused key): no Retry", async () => {

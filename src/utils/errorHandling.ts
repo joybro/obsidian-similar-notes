@@ -101,6 +101,22 @@ export const GEMINI_ERROR_PATTERNS: ErrorPattern[] = [
     }
 ];
 
+/** The HTTP status in an error one of our embedding adapters threw, else null. */
+function answeredStatus(error: Error): string | null {
+    return /^Failed to generate embeddings?: (?:HTTP )?(\d{3})\b/.exec(error.message)?.[1] ?? null;
+}
+
+/**
+ * Whether the server failed in a way that can pass without a settings change:
+ * a rate or usage limit (429), an error of its own (5xx), or no answer in time.
+ */
+export function isTemporaryServerError(error: unknown): boolean {
+    if (!(error instanceof Error)) return false;
+    if (error.name === "ProviderRequestTimeoutError") return true;
+    const status = answeredStatus(error);
+    return status !== null && (status === "408" || status === "429" || status.startsWith("5"));
+}
+
 /**
  * Name the cause of a failed search when it is one we know for sure, else null.
  *
@@ -132,7 +148,7 @@ export function describeSearchFailure(error: unknown): string | null {
     }
     const message = error.message;
 
-    const status = /^Failed to generate embeddings?: (?:HTTP )?(\d{3})\b/.exec(message)?.[1];
+    const status = answeredStatus(error);
     if (status) {
         // Explicit invalid-key answers: Gemini's 400 API_KEY_INVALID, OpenAI's
         // invalid_api_key / "Incorrect API key provided".

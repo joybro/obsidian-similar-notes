@@ -1,6 +1,6 @@
 import type { EmptyReason } from "@/components/emptyStateText";
 import { MissingApiKeyError } from "@/domain/service/missingApiKey";
-import { isNetworkError, loadFailureNotices } from "@/utils/errorHandling";
+import { isNetworkError, isTemporaryServerError, loadFailureNotices } from "@/utils/errorHandling";
 import { isNoConnectionError, unreachableAdvice } from "@/utils/noConnection";
 import { logRejection } from "@/utils/logRejection";
 import { Subject, type Observable, type Subscription } from "rxjs";
@@ -88,8 +88,9 @@ export class ModelLoadGate {
     // Set when the newest load failed (no model loaded); cleared when the
     // next load begins.
     private lastFailed = false;
-    // Set when that failed load was Ollama's (see offersRetry).
-    private ollamaFailed = false;
+    // Set when that failure can pass without a settings change although
+    // opening a note does not load again (see offersRetry).
+    private mayPass = false;
 
     constructor(
         private readonly panel: WaitingPanel,
@@ -111,7 +112,7 @@ export class ModelLoadGate {
         this.fromRetry = this.retrying;
         this.unreachable = null;
         this.lastFailed = false;
-        this.ollamaFailed = false;
+        this.mayPass = false;
         this.loading = true;
         if (!this.loadEnded) {
             let resolve: () => void = () => {};
@@ -194,7 +195,7 @@ export class ModelLoadGate {
             return;
         }
         this.lastFailed = true;
-        this.ollamaFailed = provider === "ollama";
+        this.mayPass = provider === "ollama" || isTemporaryServerError(error);
         // No API key: nothing failed, the panel asks for the key. Applying
         // the key in Settings starts the next load, so there is no retry.
         if (error instanceof MissingApiKeyError) {
@@ -240,13 +241,13 @@ export class ModelLoadGate {
     }
 
     /**
-     * Whether the status bar menu offers Retry: the loads of canRetry, and
-     * any failed Ollama load. What the user fixes there is on the server
-     * (start it, pull the model), not in Settings, also when the server
-     * answered with an HTTP error.
+     * Whether the status bar menu offers Retry: the loads of canRetry, any
+     * load the server failed for a reason that can pass (429, 5xx, no answer
+     * in time), and any failed Ollama load, where the fix is on the server
+     * (start it, pull the model) and not in Settings.
      */
     offersRetry(): boolean {
-        return this.canRetry() || this.ollamaFailed;
+        return this.canRetry() || this.mayPass;
     }
 
     /**

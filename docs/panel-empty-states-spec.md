@@ -76,7 +76,9 @@ download percent from the same gate, so it shows a percent exactly when the
 panel says `downloading`, with the same number. In its error state the
 status bar menu offers Retry while the gate holds a failed load that
 opening a note would start again (`ModelLoadGate.canRetry`: a server that was
-not reached, any provider, or a failed built-in download), and after any failed
+not reached, any provider, or a failed built-in download), after a load the
+server failed for a reason that can pass (any provider: 429, 408, 5xx, or no
+answer within the request timeout), and after any failed
 Ollama load, also one the server answered with an HTTP error, since the fix is
 on the server (start it, pull the model) and not in Settings
 (`ModelLoadGate.offersRetry`). Retry is a load the user asked for, so its
