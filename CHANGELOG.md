@@ -34,6 +34,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Without a connection, a failed model load points to the connection**: with OpenAI or Gemini selected and no internet (the server's name could not be resolved), the notice at start and the "Current model" line in the settings said "Check the model in Settings." They now say "couldn't reach the OpenAI server. Check your internet connection." (or "the Gemini server"). With an OpenAI-compatible server at an address you typed, they say "couldn't reach the server at <URL>. Check the server URL and that the server is running." instead. A failed semantic search and the Test button name the same cause.
 
+-   **Notes with old Mac line ends in the frontmatter are indexed**: when a note's frontmatter contained a lone carriage return as a line end (a file saved with classic Mac line ends), the text after the frontmatter was left out of the index. Line ends are now counted the way Obsidian counts them. Run "Reindex all notes" to index such notes.
+
 -   **A model server that could not be reached is tried again when you open a note**: when the model server could not be reached at start, for example because Obsidian was opened before Ollama was running, the panel kept "Couldn't load the model. Check the model in Settings." on every note, even after the server was back, until you reindexed, changed the model or restarted Obsidian. The panel now says "Couldn't reach the model server." with what to check, and opening a note loads the model again. OpenAI and Gemini without a connection at start are retried the same way. While the server stays unreachable, the notice is shown at most once a minute.
 
 ## [1.11.0] - 2026-12-22

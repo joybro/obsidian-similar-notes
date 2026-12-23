@@ -29,6 +29,11 @@ The input is the exact content string produced by the existing indexing
 preprocessing pipeline:
 
 1. Read the note with or without frontmatter according to the current setting.
+   Without frontmatter means the text after the line Obsidian reports as the
+   frontmatter's last (`frontmatterPosition.end.line`), counting line ends as
+   Obsidian does: `\r\n`, `\n` or a lone `\r` (checked against a running
+   Obsidian 1.15.1; a count by `\n` alone dropped the whole text of a note
+   whose frontmatter held a lone `\r`).
 2. Apply configured exclusion regexes in order with their existing `gm` flags.
 3. Hash the resulting string before chunking.
 
