@@ -30,6 +30,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Copy Obsidian URL encodes the vault name and note path**: the link copied from a result's right-click menu contained both as they are, so a `&` or `#` in a note path ended the path early and a space in the vault name split the link. Both are now percent-encoded, as the Obsidian URI format asks.
 
+-   **The RegExp tester leaves out frontmatter like indexing does**: with "Include frontmatter in indexing and search" off, the tester's result box still showed the frontmatter of the text you pasted, although it is not indexed. The result now leaves it out, and follows the setting when you change it.
+
 ## [1.11.0] - 2026-12-22
 
 ### Added
