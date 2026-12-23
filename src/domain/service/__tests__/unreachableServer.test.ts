@@ -19,7 +19,7 @@ vi.mock("obsidian", async (importOriginal) => ({
 }));
 
 import { ModelLoadGate } from "@/application/ModelLoadGate";
-import { loadFailureNotices, searchFailureNoticeText } from "@/utils/errorHandling";
+import { describeIndexFailure, loadFailureNotices, searchFailureNoticeText } from "@/utils/errorHandling";
 import { GeminiEmbeddingProvider } from "../GeminiEmbeddingProvider";
 import { OpenAIEmbeddingProvider } from "../OpenAIEmbeddingProvider";
 
@@ -108,6 +108,38 @@ describe("a search that reaches no server names the same cause", () => {
     });
 });
 
+// Indexing a note embeds its chunks in one request, on a path of its own.
+describe("indexing a note that reaches no server names the same cause", () => {
+    test("OpenAI-compatible server at a typed address", async () => {
+        request.mockResolvedValueOnce({
+            status: 200,
+            text: "",
+            json: { data: [{ index: 0, embedding: [0.1, 0.2] }] },
+        });
+        const url = "http://192.168.0.9:1234/v1";
+        const provider = new OpenAIEmbeddingProvider({ url, apiKey: "", model: "m" });
+        await provider.loadModel("m");
+        request.mockRejectedValue(new Error("net::ERR_ADDRESS_UNREACHABLE"));
+        const error = await provider.embedTexts(["one", "two"]).catch((e: unknown) => e);
+        expect(describeIndexFailure(error)).toBe(URL_AND_SERVER(url));
+    });
+
+    test("Gemini", async () => {
+        request.mockResolvedValueOnce({
+            status: 200,
+            text: "",
+            json: { embedding: { values: [0.1, 0.2] } },
+        });
+        const provider = new GeminiEmbeddingProvider({ apiKey: "k", model: "m" });
+        await provider.loadModel("m");
+        request.mockRejectedValue(new Error("net::ERR_INTERNET_DISCONNECTED"));
+        const error = await provider.embedTexts(["one", "two"]).catch((e: unknown) => e);
+        expect(describeIndexFailure(error)).toBe(
+            "couldn't reach the Gemini server. Check your internet connection."
+        );
+    });
+});
+
 // While the server stays unreachable every note opened starts the load again
 // and every one of those loads fails the same way.
 describe("the retries of an unreachable load share one Notice a minute", () => {
@@ -161,6 +193,17 @@ describe("the retries of an unreachable load share one Notice a minute", () => {
         request.mockRejectedValue(new Error("net::ERR_CONNECTION_TIMED_OUT"));
         const { load } = plugin();
         await load();
+        await load();
+        expect(notices).toEqual([NOTICE, NOTICE]);
+    });
+
+    test("a load the user asks for after a retry still shows its Notice", async () => {
+        request.mockRejectedValue(new Error("net::ERR_CONNECTION_TIMED_OUT"));
+        const { gate, load } = plugin();
+        await load();
+        gate.noteOpened();
+        await settle();
+        expect(notices).toEqual([NOTICE]);
         await load();
         expect(notices).toEqual([NOTICE, NOTICE]);
     });
