@@ -3,6 +3,32 @@ import { applyExclusionPatterns } from "@/utils/indexableText";
 import type { Setting } from "obsidian";
 import { logRejection } from "@/utils/logRejection";
 
+// A frontmatter block as Obsidian reads it: "---" alone on the very first
+// line, at least one line of content, and a closing "---" line.
+const FRONTMATTER = /^---\r?\n[\s\S]+?\r?\n---[ \t]*(?:\r?\n|$)/;
+
+/**
+ * What indexing would keep of `text`: the frontmatter goes first unless the
+ * user includes it in the index, then the exclusion patterns are applied
+ * (an invalid pattern is skipped and reported, the rest still apply).
+ */
+export function previewIndexedText(
+    text: string,
+    settings: { includeFrontmatter: boolean; excludeRegexPatterns: string[] }
+): { text: string; errors: string[] } {
+    const body = settings.includeFrontmatter ? text : text.replace(FRONTMATTER, "");
+    const errors: string[] = [];
+    const filtered = applyExclusionPatterns(
+        body,
+        settings.excludeRegexPatterns || [],
+        (pattern, e) =>
+            errors.push(
+                `Skipped invalid RegExp "${pattern}": ${(e as Error).message}`
+            )
+    );
+    return { text: filtered, errors };
+}
+
 /**
  * Self-contained "test your exclude RegExp against sample text" widget for the
  * Index settings. Extracted from IndexSettingsSection to keep that file focused
@@ -65,21 +91,13 @@ export class RegexpExclusionTester {
         const output = this.outputTextArea;
         if (!input || !output) return;
 
-        // Same transformation as indexing (applyExclusionPatterns skips an
-        // invalid pattern and applies the rest), so the preview shows exactly
-        // what will be indexed — plus a note for each skipped pattern.
-        const errors: string[] = [];
-        const filtered = applyExclusionPatterns(
+        // Same steps as indexing, so the preview shows what will be indexed,
+        // plus a note for each skipped pattern.
+        const { text, errors } = previewIndexedText(
             input.value || "",
-            this.settingsService.get().excludeRegexPatterns,
-            (pattern, e) =>
-                errors.push(
-                    `Skipped invalid RegExp "${pattern}": ${(e as Error).message}`
-                )
+            this.settingsService.get()
         );
-        output.value = errors.length
-            ? `${errors.join("\n")}\n---\n${filtered}`
-            : filtered;
+        output.value = errors.length ? `${errors.join("\n")}\n---\n${text}` : text;
     }
 
     reset(): void {

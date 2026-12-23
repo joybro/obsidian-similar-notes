@@ -210,6 +210,8 @@ export class IndexSettingsSection {
                     .addToggle((toggle) => {
                         toggle.setValue(settings.includeFrontmatter).onChange(async (value) => {
                             await settingsService.update({ includeFrontmatter: value });
+                            // The tester's preview drops or keeps the frontmatter with it.
+                            this.regexpTester.run();
                         });
                     });
             } },
