@@ -5,6 +5,7 @@ import { parse as loadYaml } from "yaml";
 // types-only ("main": ""). Add missing exports HERE. Individual test
 // files may still override with their own vi.mock("obsidian", factory).
 export const Platform = {
+    isMobile: false,
     isMobileApp: false,
     isIosApp: false,
     isAndroidApp: false,

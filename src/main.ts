@@ -387,7 +387,7 @@ export default class MainPlugin extends Plugin {
             // The index is not opened, so the panel shows the failure line
             // instead of searching; init's end() below is then a no-op.
             const retry = () => this.init(settings.modelId, firstTime, newModel);
-            return this.modelLoadGate.fail(error, settings.modelProvider, retry, load);
+            return this.modelLoadGate.fail(error, settings.modelProvider, retry, load, settings.openaiUrl);
         }
         // The model changed meanwhile: the newer load opens the index for it.
         if (!this.modelLoadGate.isCurrent(load)) {
@@ -501,7 +501,7 @@ export default class MainPlugin extends Plugin {
         } catch (error) {
             log.error("Failed to reload model:", error);
             // Error state is handled by modelError$ observable in StatusBarView
-            this.modelLoadGate.fail(error, settings.modelProvider, () => this.reloadModel(), load);
+            this.modelLoadGate.fail(error, settings.modelProvider, () => this.reloadModel(), load, settings.openaiUrl);
         } finally {
             // Restart the indexing service whether the model load succeeded or
             // failed, unless a newer load took over (it starts the loop itself)

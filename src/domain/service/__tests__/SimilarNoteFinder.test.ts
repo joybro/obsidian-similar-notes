@@ -181,11 +181,12 @@ describe("SimilarNoteFinder search status (panel-empty-states spec)", () => {
         expect(r).toEqual({ notes: [], status: "ad-hoc-disallowed" });
     });
 
-    it("reports a failed embedding", async () => {
+    it("reports a failed embedding with its error", async () => {
+        const error = new Error("model not loaded");
         const r = await makeFinder(async () => {
-            throw new Error("model not loaded");
+            throw error;
         }).findSimilarNotesWithStatus(new Note("N.md", "N", "body", []));
-        expect(r).toEqual({ notes: [], status: "embedding-failed" });
+        expect(r).toEqual({ notes: [], status: "embedding-failed", error });
     });
 
     it("reports ok when the search ran, even with no results", async () => {

@@ -3,6 +3,7 @@ import type { SimilarNote } from "@/domain/model/SimilarNote";
 import type { SimilarNoteSearchStatus } from "@/domain/service/SimilarNoteFinder";
 import log from "loglevel";
 import type { TFile, Vault } from "obsidian";
+import { serverFailureReason } from "./serverFailureReason";
 
 export interface SimilarNoteCacheEntry {
     mtime: number;
@@ -92,12 +93,15 @@ export function toSimilarNoteEntries(
 }
 
 export function panelEmptyReason({
-    status, rawCount, threshold, provider, pendingOthers, pendingTotal,
+    status, error, rawCount, threshold, provider, openaiUrl, pendingOthers, pendingTotal,
 }: {
     status: SimilarNoteSearchStatus;
+    /** What the embedding threw, with "embedding-failed". */
+    error?: unknown;
     rawCount: number;
     threshold: number;
     provider: string;
+    openaiUrl?: string;
     pendingOthers: number;
     pendingTotal: number;
 }): EmptyReason {
@@ -108,7 +112,11 @@ export function panelEmptyReason({
         return { kind: "excluded-cloud", provider: provider === "gemini" ? "Gemini" : "OpenAI" };
     }
     if (status === "embedding-failed") {
-        return { kind: "embedding-failed" };
+        return (
+            serverFailureReason(error, { provider, openaiUrl, scope: "note" }) ?? {
+                kind: "embedding-failed",
+            }
+        );
     }
     if (rawCount > 0) {
         return { kind: "below-threshold", threshold };

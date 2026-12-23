@@ -763,6 +763,21 @@ describe("SimilarNoteCoordinator", () => {
             expect(await reasonAfterOpen(coord)).toBeUndefined();
         });
 
+        test("(c) a note the provider refused for a limit says whose limit, and is searched again on reopen", async () => {
+            settings = makeSettings({ modelProvider: "openai", openaiUrl: "http://localhost:1234/v1" });
+            vi.mocked(similarNoteFinder.findSimilarNotesWithStatus).mockResolvedValue({
+                notes: [],
+                status: "embedding-failed",
+                error: new Error("Failed to generate embeddings: 429. {}"),
+            });
+            const coord = make();
+            expect(await reasonAfterOpen(coord)).toEqual({
+                kind: "limit-reached", limit: "usage", server: null, scope: "note",
+            });
+            withStatus("ok", [neighbor(0.9)]);
+            expect(await reasonAfterOpen(coord)).toBeUndefined();
+        });
+
         test.each(["finder", "note-read"])("search failure: a %s error shows the failure line and reopening searches again", async (source) => {
             const coord = make();
             withStatus("ok", [neighbor(0.9)]);

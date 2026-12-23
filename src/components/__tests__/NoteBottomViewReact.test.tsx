@@ -176,6 +176,18 @@ describe("SimilarNotesViewReact", () => {
         [{ kind: "model-unreachable", check: "ollama" }, "Couldn't reach the model server. If you use Ollama, check that it's running, then reopen the note."],
         [{ kind: "model-server-failed", cause: "error" }, "The model server had an error. Wait a moment, then reopen the note."],
         [{ kind: "model-server-failed", cause: "timeout" }, "The model server didn't answer in time. Wait a moment, then reopen the note."],
+        [{ kind: "limit-reached", limit: "usage", server: "OpenAI", scope: "load" }, "OpenAI's usage limit was reached. Check the limits in your OpenAI account, then click the Similar Notes icon in the status bar and choose Retry."],
+        [{ kind: "limit-reached", limit: "rate", server: "OpenAI", scope: "load" }, "OpenAI's rate limit was reached. Wait a moment, then click the Similar Notes icon in the status bar and choose Retry."],
+        [{ kind: "limit-reached", limit: "usage", server: "OpenAI", scope: "note" }, "OpenAI's usage limit was reached. Check the limits in your OpenAI account, then reopen the note."],
+        [{ kind: "limit-reached", limit: "rate", server: "OpenAI", scope: "note" }, "OpenAI's rate limit was reached. Wait a moment, then reopen the note."],
+        [{ kind: "limit-reached", limit: "usage", server: "Gemini", scope: "load" }, "Gemini's usage limit was reached. Check the limits in Google AI Studio, then click the Similar Notes icon in the status bar and choose Retry."],
+        [{ kind: "limit-reached", limit: "rate", server: "Gemini", scope: "load" }, "Gemini's rate limit was reached. Wait a moment, then click the Similar Notes icon in the status bar and choose Retry."],
+        [{ kind: "limit-reached", limit: "usage", server: "Gemini", scope: "note" }, "Gemini's usage limit was reached. Check the limits in Google AI Studio, then reopen the note."],
+        [{ kind: "limit-reached", limit: "rate", server: "Gemini", scope: "note" }, "Gemini's rate limit was reached. Wait a moment, then reopen the note."],
+        [{ kind: "limit-reached", limit: "usage", server: null, scope: "load" }, "The model server's usage limit was reached. Check your limits with the provider, then click the Similar Notes icon in the status bar and choose Retry."],
+        [{ kind: "limit-reached", limit: "rate", server: null, scope: "load" }, "The model server's rate limit was reached. Wait a moment, then click the Similar Notes icon in the status bar and choose Retry."],
+        [{ kind: "limit-reached", limit: "usage", server: null, scope: "note" }, "The model server's usage limit was reached. Check your limits with the provider, then reopen the note."],
+        [{ kind: "limit-reached", limit: "rate", server: null, scope: "note" }, "The model server's rate limit was reached. Wait a moment, then reopen the note."],
         [
             { kind: "needs-api-key", provider: "OpenAI" },
             "Add your OpenAI API key in Settings to see similar notes.",
@@ -226,6 +238,7 @@ describe("SimilarNotesViewReact", () => {
                 "model-load-failed",
                 "model-unreachable",
                 "model-server-failed",
+                "limit-reached",
             ].includes(emptyReason.kind)
         );
     });

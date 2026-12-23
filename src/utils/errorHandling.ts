@@ -137,9 +137,19 @@ export function temporaryServerFailure(error: unknown): TemporaryServerFailure |
     return null;
 }
 
-/** Whether the server refused for a rate or usage limit (429). */
-export function isLimitReached(error: unknown): boolean {
-    return error instanceof Error && answeredStatus(error) === "429";
+/**
+ * Which limit a server refused for (429), else null: "rate" only when the
+ * answer says so, a short limit that waiting clears. That is OpenAI's "Rate
+ * limit reached for requests" and slow_down (its error-codes guide), and the
+ * rate_limit_exceeded code its responses carry. "usage" is any other 429:
+ * spend, credit and usage limits, insufficient_quota and Gemini's
+ * RESOURCE_EXHAUSTED may not clear by waiting.
+ */
+export function limitReached(error: unknown): "rate" | "usage" | null {
+    if (!(error instanceof Error) || answeredStatus(error) !== "429") return null;
+    return /rate_limit_exceeded|"slow_down"|Rate limit reached for requests/.test(error.message)
+        ? "rate"
+        : "usage";
 }
 
 /**
@@ -193,12 +203,7 @@ export function describeSearchFailure(error: unknown): string | null {
                 }
                 return "the model or API address wasn't found. Check the model name and server URL in settings.";
             case "429":
-                // Short-lived limits: OpenAI's "Rate limit reached for
-                // requests" and slow_down (its error-codes guide), and the
-                // rate_limit_exceeded code its responses carry. Spend, credit
-                // and usage limits, insufficient_quota and Gemini's
-                // RESOURCE_EXHAUSTED may not clear by waiting.
-                if (/rate_limit_exceeded|"slow_down"|Rate limit reached for requests/.test(message)) {
+                if (limitReached(error) === "rate") {
                     return "the provider's rate limit was reached. Wait a moment and try again.";
                 }
                 return "the provider's usage limit was reached. Check your plan and usage limits with the provider.";

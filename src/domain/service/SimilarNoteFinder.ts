@@ -21,6 +21,8 @@ export type SimilarNoteSearchStatus =
 export interface SimilarNoteSearchResult {
     notes: SimilarNote[];
     status: SimilarNoteSearchStatus;
+    /** What the embedding threw ("embedding-failed" only). */
+    error?: unknown;
 }
 
 export class SimilarNoteFinder {
@@ -76,8 +78,11 @@ export class SimilarNoteFinder {
                 return { notes: [], status: "ad-hoc-disallowed" };
             }
             const adHoc = await this.embedAdHoc(note);
-            if (typeof adHoc === "string") {
+            if (adHoc === "empty-content") {
                 return { notes: [], status: adHoc };
+            }
+            if ("failed" in adHoc) {
+                return { notes: [], status: "embedding-failed", error: adHoc.failed };
             }
             noteChunks = adHoc;
         } else {
@@ -89,12 +94,12 @@ export class SimilarNoteFinder {
     }
 
     /**
-     * Embeds a note that has no indexed chunks, in one batch call. Returns the
-     * search status instead when nothing could be embedded.
+     * Embeds a note that has no indexed chunks, in one batch call. Returns why
+     * instead when nothing could be embedded.
      */
     private async embedAdHoc(
         note: Note
-    ): Promise<NoteChunk[] | "empty-content" | "embedding-failed"> {
+    ): Promise<NoteChunk[] | "empty-content" | { failed: unknown }> {
         log.info(`[SimilarNoteFinder] No indexed chunks found, generating new embeddings for: ${note.path}`);
         const splitted = await this.noteChunkingService.split(note);
         if (splitted.length === 0) {
@@ -124,7 +129,7 @@ export class SimilarNoteFinder {
         } catch (error) {
             log.error("Failed to generate embeddings for note:", note.path, error);
             showNoteErrorNotice(note.path, error);
-            return "embedding-failed";
+            return { failed: error };
         }
     }
 

@@ -20,6 +20,8 @@ import { SimilarNoteCache, toSimilarNoteEntries, panelEmptyReason } from "./simi
 interface SimilarNotesWithStatus {
     notes: SimilarNoteEntry[];
     status: SimilarNoteSearchStatus;
+    /** What the embedding threw ("embedding-failed" only, never cached). */
+    error?: unknown;
     partial: boolean;
 }
 
@@ -381,7 +383,7 @@ export class SimilarNoteCoordinator {
             );
             return;
         }
-        const { notes, status, partial } = result;
+        const { notes, status, error, partial } = result;
         if (this.isStale(file, options.onlyIfStillCurrent)) {
             return;
         }
@@ -396,8 +398,9 @@ export class SimilarNoteCoordinator {
                 filtered.length > 0
                     ? undefined
                     : panelEmptyReason({
-                        status, rawCount: notes.length, threshold,
+                        status, error, rawCount: notes.length, threshold,
                         provider: settings.modelProvider,
+                        openaiUrl: settings.openaiUrl,
                         pendingOthers: this.pendingOtherThan(file.path),
                         pendingTotal: this.pendingIndexCount,
                     }),
@@ -490,7 +493,7 @@ export class SimilarNoteCoordinator {
         // Judged before the search: a queue that empties while it runs
         // still leaves a list found on the incomplete index.
         const partial = this.pendingOtherThan(file.path) > 0;
-        const { notes: similarNotes, status } =
+        const { notes: similarNotes, status, error } =
             await this.similarNoteFinder.findSimilarNotesWithStatus(
                 note,
                 maxResultCount,
@@ -528,6 +531,7 @@ export class SimilarNoteCoordinator {
         return {
             notes: this.withoutExcludedTargets(similarNoteEntries),
             status,
+            error,
             partial,
         };
     }

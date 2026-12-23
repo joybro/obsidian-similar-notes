@@ -183,7 +183,7 @@ describe("an Ollama server that embeds but does not tell the context length", ()
 
     test.each([
         ["503", async () => ({ status: 503, text: "busy", json: {} }), "the model server had an error (503). Wait a moment and try again.", { kind: "model-server-failed", cause: "error" }, true],
-        ["429", async () => ({ status: 429, text: "", json: {} }), "the provider's usage limit was reached. Check your plan and usage limits with the provider.", { kind: "model-load-failed" }, false],
+        ["429", async () => ({ status: 429, text: "", json: {} }), "the provider's usage limit was reached. Check your plan and usage limits with the provider.", { kind: "limit-reached", limit: "usage", server: null, scope: "load" }, false],
         ["no answer in time", async () => { throw Object.assign(new Error("Request timed out after 300s"), { name: "ProviderRequestTimeoutError" }); }, "the model server didn't answer in time. Wait a moment and try again.", { kind: "model-server-failed", cause: "timeout" }, true],
         ["refused", async () => { throw new Error("net::ERR_CONNECTION_REFUSED"); }, "couldn't reach the model server. If you use Ollama, check that it's running.", { kind: "model-unreachable", check: "ollama" }, true],
         ["host name not resolved", async () => { throw new Error("net::ERR_NAME_NOT_RESOLVED"); }, "couldn't reach the model server. If you use Ollama, check that it's running.", { kind: "model-unreachable", check: "ollama" }, true],

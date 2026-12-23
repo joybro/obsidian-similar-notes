@@ -1,14 +1,9 @@
 import type { EmptyReason } from "@/components/emptyStateText";
 import { MissingApiKeyError } from "@/domain/service/missingApiKey";
-import {
-    isLimitReached,
-    isNetworkError,
-    loadFailureNotices,
-    temporaryServerFailure,
-} from "@/utils/errorHandling";
-import { isNoConnectionError, unreachableAdvice } from "@/utils/noConnection";
+import { isNetworkError, loadFailureNotices } from "@/utils/errorHandling";
 import { logRejection } from "@/utils/logRejection";
 import { Subject, type Observable, type Subscription } from "rxjs";
+import { serverFailureReason } from "./serverFailureReason";
 
 /** The part of the panel coordinator the gate drives. */
 export interface WaitingPanel {
@@ -36,31 +31,10 @@ export type ModelLoadFailure = "download" | "load";
  * Only the built-in model is downloaded, so only its network errors are
  * download failures; any other failure of any provider is a load failure
  * (check the model in Settings), unless the provider's server could not be
- * reached at all (unreachableCheck) or failed by itself
- * (temporaryServerFailure).
+ * reached, failed by itself or met a limit (serverFailureReason).
  */
 export function modelLoadFailure(error: unknown, provider: string): ModelLoadFailure {
     return provider === "builtin" && isNetworkError(error) ? "download" : "load";
-}
-
-type UnreachableCheck = Extract<EmptyReason, { kind: "model-unreachable" }>["check"];
-
-/**
- * What to check when a cloud or Ollama load reached no server, else null.
- * The cause is the one the load's Notice names: the OpenAI and Gemini
- * clients say whether they called a fixed host or an address the user typed
- * (unreachableAdvice); the Ollama provider throws "Cannot connect to Ollama
- * server" when its server does not answer.
- */
-export function unreachableCheck(error: unknown, provider: string): UnreachableCheck | null {
-    if (provider === "builtin") return null;
-    if (provider === "ollama") {
-        const refused =
-            error instanceof Error && error.message.includes("Cannot connect to Ollama server");
-        return refused || isNoConnectionError(error) ? "ollama" : null;
-    }
-    if (!isNoConnectionError(error)) return null;
-    return unreachableAdvice(error)?.check ?? "internet";
 }
 
 export class ModelLoadGate {
@@ -191,19 +165,24 @@ export class ModelLoadGate {
      * The load failed: hold the failure line for its cause. After a download
      * failure, a server that could not be reached or one that failed by itself,
      * opening a note runs `retry` (the same load again), so the line's "reopen
-     * the note" is true.
+     * the note" is true. After a rate or usage limit it does not: opening
+     * notes must not spend more of it. `openaiUrl` tells OpenAI's own limit
+     * from one of a server at an address the user typed.
      */
     fail(
         error: unknown,
         provider: string,
         retry: () => Promise<void>,
-        load: number | null = null
+        load: number | null = null,
+        openaiUrl?: string
     ): void {
         if (!this.isCurrent(load)) {
             return;
         }
         this.lastFailed = true;
-        this.mayPass = provider === "ollama" || isLimitReached(error);
+        const reason = serverFailureReason(error, { provider, openaiUrl, scope: "load" });
+        const limited = reason?.kind === "limit-reached";
+        this.mayPass = provider === "ollama" || limited;
         // No API key: nothing failed, the panel asks for the key. Applying
         // the key in Settings starts the next load, so there is no retry.
         if (error instanceof MissingApiKeyError) {
@@ -211,14 +190,12 @@ export class ModelLoadGate {
             this.endWith({ kind: "needs-api-key", provider: error.provider });
             return;
         }
-        const check = unreachableCheck(error, provider);
-        const cause = temporaryServerFailure(error)?.cause;
-        if (check || cause) {
-            this.endWith(
-                check
-                    ? { kind: "model-unreachable", check }
-                    : { kind: "model-server-failed", cause: cause ?? "error" }
-            );
+        if (reason) {
+            this.endWith(reason);
+            if (limited) {
+                this.retry = null;
+                return;
+            }
             this.retry = retry;
             this.serverError = error instanceof Error ? error : new Error(String(error));
             return;

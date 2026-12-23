@@ -3,7 +3,7 @@ import { type Observable, Subject } from "rxjs";
 import { OllamaClient } from "@/adapter/ollama";
 import {
     handleEmbeddingLoadError,
-    isLimitReached,
+    limitReached,
     temporaryServerFailure,
 } from "@/utils/errorHandling";
 import { isNoConnectionError } from "@/utils/noConnection";
@@ -195,7 +195,7 @@ export class OllamaEmbeddingProvider implements EmbeddingProvider {
             const info = await this.ollamaClient.getModelInfo(modelId, true);
             return info?.contextLength;
         } catch (error) {
-            if (temporaryServerFailure(error) || isLimitReached(error) || isNoConnectionError(error)) {
+            if (temporaryServerFailure(error) || limitReached(error) || isNoConnectionError(error)) {
                 throw error;
             }
             return undefined;

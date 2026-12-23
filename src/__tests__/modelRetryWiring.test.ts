@@ -6,7 +6,7 @@ const { host, built } = vi.hoisted(() => ({
         menuItems: new Map<string, () => void>(),
         cleanups: [] as (() => void)[],
     },
-    built: { services: {}, provider: "openai" },
+    built: { services: {}, provider: "openai", openaiUrl: undefined as string | undefined },
 }));
 
 // Stand-in host: a Plugin base whose DOM events, status bar item and menu
@@ -23,7 +23,7 @@ vi.mock("obsidian", async (importOriginal) => {
     }
     class PluginBase extends Base {
         async loadData() {
-            return { modelProvider: built.provider, modelId: "m", lastPluginVersion: "1.0.0" };
+            return { modelProvider: built.provider, modelId: "m", openaiUrl: built.openaiUrl, lastPluginVersion: "1.0.0" };
         }
         async saveData() {}
         addSettingTab() {}
@@ -109,6 +109,7 @@ async function startPlugin(message: string, provider = "openai") {
     let indexOpen = false;
     // Whether each opening of the index kept the stored rows.
     const keptStored: boolean[] = [];
+    const held: unknown[] = [];
     const modelService = {
         getDownloadProgress$: () => NEVER,
         getModelError$: () => modelError$,
@@ -152,7 +153,7 @@ async function startPlugin(message: string, provider = "openai") {
         textSearchService,
         similarNoteCoordinator: {
             watchPendingIndexCount: () => ({ unsubscribe: () => {} }),
-            setWaiting: () => {},
+            setWaiting: (reason: unknown) => void held.push(reason),
             getNoteBottomViewModelObservable: () => NEVER,
         },
         leafViewCoordinator: { renderNotesOpenAtStartup: async () => {}, onUnload: async () => {} },
@@ -195,6 +196,7 @@ async function startPlugin(message: string, provider = "openai") {
         loads: () => loads,
         noteRetries: () => noteRetries,
         keptStored,
+        held,
         serverBack: () => (failure.message = null),
         search: () => textSearchService.findSimilarNotesFromText("query"),
         openStatusBarMenu: async () => {
@@ -252,6 +254,15 @@ test("a first load the server refused is not offered for Retry in the status bar
     const plugin = await startPlugin("Failed to generate embedding: 401. {}");
     const items = await plugin.openStatusBarMenu();
     expect([...items.keys()]).toEqual(["Similar Notes", "⚠ the load failed", "Settings"]);
+});
+
+test("a first load that met a limit names OpenAI only at its own address", async () => {
+    for (const [url, server] of [[undefined, "OpenAI"], ["http://localhost:1234/v1", null]] as const) {
+        built.openaiUrl = url;
+        const plugin = await startPlugin("Failed to generate embeddings: 429. {}");
+        expect(plugin.held.at(-1)).toEqual({ kind: "limit-reached", limit: "usage", server, scope: "load" });
+    }
+    built.openaiUrl = undefined;
 });
 
 test("a first load the Ollama server refused is offered for Retry, though opening a note does not load it again", async () => {
