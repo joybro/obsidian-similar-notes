@@ -6,11 +6,15 @@ import { ProviderRequestTimeoutError } from "@/utils/requestWithTimeout";
 
 const notices = vi.hoisted(() => [] as string[]);
 const hidden = vi.hoisted(() => [] as string[]);
+// The duration each notice was given, in step with `notices` (undefined: the
+// default, which takes the notice down after a few seconds).
+const durations = vi.hoisted(() => [] as Array<number | undefined>);
 vi.mock("obsidian", async (importOriginal) => {
     const actual = await importOriginal<typeof import("obsidian")>();
     class Notice {
-        constructor(private message: string) {
+        constructor(private message: string, duration?: number) {
             notices.push(message);
+            durations.push(duration);
         }
         hide() {
             hidden.push(this.message);
@@ -206,11 +210,30 @@ describe("Ollama Test connection uses the values currently in the form", () => {
         expect(notices[0]).toContain("http://192.168.0.5:11434");
         testModel.mockRestore();
     });
+
+    it("keeps the progress notice up until the answer, then takes it down", async () => {
+        notices.length = 0;
+        durations.length = 0;
+        hidden.length = 0;
+        const testModel = vi
+            .spyOn(OllamaClient.prototype, "generateEmbedding")
+            .mockResolvedValue([0.1]);
+        const handlers = build("nomic-embed-text");
+
+        await handlers.clicks[1]();
+
+        expect(notices.at(-1)).toBe("Connection successful! Model is ready for embeddings.");
+        // Duration 0: a slow server's answer never comes after the notice left.
+        expect(durations[0]).toBe(0);
+        expect(hidden).toEqual([notices[0]]);
+        testModel.mockRestore();
+    });
 });
 
 describe("Ollama Test connection says what failed", () => {
     async function noticeAfterFailure(error: Error): Promise<string> {
         notices.length = 0;
+        durations.length = 0;
         const spy = vi
             .spyOn(OllamaClient.prototype, "generateEmbedding")
             .mockRejectedValue(error);
@@ -231,6 +254,7 @@ describe("Ollama Test connection says what failed", () => {
         expect(notices).toHaveLength(2);
         // One press, one answer: the progress notice is taken down.
         expect(hidden).toEqual([notices[0]]);
+        expect(durations[0]).toBe(0);
         return notices[1];
     }
 

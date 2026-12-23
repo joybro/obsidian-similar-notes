@@ -9,11 +9,15 @@ import { testFailureNoticeText } from "../testFailureNotice";
 
 const notices = vi.hoisted(() => [] as string[]);
 const hidden = vi.hoisted(() => [] as string[]);
+// The duration each notice was given, in step with `notices` (undefined: the
+// default, which takes the notice down after a few seconds).
+const durations = vi.hoisted(() => [] as Array<number | undefined>);
 vi.mock("obsidian", async (importOriginal) => {
     const actual = await importOriginal<typeof import("obsidian")>();
     class Notice {
-        constructor(private message: string) {
+        constructor(private message: string, duration?: number) {
             notices.push(message);
+            durations.push(duration);
         }
         hide() {
             hidden.push(this.message);
@@ -85,6 +89,7 @@ const WRONG_KEY = new Error(
 describe("Test connection says what failed", () => {
     it("OpenAI: a rejected key is not reported as a failed connection", async () => {
         notices.length = 0;
+        durations.length = 0;
         const spy = vi.spyOn(OpenAIClient.prototype, "embedText").mockRejectedValue(WRONG_KEY);
         const values = { url: "http://localhost:1234/v1", apiKey: "sk-x", model: "m" };
         const click = testClick(
@@ -108,11 +113,14 @@ describe("Test connection says what failed", () => {
 
         expect(notices.at(-1)).toBe("Test failed: the API key was rejected. Check it in settings.");
         expect(hidden).toEqual([notices[0]]);
+        // The progress notice waits for the answer, however slow the server is.
+        expect(durations[0]).toBe(0);
         spy.mockRestore();
     });
 
     it("Gemini: a rejected key is not reported as a failed connection", async () => {
         notices.length = 0;
+        durations.length = 0;
         const spy = vi.spyOn(GeminiClient.prototype, "embedText").mockRejectedValue(
             new Error(
                 `Failed to generate embedding: 400. {"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}`
@@ -136,11 +144,14 @@ describe("Test connection says what failed", () => {
 
         expect(notices.at(-1)).toBe("Test failed: the API key was rejected. Check it in settings.");
         expect(hidden).toEqual([notices[0]]);
+        // The progress notice waits for the answer, however slow the server is.
+        expect(durations[0]).toBe(0);
         spy.mockRestore();
     });
 
     it("OpenAI: success still says so", async () => {
         notices.length = 0;
+        durations.length = 0;
         const spy = vi.spyOn(OpenAIClient.prototype, "embedText").mockResolvedValue({} as never);
         const values = { url: "http://localhost:1234/v1", apiKey: "sk-x", model: "m" };
         const click = testClick(
@@ -164,6 +175,34 @@ describe("Test connection says what failed", () => {
 
         expect(notices.at(-1)).toBe("Connection successful! Model is ready for embeddings.");
         expect(hidden).toEqual([notices[0]]);
+        // The progress notice waits for the answer, however slow the server is.
+        expect(durations[0]).toBe(0);
+        spy.mockRestore();
+    });
+
+    it("Gemini: success takes the progress notice down", async () => {
+        notices.length = 0;
+        durations.length = 0;
+        const spy = vi.spyOn(GeminiClient.prototype, "embedText").mockResolvedValue({} as never);
+        const values = { apiKey: "key", model: "gemini-embedding-001" };
+        const click = testClick(
+            getGeminiSettingBuilders({
+                settings: {} as SimilarNotesSettings,
+                tempGeminiApiKey: values.apiKey,
+                tempGeminiModel: values.model,
+                onGeminiApiKeyChange: vi.fn(),
+                onGeminiModelChange: vi.fn(),
+                onRender: vi.fn(),
+                getTempValues: () => values,
+            })
+        );
+
+        hidden.length = 0;
+        await click();
+
+        expect(notices.at(-1)).toBe("Connection successful! Model is ready for embeddings.");
+        expect(hidden).toEqual([notices[0]]);
+        expect(durations[0]).toBe(0);
         spy.mockRestore();
     });
 });

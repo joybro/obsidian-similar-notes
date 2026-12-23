@@ -150,6 +150,17 @@ test("(control) notes that only errored are not queued again on every start", as
     expect(queued).toEqual([]);
 });
 
+// No note was ever indexed here, so an empty chunk database is not a lost one:
+// queueing every note would retry the same failures on every start.
+test("(control) errored notes with no stored rows are not queued again on every start", async () => {
+    const { queued } = await startAfter({
+        clearMetadata: true,
+        erroredPath: "kept.md",
+        dropChunkDatabase: true,
+    });
+    expect(queued).toEqual([]);
+});
+
 // The note metadata lives in its own database. When only the chunk database is
 // lost (removed by the browser, or by hand), the next start opens a new empty
 // one while the metadata still lists every note as indexed: no note would be
