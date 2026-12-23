@@ -90,6 +90,30 @@ averaging many subtopics matches everything weakly), so ~256–1024-token chunks
 sit in a good retrieval range anyway. The trade is roughly 2× more vectors to
 store/index, which is acceptable for these fast local models.
 
+### When a size question fails
+
+A load asks the server both questions right after its first embedding worked, so
+a failure here is usually the server being busy (503) or going away, not an
+answer about size. The two are treated differently because the harm differs:
+
+- **`detectMaxTokens` stops at the first failed probe, whatever the failure.**
+  The crash it looks for is itself a server error (500), so the status cannot
+  separate "too large" from "busy" reliably. The lowest result is 512, equal to
+  `SEMANTIC_CHUNK_TOKENS`, so chunks are the same size as with 2048. What a
+  low result does change: a semantic search query longer than 512 estimated
+  tokens (1 KB of text) is cut to that, with the "Text truncated" notice, until
+  the next load measures again.
+- **A failed `/api/show` that can pass fails the load** (5xx except 501, no
+  answer in time, 429, no connection). Without the context length a
+  small-context model would lose its bound without a word: all-minilm chunks
+  would be 512 instead of 256, the server would cut what does not fit, and the
+  notes indexed that way would stay so. The load names the cause and is tried
+  again as in `panel-empty-states-spec.md` (`model-server-failed`,
+  `model-unreachable`).
+- **Any other `/api/show` answer means the context length is unknown** (404 from
+  an Ollama-compatible server without that endpoint, 501, an answer without the
+  length): the detected value is used unchanged.
+
 ### Which ceiling binds
 
 The context ceiling only matters when `contextLength × 0.5 < 2048`, i.e. for
@@ -164,7 +188,7 @@ Larger context = more headroom = less truncation. For token-dense notes:
 | Payload/transport ceiling | `OllamaEmbeddingProvider.detectMaxTokens` |
 | Context ceiling + factor | `capMaxTokensToContext`, `CONTEXT_SAFETY_FACTOR` |
 | Wiring (min of ceilings) | `OllamaEmbeddingProvider.loadModel` |
-| Real context length | `OllamaClient.getModelInfo` (`/api/show`) |
+| Real context length | `OllamaEmbeddingProvider.contextLength`, `OllamaClient.getModelInfo` (`/api/show`) |
 | Truncate backstop + endpoint | `OllamaClient.generateEmbedding(s)` (`/api/embed`) |
 | Batching | `batchTextsByPayload`, `BATCH_PAYLOAD_BUDGET_BYTES`, `OllamaEmbeddingProvider.embedTexts` |
 | Chunking (consumes `maxTokens`) | `MarkdownNoteChunkingService` |

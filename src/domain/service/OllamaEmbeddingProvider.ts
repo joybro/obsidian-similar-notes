@@ -1,7 +1,12 @@
 import log from "loglevel";
 import { type Observable, Subject } from "rxjs";
 import { OllamaClient } from "@/adapter/ollama";
-import { handleEmbeddingLoadError } from "@/utils/errorHandling";
+import {
+    handleEmbeddingLoadError,
+    isLimitReached,
+    temporaryServerFailure,
+} from "@/utils/errorHandling";
+import { isNoConnectionError } from "@/utils/noConnection";
 import { type EmbeddingProvider, type ModelInfo } from "./EmbeddingProvider";
 
 export interface OllamaConfig {
@@ -130,11 +135,10 @@ export class OllamaEmbeddingProvider implements EmbeddingProvider {
             // probes with clean ASCII filler and only bounds the transport
             // payload, not the context window — so for small-context models the
             // chunk size landed at (or above) the context and token-dense notes
-            // overflowed it. getModelInfo reads the true context from /api/show.
-            const modelInfo = await this.ollamaClient.getModelInfo(modelId);
+            // overflowed it. contextLength reads the true context from /api/show.
             this.maxTokens = capMaxTokensToContext(
                 detected,
-                modelInfo?.contextLength
+                await this.contextLength(modelId)
             );
 
             this.modelId = modelId;
@@ -176,6 +180,25 @@ export class OllamaEmbeddingProvider implements EmbeddingProvider {
                 throw new Error(`Model ${modelId} is not available on Ollama server`);
             }
             throw error;
+        }
+    }
+
+    /**
+     * The model's context length, undefined when the server does not tell it
+     * (another server, an old one). A failure that can pass is not that
+     * answer: going on without the bound would index notes in chunks larger
+     * than a small-context model reads, so it fails the load, which is tried
+     * again (docs/ollama-embedding-sizing-spec.md, "When a size question fails").
+     */
+    private async contextLength(modelId: string): Promise<number | undefined> {
+        try {
+            const info = await this.ollamaClient.getModelInfo(modelId, true);
+            return info?.contextLength;
+        } catch (error) {
+            if (temporaryServerFailure(error) || isLimitReached(error) || isNoConnectionError(error)) {
+                throw error;
+            }
+            return undefined;
         }
     }
 
@@ -302,7 +325,10 @@ export class OllamaEmbeddingProvider implements EmbeddingProvider {
     /**
      * Detect the maximum tokens supported by the model
      * Tests with increasing sizes to find the actual limit
-     * This works around Ollama v0.12.5+ bug where >2KB requests fail
+     * This works around Ollama v0.12.5+ bug where >2KB requests fail.
+     * Any failure ends the probe, also one that says nothing about size: the
+     * result is then at least 512, which the chunk size never exceeds anyway
+     * (docs/ollama-embedding-sizing-spec.md, "When a size question fails").
      */
     private async detectMaxTokens(modelId: string): Promise<number> {
         // Test with increasing sizes to find the actual limit

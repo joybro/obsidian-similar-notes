@@ -156,3 +156,53 @@ describe("a server that failed by itself is loaded again on note open", () => {
         expect(gate.offersRetry()).toBe(false);
     });
 });
+
+// The load asks /api/show for the model's context length, which bounds the
+// chunk size (docs/ollama-embedding-sizing-spec.md, "Context ceiling").
+describe("an Ollama server that embeds but does not tell the context length", () => {
+    const SHOW = {
+        status: 200,
+        text: "",
+        json: { model_info: { "general.architecture": "bert", "bert.context_length": 512 } },
+    };
+    const answer = (show: () => Promise<unknown>) =>
+        request.mockImplementation(async ({ url }: { url: string }) =>
+            url.endsWith("/api/show")
+                ? show()
+                : { status: 200, text: "", json: { models: [], embeddings: [[1, 0]] } }
+        );
+    const load = async (show: () => Promise<unknown>) => {
+        answer(show);
+        const provider = new OllamaEmbeddingProvider({ url: "http://localhost:11434", model: "m" });
+        return provider.loadModel("m");
+    };
+
+    test("control: the context length bounds the input size", async () => {
+        expect((await load(async () => SHOW)).maxTokens).toBe(256);
+    });
+
+    test.each([
+        ["503", async () => ({ status: 503, text: "busy", json: {} }), "the model server had an error (503). Wait a moment and try again.", { kind: "model-server-failed", cause: "error" }, true],
+        ["429", async () => ({ status: 429, text: "", json: {} }), "the provider's usage limit was reached. Check your plan and usage limits with the provider.", { kind: "model-load-failed" }, false],
+        ["no answer in time", async () => { throw Object.assign(new Error("Request timed out after 300s"), { name: "ProviderRequestTimeoutError" }); }, "the model server didn't answer in time. Wait a moment and try again.", { kind: "model-server-failed", cause: "timeout" }, true],
+        ["refused", async () => { throw new Error("net::ERR_CONNECTION_REFUSED"); }, "couldn't reach the model server. If you use Ollama, check that it's running.", { kind: "model-unreachable", check: "ollama" }, true],
+        ["host name not resolved", async () => { throw new Error("net::ERR_NAME_NOT_RESOLVED"); }, "couldn't reach the model server. If you use Ollama, check that it's running.", { kind: "model-unreachable", check: "ollama" }, true],
+    ] as const)("%s: the load fails with that cause instead of dropping the bound", async (_name, show, sentence, held, reloads) => {
+        answer(show);
+        const run = plugin("ollama");
+        await run.load();
+        expect(notices).toEqual([`Similar Notes: Failed to load Ollama model: ${sentence}`]);
+        expect(run.panel.held).toEqual(held);
+        expect(run.gate.canRetry()).toBe(reloads);
+        expect(run.gate.offersRetry()).toBe(true);
+    });
+
+    test.each([
+        ["404 (a server without /api/show)", async () => ({ status: 404, text: "404 page not found", json: {} })],
+        ["501", async () => ({ status: 501, text: "", json: {} })],
+        ["an answer without the length", async () => ({ status: 200, text: "", json: {} })],
+        ["an answer that is not JSON", async () => ({ status: 200, text: "x", get json(): unknown { throw new SyntaxError("Unexpected token"); } })],
+    ])("%s: loads with the detected size", async (_name, show) => {
+        expect((await load(show)).maxTokens).toBe(2048);
+    });
+});

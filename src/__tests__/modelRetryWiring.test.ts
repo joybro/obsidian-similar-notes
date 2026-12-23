@@ -254,6 +254,19 @@ test("a first load the server refused is not offered for Retry in the status bar
     expect([...items.keys()]).toEqual(["Similar Notes", "⚠ the load failed", "Settings"]);
 });
 
+test("a first load the Ollama server refused is offered for Retry, though opening a note does not load it again", async () => {
+    const plugin = await startPlugin("Failed to generate embedding: HTTP 404. x", "ollama");
+    plugin.serverBack();
+    window.dispatchEvent(new Event("online"));
+    await flush();
+    expect(plugin.loads()).toBe(1);
+    const items = await plugin.openStatusBarMenu();
+    expect([...items.keys()]).toContain("Retry");
+    items.get("Retry")?.();
+    await flush();
+    expect(plugin.loads()).toBe(2);
+});
+
 test("a first load the Ollama server answered with an HTTP error is offered for Retry, which starts it again", async () => {
     const plugin = await startPlugin("Failed to generate embedding: HTTP 503. x", "ollama");
     plugin.serverBack();

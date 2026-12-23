@@ -285,9 +285,11 @@ export class OllamaClient {
     }
 
     /**
-     * Get detailed information about a specific model
+     * Get detailed information about a specific model. Null when the server
+     * did not give it, or throws with `throwOnFailure`; an HTTP error status
+     * then has the shape of an embedding failure, as in testConnection.
      */
-    async getModelInfo(modelName: string): Promise<OllamaModelInfo | null> {
+    async getModelInfo(modelName: string, throwOnFailure = false): Promise<OllamaModelInfo | null> {
         try {
             const response = await ollamaRequest(
                 `${this.baseUrl}/api/show`,
@@ -295,8 +297,7 @@ export class OllamaClient {
             );
 
             if (!isOk(response)) {
-                log.warn(`Failed to get model info for ${modelName}: HTTP ${response.status}`);
-                return null;
+                throw new Error(`Failed to generate embedding: HTTP ${response.status}. ${response.text}`);
             }
 
             const data = response.json as OllamaShowResponse;
@@ -321,6 +322,9 @@ export class OllamaClient {
             };
         } catch (error) {
             log.error(`Failed to get model info for ${modelName}`, error);
+            if (throwOnFailure) {
+                throw withUnreachableAdvice(error, OLLAMA_UNREACHABLE);
+            }
             return null;
         }
     }

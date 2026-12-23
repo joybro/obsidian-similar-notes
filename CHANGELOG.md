@@ -14,6 +14,8 @@ All notable changes to this project will be documented in this file.
 
 -   **An Ollama server that fails to embed is no longer reported as a missing model**: when Ollama was running but its answer to the first embedding request was an error, the notice at start and the status bar menu said "Model not found - check if model is installed in Ollama", whatever the error was. They now name the cause, and say the model was not found only when Ollama says so.
 
+-   **A busy Ollama server no longer makes chunks too large for a small model**: when the server failed for a moment (for example 503) while the plugin asked for the model's context length, the model was loaded without that limit. With a small-context model such as all-minilm, notes indexed after that were split into chunks twice the intended size, and the server cut off the text that did not fit. The load now says that the model server had an error, and opening a note loads the model again.
+
 -   **Listed OpenAI models ignore the saved custom Max tokens limit**: a small limit saved for a custom model could still split notes into small chunks with a listed OpenAI model, even though the field was hidden. Listed models now use their default limit. If you indexed notes with the affected settings, run "Reindex all notes" to rebuild their chunks.
 
 -   **Semantic link suggestions keep the results for what you typed last**: while typing after the semantic link trigger (`;;` by default), a slow answer for an earlier query replaced the suggestions for the text you had typed since. Late answers for an earlier query are now ignored.
