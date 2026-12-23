@@ -1,4 +1,4 @@
-import { describeSearchFailure } from "@/utils/errorHandling";
+import { describeSearchFailure, isNoConnectionError } from "@/utils/errorHandling";
 
 /**
  * The Notice for a failed "Test connection" (OpenAI-compatible and Gemini):
@@ -7,16 +7,14 @@ import { describeSearchFailure } from "@/utils/errorHandling";
  * it came. The clients' own testConnection() answers false for every
  * failure, so the Test buttons do not use it.
  *
- * `unreachable` is the sentence for a server that refused the connection.
- * The search notice cannot tell which provider failed and names Ollama; the
- * Test button knows its server, so each caller says which one it tried.
+ * `unreachable` is the sentence for a request that reached no server: the
+ * connection was refused, the host name did not resolve, or there was no
+ * network (isNoConnectionError). The search notice cannot tell which provider
+ * failed and names Ollama; the Test button knows its server, so each caller
+ * says which one it tried.
  */
 export function testFailureNoticeText(error: unknown, unreachable?: string): string {
-    if (
-        unreachable &&
-        error instanceof Error &&
-        error.message.includes("ERR_CONNECTION_REFUSED")
-    ) {
+    if (unreachable && isNoConnectionError(error)) {
         return `Test failed: ${unreachable}`;
     }
     const cause = describeSearchFailure(error);

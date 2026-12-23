@@ -61,6 +61,29 @@ describe("testFailureNoticeText", () => {
         ).toBe("Test failed: couldn't reach the server at http://localhost:1234/v1.");
     });
 
+    // The names Chromium gives when no connection could be made. With the
+    // internet down the error is one of these, not a refusal.
+    it.each([
+        "net::ERR_NAME_NOT_RESOLVED",
+        "net::ERR_INTERNET_DISCONNECTED",
+        "net::ERR_ADDRESS_UNREACHABLE",
+        "net::ERR_NETWORK_CHANGED",
+        "net::ERR_CONNECTION_TIMED_OUT",
+    ])("uses the caller's sentence when no connection could be made (%s)", (message) => {
+        expect(
+            testFailureNoticeText(new Error(message), "couldn't reach the Gemini server.")
+        ).toBe("Test failed: couldn't reach the Gemini server.");
+    });
+
+    it("does not call a certificate error an unreachable server", () => {
+        expect(
+            testFailureNoticeText(
+                new Error("net::ERR_CERT_AUTHORITY_INVALID"),
+                "couldn't reach the Gemini server."
+            )
+        ).toBe("Test failed. net::ERR_CERT_AUTHORITY_INVALID");
+    });
+
     it("keeps a known cause when the server did answer", () => {
         const error = new Error(
             `Failed to generate embedding: 401. {"error":{"code":"invalid_api_key"}}`
@@ -252,6 +275,33 @@ describe("Test connection says what failed", () => {
         // A local server here is not necessarily Ollama.
         expect(notices.at(-1)).toBe(
             "Test failed: couldn't reach the server at http://localhost:1234/v1. Check the server URL and that the server is running."
+        );
+        spy.mockRestore();
+    });
+
+    it("Gemini: a host name that does not resolve points to the internet connection", async () => {
+        notices.length = 0;
+        durations.length = 0;
+        const spy = vi
+            .spyOn(GeminiClient.prototype, "embedText")
+            .mockRejectedValue(new Error("net::ERR_NAME_NOT_RESOLVED"));
+        const values = { apiKey: "key", model: "gemini-embedding-001" };
+        const click = testClick(
+            getGeminiSettingBuilders({
+                settings: {} as SimilarNotesSettings,
+                tempGeminiApiKey: values.apiKey,
+                tempGeminiModel: values.model,
+                onGeminiApiKeyChange: vi.fn(),
+                onGeminiModelChange: vi.fn(),
+                onRender: vi.fn(),
+                getTempValues: () => values,
+            })
+        );
+
+        await click();
+
+        expect(notices.at(-1)).toBe(
+            "Test failed: couldn't reach the Gemini server. Check your internet connection."
         );
         spy.mockRestore();
     });
