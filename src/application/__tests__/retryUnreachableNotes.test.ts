@@ -137,7 +137,19 @@ describe("notes that failed because the model server was not reached", () => {
 
     // The server was reached: the note itself may be what it fails on.
     test.each([500, 400])("a server that answered %i: they wait for Retry errored", async (status) => {
-        await failAll(async () => ({ status, text: "x", json: {} }));
+        if (status === 400) {
+            await failAll(async () => ({ status, text: "x", json: {} }));
+        } else {
+            // A 5xx pauses the loop between attempts (indexingPause.test.ts),
+            // so these entries are written as three failed attempts leave them.
+            await start(["a.md", "b.md"]);
+            services.noteChangeQueue.pollFileChanges(2);
+            for (const path of ["a.md", "b.md"]) {
+                const error = `Failed to generate embeddings: ${status}. x`;
+                await services.erroredNoteStore.set(path, { error, attempts: 3, mtime: 1 });
+            }
+            services.noteIndexingService.startLoop();
+        }
         request.mockImplementation(ANSWER);
         await services.modelService.embedText("query");
         await services.noteChangeQueue.retryUnreachable();

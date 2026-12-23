@@ -12,7 +12,7 @@ import type { NoteChunkingService } from "@/domain/service/NoteChunkingService";
 import type { ErroredNoteStore } from "@/infrastructure/ErroredNoteStore";
 import type { NoteChange, NoteChangeQueue } from "@/infrastructure/noteChangeQueue";
 import { ResourceReleasedError } from "@/infrastructure/IdleResource";
-import { showNoteErrorNotice } from "@/utils/errorHandling";
+import { limitReached, showNoteErrorNotice, temporaryServerFailure } from "@/utils/errorHandling";
 import { shouldExcludeFile } from "@/utils/folderExclusion";
 import { shouldExcludeByFrontmatter } from "@/utils/frontmatterExclusion";
 import { applyExclusionPatterns } from "@/utils/indexableText";
@@ -20,7 +20,7 @@ import { computeIndexableTextHash } from "@/utils/indexableTextHash";
 import log from "loglevel";
 import type { App } from "obsidian";
 import { type Observable, BehaviorSubject } from "rxjs";
-import { NoteIndexingLoop } from "./NoteIndexingLoop";
+import { NoteIndexingLoop, type ChangeOutcome } from "./NoteIndexingLoop";
 import { attachEmbeddings, buildEmbeddingTexts } from "./noteEmbeddingBatch";
 import type { SimilarNoteCoordinator } from "./SimilarNoteCoordinator";
 
@@ -67,7 +67,7 @@ export class NoteIndexingService {
      * spec §5/§6 — the failure routing must own ALL processing exceptions, so
      * nothing downstream may swallow them.
      */
-    private async processChange(change: NoteChange): Promise<void> {
+    private async processChange(change: NoteChange): Promise<ChangeOutcome> {
         log.info(`[NoteIndexingService] ===== Processing change: ${change.path} (${change.reason}) =====`);
 
         try {
@@ -105,7 +105,7 @@ export class NoteIndexingService {
                 if (this.erroredNoteStore.get(change.path)) {
                     await this.erroredNoteStore.delete(change.path);
                 }
-                return;
+                return "done";
             }
 
             let indexableTextHash: string | undefined;
@@ -117,7 +117,7 @@ export class NoteIndexingService {
             } else if (change.reason === "renamed") {
                 const result = await this.processRenamedNote(change);
                 if (result === null) {
-                    return;
+                    return "done";
                 }
                 indexableTextHash = result;
             } else {
@@ -131,7 +131,7 @@ export class NoteIndexingService {
                     // delete event is on its way, or was lost). Do NOT write
                     // metadata: setMetadata here would erase the stored hash
                     // and keep a ghost "indexed" entry for a missing file.
-                    return;
+                    return "done";
                 }
                 indexableTextHash = result;
             }
@@ -144,8 +144,12 @@ export class NoteIndexingService {
             if (this.erroredNoteStore.get(change.path)) {
                 await this.erroredNoteStore.delete(change.path);
             }
+            return "done";
         } catch (error) {
             await this.handleChangeFailure(change, error);
+            return temporaryServerFailure(error) || limitReached(error)
+                ? "server-failed"
+                : "failed";
         }
     }
 

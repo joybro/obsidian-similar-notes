@@ -109,6 +109,31 @@ rules:
   and the command shows only the load failure notice, not "Reindexing
   started".
 
+### Pause after a server failure
+
+The three attempts of a note used to follow each other at once. While a server
+refused for a rate limit or was down for a minute, every note still queued
+used up its attempts in a moment, so a first indexing could leave most of the
+vault errored until the user found "Retry errored notes".
+
+When a change of a pass failed because the server refused for a limit (429,
+`limitReached`) or failed by itself (5xx except 501, 408, no answer in time,
+`temporaryServerFailure`), the loop waits before the next pass: 10 seconds,
+then 60 seconds after each further such pass in a row in which no change
+succeeded. A success goes back to 10 seconds. A minute, because providers
+count requests per minute.
+
+- The failure still counts as an attempt: a note can cause a 5xx itself
+  (#46-B), and must end up errored. With only a few notes queued they are
+  errored when the server fails for longer than the two pauses (70 seconds); a longer
+  queue goes round more slowly and outlasts more.
+- Changes that arrive during the pause wait for its end, and the status bar
+  keeps "N to index". A restarted loop (model reload, Apply) starts at once.
+- A server that was not reached does not pause the loop: those notes are
+  queued again by themselves (next section). Other failures (a rejected key, a
+  missing model, a 400) do not either, since waiting does not fix them.
+- Pinned by `indexingPause.test.ts`.
+
 ### Retry triggers (does it only retry on the button?)
 
 | Situation | What happens | Automatic? |
@@ -123,8 +148,8 @@ self-heal path for #45/#46-B); *content unchanged, environment changed →
 manual button*, except for a server that was not reached: that says nothing
 about the note, so trying it again cannot bring back the #45 loop, and without
 it a note edited on a train kept its old results until the user found the
-button. A 5xx or a timeout stays manual, since a note can cause those itself
-(#46-B). Whether an entry is of this kind is read from its stored error text,
+button. Once errored, a 5xx or a timeout stays manual, since a note can cause those itself
+(#46-B); a short one is waited out before that (above). Whether an entry is of this kind is read from its stored error text,
 so the stored format is unchanged and entries from older versions count too.
 The names in that text are Chromium's: on a phone these notes may still need
 the button (not checked). The ErroredNoteStore therefore **records the mtime at error
