@@ -169,7 +169,13 @@ export function describeSearchFailure(error: unknown): string | null {
     // user typed (a self-hosted server, a mistyped address).
     const advice = unreachableAdvice(error);
     if (advice) return advice.text;
-    if (message.includes("ERR_CONNECTION_REFUSED")) {
+    // "Cannot connect to Ollama server" is the Ollama provider's own error
+    // for a load that found no server; a search after such a load fails
+    // with it (ModelLoadGate.readyForSearch).
+    if (
+        message.includes("ERR_CONNECTION_REFUSED") ||
+        message.includes("Cannot connect to Ollama server")
+    ) {
         return "couldn't reach the model server. If you use Ollama, check that it's running.";
     }
     // No server was reached at all (the host name did not resolve, no

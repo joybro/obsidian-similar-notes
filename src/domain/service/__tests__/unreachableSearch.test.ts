@@ -1,0 +1,185 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+
+const { request, notices } = vi.hoisted(() => ({
+    request: vi.fn(),
+    notices: [] as string[],
+}));
+
+vi.mock("@/utils/requestWithTimeout", () => ({
+    requestUrlWithTimeout: request,
+}));
+
+vi.mock("obsidian", async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    Notice: class {
+        constructor(message: string) {
+            notices.push(message);
+        }
+    },
+}));
+
+import { ModelLoadGate } from "@/application/ModelLoadGate";
+import { describeSearchFailure, loadFailureNotices, searchFailureNoticeText } from "@/utils/errorHandling";
+import { GeminiEmbeddingProvider } from "../GeminiEmbeddingProvider";
+import { OpenAIEmbeddingProvider } from "../OpenAIEmbeddingProvider";
+import { TextSearchService } from "../TextSearchService";
+
+beforeEach(() => {
+    request.mockReset();
+    notices.length = 0;
+    loadFailureNotices.reset();
+});
+
+const URL = "http://192.168.0.9:1234/v1";
+const ANSWER = { status: 200, json: { data: [{ index: 0, embedding: [1, 0] }] } };
+const ROWS = [
+    { chunk: { path: "a.md", title: "a", content: "x", chunkIndex: 0, embedding: [1, 0] }, score: 0.9 },
+];
+
+// The plugin's load as main.ts runs it (begin, load, fail with a retry), and
+// the text search of the semantic search modal and the `;;` link suggest.
+function plugin(provider: OpenAIEmbeddingProvider | GeminiEmbeddingProvider, name: string) {
+    const gate = new ModelLoadGate({ setWaiting: () => {} });
+    // The index is opened only after a load that worked (main.ts init).
+    let indexOpen = false;
+    const load = async (): Promise<void> => {
+        const id = gate.begin();
+        indexOpen = false;
+        try {
+            await provider.loadModel("m");
+            indexOpen = true;
+            gate.finish(id);
+        } catch (error) {
+            gate.fail(error, name, load, id);
+        }
+    };
+    const repo = {
+        findSimilarChunks: async () => {
+            if (!indexOpen) throw new Error("OramaWorker not initialized");
+            return ROWS;
+        },
+        getByPath: async () => [],
+    };
+    const search = new TextSearchService(repo as never, provider as never);
+    gate.guarding(search);
+    return { gate, load, search };
+}
+const openai = () => plugin(new OpenAIEmbeddingProvider({ url: URL, apiKey: "", model: "m" }), "openai");
+
+// The panel holds "Couldn't reach the model server" after such a load. A
+// search from the modal or `;;` is the same model's problem: it names the
+// same cause, and once the server answers again it works, as opening a note
+// does.
+describe("a text search after a model load that reached no server", () => {
+    test("server still down: the search names the server, not the model settings", async () => {
+        request.mockRejectedValue(new Error("net::ERR_CONNECTION_REFUSED"));
+        const { load, search } = openai();
+        await load();
+        const error = await search.findSimilarNotesFromText("query").catch((e: unknown) => e);
+        expect(searchFailureNoticeText(error)).toBe(
+            `Similar Notes: search failed: couldn't reach the server at ${URL}. Check the server URL and that the server is running.`
+        );
+    });
+
+    test("Gemini with no connection: the search names the internet connection", async () => {
+        request.mockRejectedValue(new Error("net::ERR_NAME_NOT_RESOLVED"));
+        const { load, search } = plugin(
+            new GeminiEmbeddingProvider({ apiKey: "k", model: "m" }),
+            "gemini"
+        );
+        await load();
+        const error = await search.findSimilarNotesFromText("query").catch((e: unknown) => e);
+        expect(searchFailureNoticeText(error)).toBe(
+            "Similar Notes: search failed: couldn't reach the Gemini server. Check your internet connection."
+        );
+    });
+
+    test("server back: the search loads the model again and returns results", async () => {
+        request.mockRejectedValue(new Error("net::ERR_CONNECTION_REFUSED"));
+        const { load, search } = openai();
+        await load();
+        request.mockResolvedValue(ANSWER);
+        const result = await search.findSimilarNotesFromText("query");
+        expect(result.similarNotes.map((n) => n.path)).toEqual(["a.md"]);
+    });
+
+    test("a search while a note-open retry is still loading waits for it", async () => {
+        request.mockRejectedValue(new Error("net::ERR_CONNECTION_REFUSED"));
+        const { gate, load, search } = openai();
+        await load();
+        let answer: (value: unknown) => void = () => {};
+        request.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+        gate.noteOpened();
+        const pending = search.findSimilarNotesFromText("query");
+        request.mockResolvedValue(ANSWER);
+        answer(ANSWER);
+        expect((await pending).similarNotes.map((n) => n.path)).toEqual(["a.md"]);
+    });
+
+    test("the searches while the server is down add no load Notice within the minute", async () => {
+        request.mockRejectedValue(new Error("net::ERR_CONNECTION_REFUSED"));
+        const { load, search } = openai();
+        await load();
+        for (let i = 0; i < 3; i++) {
+            await search.findSimilarNotesFromText("query").catch(() => {});
+        }
+        expect(notices).toHaveLength(1);
+        // Each search tried the load once more.
+        expect(request).toHaveBeenCalledTimes(4);
+    });
+
+    test("a loaded model: the search starts no load", async () => {
+        request.mockResolvedValue(ANSWER);
+        const { load, search } = openai();
+        await load();
+        request.mockClear();
+        await search.findSimilarNotesFromText("query");
+        // One request: the query's embedding.
+        expect(request).toHaveBeenCalledTimes(1);
+    });
+
+    test("a load that failed for another reason is not started again by a search", async () => {
+        request.mockResolvedValue({ status: 404, text: '{"error":{}}', json: {} });
+        const { load, search } = openai();
+        await load();
+        request.mockClear();
+        await search.findSimilarNotesFromText("query").catch(() => {});
+        expect(request).not.toHaveBeenCalled();
+    });
+
+    test("a load the user started is not waited for: the search fails at once", async () => {
+        let answer: (value: unknown) => void = () => {};
+        request.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+        const { load, search } = openai();
+        const loading = load();
+        const outcome = await Promise.race([
+            search.findSimilarNotesFromText("query").then(
+                () => "searched",
+                () => "failed"
+            ),
+            new Promise((resolve) => setTimeout(() => resolve("waited"), 20)),
+        ]);
+        expect(outcome).not.toBe("waited");
+        answer(ANSWER);
+        await loading;
+    });
+
+    test("a failed download of the built-in model is not started again by a search", async () => {
+        const gate = new ModelLoadGate({ setWaiting: () => {} });
+        const retry = vi.fn(async () => {});
+        gate.fail(new Error("Failed to fetch"), "builtin", retry, gate.begin());
+        await gate.readyForSearch();
+        expect(retry).not.toHaveBeenCalled();
+        // Opening a note still does.
+        gate.noteOpened();
+        expect(retry).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("describeSearchFailure for an Ollama server that is not running", () => {
+    test("the provider's own connect error names Ollama", () => {
+        expect(
+            describeSearchFailure(new Error("Cannot connect to Ollama server at http://localhost:11434"))
+        ).toBe("couldn't reach the model server. If you use Ollama, check that it's running.");
+    });
+});

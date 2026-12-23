@@ -184,7 +184,7 @@ export default class MainPlugin extends Plugin {
             })()
         );
 
-        this.modelLoadGate = new ModelLoadGate(this.similarNoteCoordinator);
+        this.modelLoadGate = new ModelLoadGate(this.similarNoteCoordinator).guarding(this.textSearchService);
         const progressSub = this.modelLoadGate.watch(this.modelService.getDownloadProgress$());
         this.register(() => progressSub.unsubscribe());
     }

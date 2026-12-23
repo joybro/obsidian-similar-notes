@@ -72,6 +72,10 @@ export class ModelLoadGate {
     // True while noteOpened starts that load, so begin can tell it from a
     // load the user asked for.
     private retrying = false;
+    // Whether the newest load was started by noteOpened (a retry).
+    private fromRetry = false;
+    // The error of a load that reached no server, while its line is held.
+    private unreachable: Error | null = null;
     // Number of the newest load begun; a load replaced by a newer one (the
     // model changed meanwhile) no longer ends or fails the gate.
     private loadId = 0;
@@ -102,6 +106,8 @@ export class ModelLoadGate {
         }
         this.reset();
         this.retry = null;
+        this.fromRetry = this.retrying;
+        this.unreachable = null;
         this.lastFailed = false;
         this.loading = true;
         if (!this.loadEnded) {
@@ -196,6 +202,7 @@ export class ModelLoadGate {
         if (check) {
             this.endWith({ kind: "model-unreachable", check });
             this.retry = retry;
+            this.unreachable = error instanceof Error ? error : new Error(String(error));
             return;
         }
         const failure = modelLoadFailure(error, provider);
@@ -237,6 +244,33 @@ export class ModelLoadGate {
                 this.retrying = false;
             }
         }
+    }
+
+    /**
+     * A text search (semantic search modal, `;;` link suggest) is about to
+     * run. After a load that reached no server the search is the same model's
+     * problem as the panel's: it starts that load again, as opening a note
+     * does, and waits for it. If the server is still out of reach it throws
+     * the load's error, so the search Notice names the cause the panel line
+     * names. Any other state is left to the search itself.
+     */
+    async readyForSearch(): Promise<void> {
+        if (this.unreachable) {
+            this.noteOpened();
+        }
+        // Resolves at once when that retry has already ended.
+        if (this.fromRetry) {
+            await this.settled();
+        }
+        if (this.unreachable) {
+            throw this.unreachable;
+        }
+    }
+
+    /** Make `search` ask readyForSearch before each search. */
+    guarding(search: { setModelGuard(guard: () => Promise<void>): void }): this {
+        search.setModelGuard(() => this.readyForSearch());
+        return this;
     }
 
     /** Follow the download progress (the status bar's source). */

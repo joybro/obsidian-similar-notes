@@ -58,7 +58,20 @@ with no model loaded, the OpenAI or Gemini provider reports the missing key
 failed load is every note's problem, and its text (check the model, reopen the
 note) is wrong for a dropped connection and for a reopen that changes nothing.
 After a download failure or an unreachable server, opening a note starts the
-failed load again, so the line's "reopen the note" is true. The status bar takes its
+failed load again, so the line's "reopen the note" is true. A text search
+(the semantic search modal, the `;;` link suggest) made while the
+`model-unreachable` line is held is the same model's problem: it starts the
+failed load again too and waits for it (`ModelLoadGate.readyForSearch`). If
+the load works the search runs and the note on screen gets its results; if
+the server is still out of reach the search Notice names the load's cause
+("Similar Notes: search failed: couldn't reach the server at <URL>. Check the
+server URL and that the server is running.", the internet connection for
+OpenAI's own address and Gemini, "If you use Ollama, check that it's
+running." for Ollama) instead of the general "Check your model settings".
+The retry's own "Failed to load" Notice follows the one-a-minute rule, so a
+search more than a minute after the last one shows both. A search does not
+start a failed built-in download again and does not wait for a load the user
+started (start, Apply, reindex): those fail as before. The status bar takes its
 download percent from the same gate, so it shows a percent exactly when the
 panel says `downloading`, with the same number. Results already on
 screen when a later load starts stay. At plugin start the note that is

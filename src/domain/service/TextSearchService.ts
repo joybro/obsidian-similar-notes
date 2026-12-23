@@ -24,6 +24,16 @@ export class TextSearchService {
         private readonly isExcluded: (path: string) => boolean = () => false
     ) {}
 
+    // Runs before every search. The plugin sets it to the model load gate's
+    // readyForSearch: after a load that reached no server it starts that load
+    // again and waits for it, and throws the load's error if the server is
+    // still out of reach, so the search names that cause.
+    private modelGuard: (() => Promise<void>) | null = null;
+
+    setModelGuard(guard: () => Promise<void>): void {
+        this.modelGuard = guard;
+    }
+
     /**
      * Check if the input text exceeds the token limit
      */
@@ -46,6 +56,7 @@ export class TextSearchService {
         limit = 10
     ): Promise<TextSearchResult> {
         log.info(`[TextSearchService] Searching for similar notes with text: "${text.substring(0, 50)}..."`);
+        await this.modelGuard?.();
 
         // Check token limit
         const { tokenCount, maxTokens, isOverLimit } = await this.checkTokenLimit(text);
