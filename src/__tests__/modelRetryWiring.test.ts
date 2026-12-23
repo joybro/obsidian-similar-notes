@@ -106,6 +106,8 @@ async function startPlugin(message: string, provider = "openai") {
     const modelError$ = new BehaviorSubject<string | null>(null);
     let loads = 0;
     let indexOpen = false;
+    // Whether each opening of the index kept the stored rows.
+    const keptStored: boolean[] = [];
     const modelService = {
         getDownloadProgress$: () => NEVER,
         getModelError$: () => modelError$,
@@ -124,7 +126,10 @@ async function startPlugin(message: string, provider = "openai") {
         dispose: () => {},
     };
     const noteChunkRepository = {
-        init: async () => (indexOpen = true),
+        init: async (_size: number, _vault: string, keepStored: boolean) => {
+            keptStored.push(keepStored);
+            return (indexOpen = true);
+        },
         count: async () => 1,
         dispose: async () => {},
         getByPath: async () => [],
@@ -183,6 +188,7 @@ async function startPlugin(message: string, provider = "openai") {
 
     return {
         loads: () => loads,
+        keptStored,
         serverBack: () => (failure.message = null),
         search: () => textSearchService.findSimilarNotesFromText("query"),
         openStatusBarMenu: async () => {
@@ -245,7 +251,10 @@ test("a first load the Ollama server answered with an HTTP error is offered for 
     plugin.serverBack();
     const items = await plugin.openStatusBarMenu();
     expect([...items.keys()]).toEqual(["Similar Notes", "⚠ the load failed", "Retry", "Settings"]);
+    expect(plugin.keptStored).toEqual([]);
     items.get("Retry")?.();
     await flush();
     expect(plugin.loads()).toBe(2);
+    // Retry opens the stored index as a start does; it does not empty it.
+    expect(plugin.keptStored).toEqual([true]);
 });
