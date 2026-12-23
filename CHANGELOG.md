@@ -42,6 +42,10 @@ All notable changes to this project will be documented in this file.
 
 -   **Semantic search works again once the model server is back**: after a start where the model server could not be reached, semantic search failed with "search failed. Check your model settings and try again.", and kept failing after the server was back until you reindexed, changed the model or restarted Obsidian. A search now loads the model again first, and if the server still cannot be reached its notice says so, with what to check. Semantic link suggestions use the same search.
 
+-   **An Ollama server that answers with an error is no longer called unreachable**: when the server answered the model load with an HTTP error, for example 404 because the server URL points to something else, the notice at start and the status bar menu said "Cannot connect to Ollama server - check if Ollama is running". They now say what the answer means, for 404 "the model or API address wasn't found. Check the model name and server URL in settings."
+
+-   **An Ollama server that goes away after the model has loaded is named as the cause**: when the server's host name could no longer be resolved, for example because the computer it runs on was turned off, a semantic search said "search failed. Check your model settings and try again." and a changed note said "Check the model in Settings." Both now say "couldn't reach the model server. If you use Ollama, check that it's running."
+
 ## [1.11.0] - 2026-12-22
 
 ### Added
