@@ -1,0 +1,473 @@
+{
+ "source": "Obsidian 1.16.2 desktop, read on 2026-12-23: getFrontMatterInfo, the kind of value parseYaml gave for the block, and the text left after cache.frontmatterPosition (what indexing keeps)",
+ "rows": [
+  {
+   "name": "plain",
+   "text": "---\na: 1\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 9,
+    "contentStart": 13
+   },
+   "yaml": "object",
+   "indexed": "body"
+  },
+  {
+   "name": "blankAfter",
+   "text": "---\na: 1\n---\n\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 9,
+    "contentStart": 13
+   },
+   "yaml": "object",
+   "indexed": "\nbody"
+  },
+  {
+   "name": "noBody",
+   "text": "---\na: 1\n---",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 9,
+    "contentStart": 12
+   },
+   "yaml": "object",
+   "indexed": ""
+  },
+  {
+   "name": "notAtStart",
+   "text": "\n---\na: 1\n---\nbody",
+   "info": {
+    "exists": false,
+    "from": 0,
+    "to": 0,
+    "contentStart": 0
+   },
+   "yaml": "null",
+   "indexed": "\n---\na: 1\n---\nbody"
+  },
+  {
+   "name": "empty",
+   "text": "---\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 4,
+    "contentStart": 8
+   },
+   "yaml": "null",
+   "indexed": "---\n---\nbody"
+  },
+  {
+   "name": "openSpace",
+   "text": "--- \na: 1\n---\nbody",
+   "info": {
+    "exists": false,
+    "from": 0,
+    "to": 0,
+    "contentStart": 0
+   },
+   "yaml": "null",
+   "indexed": "--- \na: 1\n---\nbody"
+  },
+  {
+   "name": "closeSpace",
+   "text": "---\na: 1\n--- \nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 9,
+    "contentStart": 14
+   },
+   "yaml": "object",
+   "indexed": "body"
+  },
+  {
+   "name": "crlf",
+   "text": "---\r\na: 1\r\n---\r\nbody",
+   "info": {
+    "exists": true,
+    "from": 5,
+    "to": 11,
+    "contentStart": 16
+   },
+   "yaml": "object",
+   "indexed": "body"
+  },
+  {
+   "name": "unclosed",
+   "text": "---\na: 1\nbody",
+   "info": {
+    "exists": false,
+    "from": 0,
+    "to": 0,
+    "contentStart": 0
+   },
+   "yaml": "null",
+   "indexed": "---\na: 1\nbody"
+  },
+  {
+   "name": "fourDashes",
+   "text": "----\na: 1\n---\nbody",
+   "info": {
+    "exists": false,
+    "from": 0,
+    "to": 0,
+    "contentStart": 0
+   },
+   "yaml": "null",
+   "indexed": "----\na: 1\n---\nbody"
+  },
+  {
+   "name": "none",
+   "text": "body only",
+   "info": {
+    "exists": false,
+    "from": 0,
+    "to": 0,
+    "contentStart": 0
+   },
+   "yaml": "null",
+   "indexed": "body only"
+  },
+  {
+   "name": "ruleLater",
+   "text": "title\n---\na: 1\n---\nbody",
+   "info": {
+    "exists": false,
+    "from": 0,
+    "to": 0,
+    "contentStart": 0
+   },
+   "yaml": "null",
+   "indexed": "title\n---\na: 1\n---\nbody"
+  },
+  {
+   "name": "badColon",
+   "text": "---\ntitle: Re: hello\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 21,
+    "contentStart": 25
+   },
+   "yaml": "throws",
+   "indexed": "---\ntitle: Re: hello\n---\nbody"
+  },
+  {
+   "name": "badQuote",
+   "text": "---\ntitle: \"open\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 17,
+    "contentStart": 21
+   },
+   "yaml": "throws",
+   "indexed": "---\ntitle: \"open\n---\nbody"
+  },
+  {
+   "name": "badIndent",
+   "text": "---\na:\n  - x\n - y\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 18,
+    "contentStart": 22
+   },
+   "yaml": "throws",
+   "indexed": "---\na:\n  - x\n - y\n---\nbody"
+  },
+  {
+   "name": "listYaml",
+   "text": "---\n- a\n- b\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 12,
+    "contentStart": 16
+   },
+   "yaml": "array",
+   "indexed": "---\n- a\n- b\n---\nbody"
+  },
+  {
+   "name": "scalarYaml",
+   "text": "---\njust text\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 14,
+    "contentStart": 18
+   },
+   "yaml": "string",
+   "indexed": "---\njust text\n---\nbody"
+  },
+  {
+   "name": "dotsClose",
+   "text": "---\na: 1\n...\nbody",
+   "info": {
+    "exists": false,
+    "from": 0,
+    "to": 0,
+    "contentStart": 0
+   },
+   "yaml": "null",
+   "indexed": "---\na: 1\n...\nbody"
+  },
+  {
+   "name": "closeTab",
+   "text": "---\na: 1\n---\t\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 9,
+    "contentStart": 14
+   },
+   "yaml": "object",
+   "indexed": "body"
+  },
+  {
+   "name": "openTab",
+   "text": "---\t\na: 1\n---\nbody",
+   "info": {
+    "exists": false,
+    "from": 0,
+    "to": 0,
+    "contentStart": 0
+   },
+   "yaml": "null",
+   "indexed": "---\t\na: 1\n---\nbody"
+  },
+  {
+   "name": "tabLine",
+   "text": "---\n\ta: 1\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 10,
+    "contentStart": 14
+   },
+   "yaml": "throws",
+   "indexed": "---\n\ta: 1\n---\nbody"
+  },
+  {
+   "name": "blankOnly",
+   "text": "---\n\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 5,
+    "contentStart": 9
+   },
+   "yaml": "null",
+   "indexed": "---\n\n---\nbody"
+  },
+  {
+   "name": "spaceOnly",
+   "text": "---\n \n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 6,
+    "contentStart": 10
+   },
+   "yaml": "null",
+   "indexed": "---\n \n---\nbody"
+  },
+  {
+   "name": "commentOnly",
+   "text": "---\n# c\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 8,
+    "contentStart": 12
+   },
+   "yaml": "null",
+   "indexed": "---\n# c\n---\nbody"
+  },
+  {
+   "name": "dashPrefixLine",
+   "text": "---\na: 1\n---x\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 14,
+    "contentStart": 18
+   },
+   "yaml": "throws",
+   "indexed": "---\na: 1\n---x\n---\nbody"
+  },
+  {
+   "name": "twoBlocks",
+   "text": "---\na: 1\n---\n---\nb: 2\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 9,
+    "contentStart": 13
+   },
+   "yaml": "object",
+   "indexed": "---\nb: 2\n---\nbody"
+  },
+  {
+   "name": "blankFirstInside",
+   "text": "---\n\na: 1\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 10,
+    "contentStart": 14
+   },
+   "yaml": "object",
+   "indexed": "body"
+  },
+  {
+   "name": "closeNoNewlineSpace",
+   "text": "---\na: 1\n--- ",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 9,
+    "contentStart": 13
+   },
+   "yaml": "object",
+   "indexed": ""
+  },
+  {
+   "name": "bodyRuleLater",
+   "text": "---\na: 1\n---\nbody\n---\nmore",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 9,
+    "contentStart": 13
+   },
+   "yaml": "object",
+   "indexed": "body\n---\nmore"
+  },
+  {
+   "name": "fourDashClose",
+   "text": "---\na: 1\n---- x\nbody",
+   "info": {
+    "exists": false,
+    "from": 0,
+    "to": 0,
+    "contentStart": 0
+   },
+   "yaml": "null",
+   "indexed": "---\na: 1\n---- x\nbody"
+  },
+  {
+   "name": "emptyMap",
+   "text": "---\n{}\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 7,
+    "contentStart": 11
+   },
+   "yaml": "object",
+   "indexed": "body"
+  },
+  {
+   "name": "nullYaml",
+   "text": "---\n~\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 6,
+    "contentStart": 10
+   },
+   "yaml": "null",
+   "indexed": "---\n~\n---\nbody"
+  },
+  {
+   "name": "numberYaml",
+   "text": "---\n42\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 7,
+    "contentStart": 11
+   },
+   "yaml": "number",
+   "indexed": "---\n42\n---\nbody"
+  },
+  {
+   "name": "dupKey",
+   "text": "---\na: 1\na: 2\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 14,
+    "contentStart": 18
+   },
+   "yaml": "throws",
+   "indexed": "---\na: 1\na: 2\n---\nbody"
+  },
+  {
+   "name": "crlfBad",
+   "text": "---\r\ntitle: Re: hello\r\n---\r\nbody",
+   "info": {
+    "exists": true,
+    "from": 5,
+    "to": 23,
+    "contentStart": 28
+   },
+   "yaml": "throws",
+   "indexed": "---\r\ntitle: Re: hello\r\n---\r\nbody"
+  },
+  {
+   "name": "tagsList",
+   "text": "---\ntags: [a, b]\naliases:\n  - x\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 32,
+    "contentStart": 36
+   },
+   "yaml": "object",
+   "indexed": "body"
+  },
+  {
+   "name": "unclosedBracket",
+   "text": "---\ntags: [a\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 13,
+    "contentStart": 17
+   },
+   "yaml": "throws",
+   "indexed": "---\ntags: [a\n---\nbody"
+  },
+  {
+   "name": "keyOnly",
+   "text": "---\ntitle\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 10,
+    "contentStart": 14
+   },
+   "yaml": "string",
+   "indexed": "---\ntitle\n---\nbody"
+  },
+  {
+   "name": "colonKeyOnly",
+   "text": "---\ntitle:\n---\nbody",
+   "info": {
+    "exists": true,
+    "from": 4,
+    "to": 11,
+    "contentStart": 15
+   },
+   "yaml": "object",
+   "indexed": "body"
+  }
+ ]
+}

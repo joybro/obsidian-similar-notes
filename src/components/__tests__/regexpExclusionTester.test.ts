@@ -1,5 +1,7 @@
+import { getFrontMatterInfo, parseYaml } from "obsidian";
 import { describe, expect, it } from "vitest";
 import { previewIndexedText } from "../regexpExclusionTester";
+import hostTable from "./fixtures/frontmatterHostTable.json";
 
 // The tester's result box is labelled "content that will be indexed", so it
 // has to go through the same steps as indexing: frontmatter first (unless
@@ -77,5 +79,41 @@ describe("previewIndexedText", () => {
         expect(text).toBe("keep ");
         expect(errors).toHaveLength(1);
         expect(errors[0]).toContain('Skipped invalid RegExp "("');
+    });
+});
+
+// Answers recorded from the running app for many shapes of a leading "---"
+// block: what indexing keeps (the text after cache.frontmatterPosition), and
+// what the two public functions the preview uses said. The preview has to
+// keep what indexing keeps; the test doubles have to answer as the app did,
+// or the rows above would be held to a made-up parser.
+describe("previewIndexedText against the app's own answers", () => {
+    const kindOf = (yaml: string): string => {
+        try {
+            const value = parseYaml(yaml) as unknown;
+            if (value === null || value === undefined) return "null";
+            return Array.isArray(value) ? "array" : typeof value;
+        } catch {
+            return "throws";
+        }
+    };
+
+    it.each(hostTable.rows)("keeps what indexing keeps: $name", (row) => {
+        const { text } = previewIndexedText(row.text, {
+            includeFrontmatter: false,
+            excludeRegexPatterns: [],
+        });
+        expect(text).toBe(row.indexed);
+    });
+
+    it.each(hostTable.rows)("the test doubles answer as the app did: $name", (row) => {
+        const info = getFrontMatterInfo(row.text);
+        expect({
+            exists: info.exists,
+            from: info.from,
+            to: info.to,
+            contentStart: info.contentStart,
+        }).toEqual(row.info);
+        expect(kindOf(info.frontmatter)).toBe(row.yaml);
     });
 });

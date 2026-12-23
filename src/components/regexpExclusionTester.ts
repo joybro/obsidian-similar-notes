@@ -1,11 +1,29 @@
 import type { SettingsService } from "@/application/SettingsService";
 import { applyExclusionPatterns } from "@/utils/indexableText";
-import type { Setting } from "obsidian";
+import { getFrontMatterInfo, parseYaml, type Setting } from "obsidian";
 import { logRejection } from "@/utils/logRejection";
 
-// A frontmatter block as Obsidian reads it: "---" alone on the very first
-// line, at least one line of content, and a closing "---" line.
-const FRONTMATTER = /^---\r?\n[\s\S]+?\r?\n---[ \t]*(?:\r?\n|$)/;
+/**
+ * `text` without its frontmatter, as indexing sees a note. Indexing drops
+ * what the app's metadata cache marks as frontmatter (frontmatterPosition),
+ * and the app marks a leading "---" block only when its YAML parses to a
+ * mapping: a block with broken YAML, a list or a bare value stays in the note
+ * and is indexed. getFrontMatterInfo finds the block and parseYaml is the
+ * app's own parser, so the answer follows the running app. (A byte order
+ * mark before the block is the one known difference: the cache skips it.)
+ */
+function withoutFrontmatter(text: string): string {
+    const info = getFrontMatterInfo(text);
+    if (!info.exists) return text;
+    let parsed: unknown;
+    try {
+        parsed = parseYaml(info.frontmatter);
+    } catch {
+        return text;
+    }
+    const isMapping = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed);
+    return isMapping ? text.slice(info.contentStart) : text;
+}
 
 /**
  * What indexing would keep of `text`: the frontmatter goes first unless the
@@ -16,7 +34,7 @@ export function previewIndexedText(
     text: string,
     settings: { includeFrontmatter: boolean; excludeRegexPatterns: string[] }
 ): { text: string; errors: string[] } {
-    const body = settings.includeFrontmatter ? text : text.replace(FRONTMATTER, "");
+    const body = settings.includeFrontmatter ? text : withoutFrontmatter(text);
     const errors: string[] = [];
     const filtered = applyExclusionPatterns(
         body,
