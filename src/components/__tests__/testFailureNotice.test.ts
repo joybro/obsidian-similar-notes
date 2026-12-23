@@ -52,6 +52,24 @@ describe("testFailureNoticeText", () => {
         );
     });
 
+    it("names the server the Test button tried, not Ollama, when the caller gives one", () => {
+        expect(
+            testFailureNoticeText(
+                new Error("net::ERR_CONNECTION_REFUSED"),
+                "couldn't reach the server at http://localhost:1234/v1."
+            )
+        ).toBe("Test failed: couldn't reach the server at http://localhost:1234/v1.");
+    });
+
+    it("keeps a known cause when the server did answer", () => {
+        const error = new Error(
+            `Failed to generate embedding: 401. {"error":{"code":"invalid_api_key"}}`
+        );
+        expect(testFailureNoticeText(error, "couldn't reach the server.")).toBe(
+            "Test failed: the API key was rejected. Check it in settings."
+        );
+    });
+
     it("shows any other error as it came", () => {
         expect(
             testFailureNoticeText(new Error("Failed to generate embedding: 500. upstream down"))
@@ -203,6 +221,65 @@ describe("Test connection says what failed", () => {
         expect(notices.at(-1)).toBe("Connection successful! Model is ready for embeddings.");
         expect(hidden).toEqual([notices[0]]);
         expect(durations[0]).toBe(0);
+        spy.mockRestore();
+    });
+
+    it("OpenAI: a server that refuses the connection is named by its URL", async () => {
+        notices.length = 0;
+        durations.length = 0;
+        const spy = vi
+            .spyOn(OpenAIClient.prototype, "embedText")
+            .mockRejectedValue(new Error("net::ERR_CONNECTION_REFUSED"));
+        const values = { url: "http://localhost:1234/v1", apiKey: "", model: "m" };
+        const click = testClick(
+            getOpenAISettingBuilders({
+                settings: {} as SimilarNotesSettings,
+                tempOpenaiUrl: values.url,
+                tempOpenaiApiKey: values.apiKey,
+                tempOpenaiModel: values.model,
+                tempOpenaiMaxTokens: undefined,
+                onOpenaiUrlChange: vi.fn(),
+                onOpenaiApiKeyChange: vi.fn(),
+                onOpenaiModelChange: vi.fn(),
+                onOpenaiMaxTokensChange: vi.fn(),
+                onRender: vi.fn(),
+                getTempValues: () => values,
+            })
+        );
+
+        await click();
+
+        // A local server here is not necessarily Ollama.
+        expect(notices.at(-1)).toBe(
+            "Test failed: couldn't reach the server at http://localhost:1234/v1. Check the server URL and that the server is running."
+        );
+        spy.mockRestore();
+    });
+
+    it("Gemini: a refused connection does not mention Ollama", async () => {
+        notices.length = 0;
+        durations.length = 0;
+        const spy = vi
+            .spyOn(GeminiClient.prototype, "embedText")
+            .mockRejectedValue(new Error("net::ERR_CONNECTION_REFUSED"));
+        const values = { apiKey: "key", model: "gemini-embedding-001" };
+        const click = testClick(
+            getGeminiSettingBuilders({
+                settings: {} as SimilarNotesSettings,
+                tempGeminiApiKey: values.apiKey,
+                tempGeminiModel: values.model,
+                onGeminiApiKeyChange: vi.fn(),
+                onGeminiModelChange: vi.fn(),
+                onRender: vi.fn(),
+                getTempValues: () => values,
+            })
+        );
+
+        await click();
+
+        expect(notices.at(-1)).toBe(
+            "Test failed: couldn't reach the Gemini server. Check your internet connection."
+        );
         spy.mockRestore();
     });
 });

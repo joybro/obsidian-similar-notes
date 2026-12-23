@@ -141,7 +141,12 @@ function geminiTestConnectionRow(
                         new Notice("Connection successful! Model is ready for embeddings.");
                     } catch (error) {
                         progress.hide();
-                        new Notice(testFailureNoticeText(error));
+                        new Notice(
+                            testFailureNoticeText(
+                                error,
+                                "couldn't reach the Gemini server. Check your internet connection."
+                            )
+                        );
                     }
                 });
             });
