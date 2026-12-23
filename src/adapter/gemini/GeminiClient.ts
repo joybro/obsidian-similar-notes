@@ -1,6 +1,9 @@
 import log from "loglevel";
 import { splitIntoBatches } from "@/utils/batching";
 import { requestUrlWithTimeout } from "@/utils/requestWithTimeout";
+import { withUnreachableAdvice } from "@/utils/noConnection";
+
+const GEMINI_UNREACHABLE = "couldn't reach the Gemini server. Check your internet connection.";
 
 /**
  * Gemini rejects a batchEmbedContents call with more than 100 requests
@@ -135,7 +138,7 @@ export class GeminiClient {
             };
         } catch (error) {
             log.error("Failed to generate embedding with Gemini:", error);
-            throw error;
+            throw withUnreachableAdvice(error, GEMINI_UNREACHABLE);
         }
     }
 
@@ -194,7 +197,7 @@ export class GeminiClient {
             return data.embeddings.map((e) => e.values);
         } catch (error) {
             log.error("Failed to generate batch embeddings with Gemini:", error);
-            throw error;
+            throw withUnreachableAdvice(error, GEMINI_UNREACHABLE);
         }
     }
 

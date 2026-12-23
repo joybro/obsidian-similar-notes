@@ -197,12 +197,7 @@ function openaiTestConnectionRow(
                         new Notice("Connection successful! Model is ready for embeddings.");
                     } catch (error) {
                         progress.hide();
-                        new Notice(
-                            testFailureNoticeText(
-                                error,
-                                `couldn't reach the server at ${url}. Check the server URL and that the server is running.`
-                            )
-                        );
+                        new Notice(testFailureNoticeText(error));
                     }
                 });
             });

@@ -1,11 +1,13 @@
 import { describe, expect, test } from "vitest";
 import {
+    describeIndexFailure,
     describeSearchFailure,
     extractUserFriendlyMessage,
     isNetworkError,
     TRANSFORMERS_ERROR_PATTERNS,
 } from "../errorHandling";
 import { MissingApiKeyError } from "@/domain/service/missingApiKey";
+import { withUnreachableAdvice } from "../noConnection";
 
 describe("extractUserFriendlyMessage", () => {
     describe("#38: Custom transformers model without ONNX weights", () => {
@@ -135,6 +137,24 @@ describe("describeSearchFailure", () => {
         ["net::ERR_CONNECTION_TIMED_OUT", "couldn't reach the model server. Check your internet connection."],
     ])("%s", (message, expected) => {
         expect(describeSearchFailure(new Error(message))).toBe(expected);
+    });
+
+    // The client that made the request knows which server it tried; its
+    // sentence wins over the general ones above.
+    test.each([
+        "net::ERR_CONNECTION_REFUSED",
+        "net::ERR_NAME_NOT_RESOLVED",
+        "net::ERR_ADDRESS_UNREACHABLE",
+        "net::ERR_CONNECTION_TIMED_OUT",
+    ])("a client's advice for %s is used as is", (message) => {
+        const error = withUnreachableAdvice(new Error(message), "couldn't reach the server at http://192.168.0.9:1234/v1.");
+        expect(describeSearchFailure(error)).toBe("couldn't reach the server at http://192.168.0.9:1234/v1.");
+        expect(describeIndexFailure(error)).toBe("couldn't reach the server at http://192.168.0.9:1234/v1.");
+    });
+
+    test("advice is not attached to an error from a server that answered", () => {
+        const error = withUnreachableAdvice(new Error("Failed to generate embedding: 500. down"), "x");
+        expect(describeSearchFailure(error)).toBeNull();
     });
 
     test.each([

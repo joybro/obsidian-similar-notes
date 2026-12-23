@@ -6,6 +6,12 @@ import { getGeminiSettingBuilders } from "../GeminiSettingsSection";
 import { getOpenAISettingBuilders } from "../OpenAISettingsSection";
 import type { SettingRow } from "../settingDefinitions";
 import { testFailureNoticeText } from "../testFailureNotice";
+import { withUnreachableAdvice } from "@/utils/noConnection";
+
+// The clients' requests: a rejection here goes through the real client, which
+// says what to check when no server answered.
+const request = vi.hoisted(() => vi.fn());
+vi.mock("@/utils/requestWithTimeout", () => ({ requestUrlWithTimeout: request }));
 
 const notices = vi.hoisted(() => [] as string[]);
 const hidden = vi.hoisted(() => [] as string[]);
@@ -52,13 +58,14 @@ describe("testFailureNoticeText", () => {
         );
     });
 
-    it("names the server the Test button tried, not Ollama, when the caller gives one", () => {
-        expect(
-            testFailureNoticeText(
-                new Error("net::ERR_CONNECTION_REFUSED"),
-                "couldn't reach the server at http://localhost:1234/v1."
-            )
-        ).toBe("Test failed: couldn't reach the server at http://localhost:1234/v1.");
+    it("uses the sentence of the client that made the request, not the Ollama one", () => {
+        const error = withUnreachableAdvice(
+            new Error("net::ERR_CONNECTION_REFUSED"),
+            "couldn't reach the server at http://localhost:1234/v1."
+        );
+        expect(testFailureNoticeText(error)).toBe(
+            "Test failed: couldn't reach the server at http://localhost:1234/v1."
+        );
     });
 
     // The names Chromium gives when no connection could be made. With the
@@ -69,26 +76,25 @@ describe("testFailureNoticeText", () => {
         "net::ERR_ADDRESS_UNREACHABLE",
         "net::ERR_NETWORK_CHANGED",
         "net::ERR_CONNECTION_TIMED_OUT",
-    ])("uses the caller's sentence when no connection could be made (%s)", (message) => {
-        expect(
-            testFailureNoticeText(new Error(message), "couldn't reach the Gemini server.")
-        ).toBe("Test failed: couldn't reach the Gemini server.");
+    ])("uses the client's sentence when no connection could be made (%s)", (message) => {
+        const error = withUnreachableAdvice(new Error(message), "couldn't reach the Gemini server.");
+        expect(testFailureNoticeText(error)).toBe("Test failed: couldn't reach the Gemini server.");
     });
 
     it("does not call a certificate error an unreachable server", () => {
-        expect(
-            testFailureNoticeText(
-                new Error("net::ERR_CERT_AUTHORITY_INVALID"),
-                "couldn't reach the Gemini server."
-            )
-        ).toBe("Test failed. net::ERR_CERT_AUTHORITY_INVALID");
+        const error = withUnreachableAdvice(
+            new Error("net::ERR_CERT_AUTHORITY_INVALID"),
+            "couldn't reach the Gemini server."
+        );
+        expect(testFailureNoticeText(error)).toBe("Test failed. net::ERR_CERT_AUTHORITY_INVALID");
     });
 
     it("keeps a known cause when the server did answer", () => {
-        const error = new Error(
-            `Failed to generate embedding: 401. {"error":{"code":"invalid_api_key"}}`
+        const error = withUnreachableAdvice(
+            new Error(`Failed to generate embedding: 401. {"error":{"code":"invalid_api_key"}}`),
+            "couldn't reach the server."
         );
-        expect(testFailureNoticeText(error, "couldn't reach the server.")).toBe(
+        expect(testFailureNoticeText(error)).toBe(
             "Test failed: the API key was rejected. Check it in settings."
         );
     });
@@ -250,9 +256,7 @@ describe("Test connection says what failed", () => {
     it("OpenAI: a server that refuses the connection is named by its URL", async () => {
         notices.length = 0;
         durations.length = 0;
-        const spy = vi
-            .spyOn(OpenAIClient.prototype, "embedText")
-            .mockRejectedValue(new Error("net::ERR_CONNECTION_REFUSED"));
+        request.mockReset().mockRejectedValue(new Error("net::ERR_CONNECTION_REFUSED"));
         const values = { url: "http://localhost:1234/v1", apiKey: "", model: "m" };
         const click = testClick(
             getOpenAISettingBuilders({
@@ -276,15 +280,12 @@ describe("Test connection says what failed", () => {
         expect(notices.at(-1)).toBe(
             "Test failed: couldn't reach the server at http://localhost:1234/v1. Check the server URL and that the server is running."
         );
-        spy.mockRestore();
     });
 
     it("Gemini: a host name that does not resolve points to the internet connection", async () => {
         notices.length = 0;
         durations.length = 0;
-        const spy = vi
-            .spyOn(GeminiClient.prototype, "embedText")
-            .mockRejectedValue(new Error("net::ERR_NAME_NOT_RESOLVED"));
+        request.mockReset().mockRejectedValue(new Error("net::ERR_NAME_NOT_RESOLVED"));
         const values = { apiKey: "key", model: "gemini-embedding-001" };
         const click = testClick(
             getGeminiSettingBuilders({
@@ -303,15 +304,12 @@ describe("Test connection says what failed", () => {
         expect(notices.at(-1)).toBe(
             "Test failed: couldn't reach the Gemini server. Check your internet connection."
         );
-        spy.mockRestore();
     });
 
     it("Gemini: a refused connection does not mention Ollama", async () => {
         notices.length = 0;
         durations.length = 0;
-        const spy = vi
-            .spyOn(GeminiClient.prototype, "embedText")
-            .mockRejectedValue(new Error("net::ERR_CONNECTION_REFUSED"));
+        request.mockReset().mockRejectedValue(new Error("net::ERR_CONNECTION_REFUSED"));
         const values = { apiKey: "key", model: "gemini-embedding-001" };
         const click = testClick(
             getGeminiSettingBuilders({
@@ -330,6 +328,48 @@ describe("Test connection says what failed", () => {
         expect(notices.at(-1)).toBe(
             "Test failed: couldn't reach the Gemini server. Check your internet connection."
         );
-        spy.mockRestore();
+    });
+
+    // An OpenAI-compatible Test with the internet down. `url` is what the
+    // Server URL field holds; empty means OpenAI's own address.
+    async function openaiTestNotice(url: string, netError: string): Promise<string | undefined> {
+        notices.length = 0;
+        durations.length = 0;
+        request.mockReset().mockRejectedValue(new Error(netError));
+        const values = { url, apiKey: "sk-x", model: "m" };
+        const click = testClick(
+            getOpenAISettingBuilders({
+                settings: {} as SimilarNotesSettings,
+                tempOpenaiUrl: values.url,
+                tempOpenaiApiKey: values.apiKey,
+                tempOpenaiModel: values.model,
+                tempOpenaiMaxTokens: undefined,
+                onOpenaiUrlChange: vi.fn(),
+                onOpenaiApiKeyChange: vi.fn(),
+                onOpenaiModelChange: vi.fn(),
+                onOpenaiMaxTokensChange: vi.fn(),
+                onRender: vi.fn(),
+                getTempValues: () => values,
+            })
+        );
+        await click();
+        return notices.at(-1);
+    }
+
+    // Someone who never typed an address has no URL to check and no server to
+    // start: with OpenAI's own address the connection is the cause.
+    it.each(["", "https://api.openai.com/v1", "https://api.openai.com/v1/"])(
+        "OpenAI: the default address (%j) points to the internet connection",
+        async (url) => {
+            expect(await openaiTestNotice(url, "net::ERR_NAME_NOT_RESOLVED")).toBe(
+                "Test failed: couldn't reach the OpenAI server. Check your internet connection."
+            );
+        }
+    );
+
+    it("OpenAI: a mistyped address is named, with the URL and server to check", async () => {
+        expect(await openaiTestNotice("https://api.opnai.com/v1", "net::ERR_NAME_NOT_RESOLVED")).toBe(
+            "Test failed: couldn't reach the server at https://api.opnai.com/v1. Check the server URL and that the server is running."
+        );
     });
 });

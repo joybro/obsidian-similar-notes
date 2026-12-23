@@ -1,6 +1,8 @@
 import log from "loglevel";
 import { splitIntoBatches } from "@/utils/batching";
 import { requestUrlWithTimeout } from "@/utils/requestWithTimeout";
+import { withUnreachableAdvice } from "@/utils/noConnection";
+import { isDefaultOpenAIUrl } from "@/domain/service/missingApiKey";
 
 /**
  * Inputs per /embeddings request. OpenAI allows at most 2048 inputs and
@@ -63,6 +65,17 @@ export class OpenAIClient {
     }
 
     /**
+     * What to check when no server answered. OpenAI's own address is fixed,
+     * so the internet connection is the cause; an address the user typed (a
+     * self-hosted server, a typo) may itself be wrong or the server down.
+     */
+    private unreachableAdvice(): string {
+        return isDefaultOpenAIUrl(this.baseUrl)
+            ? "couldn't reach the OpenAI server. Check your internet connection."
+            : `couldn't reach the server at ${this.baseUrl}. Check the server URL and that the server is running.`;
+    }
+
+    /**
      * Build headers for API requests
      */
     private buildHeaders(): Record<string, string> {
@@ -121,7 +134,7 @@ export class OpenAIClient {
             };
         } catch (error) {
             log.error("Failed to generate embedding with OpenAI:", error);
-            throw error;
+            throw withUnreachableAdvice(error, this.unreachableAdvice());
         }
     }
 
@@ -189,7 +202,7 @@ export class OpenAIClient {
             };
         } catch (error) {
             log.error("Failed to generate batch embeddings with OpenAI:", error);
-            throw error;
+            throw withUnreachableAdvice(error, this.unreachableAdvice());
         }
     }
 

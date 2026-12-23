@@ -32,7 +32,7 @@ All notable changes to this project will be documented in this file.
 
 -   **The RegExp tester leaves out frontmatter like indexing does**: with "Include frontmatter in indexing and search" off, the tester's result box still showed the frontmatter of the text you pasted, although it is not indexed. The result now leaves it out, and follows the setting when you change it.
 
--   **Without a connection, a failed model load points to the connection**: with OpenAI or Gemini selected and no internet (the server's name could not be resolved), the notice at start and the "Current model" line in the settings said "Check the model in Settings." They now say "couldn't reach the model server. Check your internet connection." A failed semantic search names the same cause.
+-   **Without a connection, a failed model load points to the connection**: with OpenAI or Gemini selected and no internet (the server's name could not be resolved), the notice at start and the "Current model" line in the settings said "Check the model in Settings." They now say "couldn't reach the OpenAI server. Check your internet connection." (or "the Gemini server"). With an OpenAI-compatible server at an address you typed, they say "couldn't reach the server at <URL>. Check the server URL and that the server is running." instead. A failed semantic search and the Test button name the same cause.
 
 ## [1.11.0] - 2026-12-22
 

@@ -1,6 +1,9 @@
 import { Notice } from "obsidian";
 import { Subject } from "rxjs";
 import { MissingApiKeyError } from "@/domain/service/missingApiKey";
+import { isNoConnectionError, unreachableAdvice } from "./noConnection";
+
+export { isNoConnectionError };
 
 const PLUGIN_NAME = "Similar Notes";
 
@@ -109,7 +112,8 @@ export const GEMINI_ERROR_PATTERNS: ErrorPattern[] = [
  * Obsidian's requestUrl rejects with Chromium's net error name when nothing
  * listens on the server's port (Ollama not running). The other names for a
  * request that reached no server (isNoConnectionError) point to the
- * connection instead.
+ * connection instead. The OpenAI and Gemini clients mark such an error with
+ * their own sentence (withUnreachableAdvice), which wins over both.
  *
  * A status alone says less than it seems, so its sentence stays as wide as
  * the status: 401 is an authentication failure (a bad key, but also e.g. an
@@ -160,6 +164,11 @@ export function describeSearchFailure(error: unknown): string | null {
         }
     }
 
+    // The client that made the request said what to check: the internet
+    // connection for a fixed host, the address and the server for a URL the
+    // user typed (a self-hosted server, a mistyped address).
+    const advice = unreachableAdvice(error);
+    if (advice) return advice;
     if (message.includes("ERR_CONNECTION_REFUSED")) {
         return "couldn't reach the model server. If you use Ollama, check that it's running.";
     }
@@ -169,21 +178,6 @@ export function describeSearchFailure(error: unknown): string | null {
         return "couldn't reach the model server. Check your internet connection.";
     }
     return null;
-}
-
-/**
- * Chromium's errors for a request that got no answer because the connection
- * could not be made: nothing listening, a host name that does not resolve
- * (also what a network without internet gives), no network at all, no route,
- * a network that changed under the request, or a connect that timed out.
- * Obsidian's requestUrl rejects with these names in the message on desktop.
- */
-const NO_CONNECTION =
-    /net::ERR_(?:CONNECTION_REFUSED|NAME_NOT_RESOLVED|INTERNET_DISCONNECTED|ADDRESS_UNREACHABLE|NETWORK_CHANGED|CONNECTION_TIMED_OUT)\b/;
-
-/** True when the request failed before any server answered (see NO_CONNECTION). */
-export function isNoConnectionError(error: unknown): boolean {
-    return error instanceof Error && NO_CONNECTION.test(error.message);
 }
 
 /**
