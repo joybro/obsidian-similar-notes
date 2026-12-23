@@ -205,7 +205,7 @@ export default class MainPlugin extends Plugin {
             modelService: this.modelService,
             isExcluded,
             onRetry: () => logRejection(this.init(this.settingsService.get().modelId, true, false), "retry model load"),
-            canRetryLoad: () => this.modelLoadGate.canRetry(),
+            canRetryLoad: () => this.modelLoadGate.offersRetry(),
             onOpenSettings: () => openPluginSettings(this.app),
         });
     }

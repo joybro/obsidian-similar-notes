@@ -74,10 +74,12 @@ start a failed built-in download again and does not wait for a load the user
 started (start, Apply, reindex): those fail as before. The status bar takes its
 download percent from the same gate, so it shows a percent exactly when the
 panel says `downloading`, with the same number. In its error state the
-status bar menu offers Retry exactly while the gate holds a failed load that
+status bar menu offers Retry while the gate holds a failed load that
 opening a note would start again (`ModelLoadGate.canRetry`: a server that was
-not reached, any provider, or a failed built-in download), and for the Ollama
-provider's errors as before. Retry is a load the user asked for, so its
+not reached, any provider, or a failed built-in download), and after any failed
+Ollama load, also one the server answered with an HTTP error, since the fix is
+on the server (start it, pull the model) and not in Settings
+(`ModelLoadGate.offersRetry`). Retry is a load the user asked for, so its
 failure Notice is shown each time, outside the one-a-minute rule. Results already on
 screen when a later load starts stay. At plugin start the note that is
 already open is put on the waiting line the same way (the views only take

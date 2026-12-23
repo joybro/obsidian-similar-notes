@@ -88,6 +88,8 @@ export class ModelLoadGate {
     // Set when the newest load failed (no model loaded); cleared when the
     // next load begins.
     private lastFailed = false;
+    // Set when that failed load was Ollama's (see offersRetry).
+    private ollamaFailed = false;
 
     constructor(
         private readonly panel: WaitingPanel,
@@ -109,6 +111,7 @@ export class ModelLoadGate {
         this.fromRetry = this.retrying;
         this.unreachable = null;
         this.lastFailed = false;
+        this.ollamaFailed = false;
         this.loading = true;
         if (!this.loadEnded) {
             let resolve: () => void = () => {};
@@ -191,6 +194,7 @@ export class ModelLoadGate {
             return;
         }
         this.lastFailed = true;
+        this.ollamaFailed = provider === "ollama";
         // No API key: nothing failed, the panel asks for the key. Applying
         // the key in Settings starts the next load, so there is no retry.
         if (error instanceof MissingApiKeyError) {
@@ -229,11 +233,20 @@ export class ModelLoadGate {
 
     /**
      * Whether a failed load is held that opening a note would start again (a
-     * server that was not reached, a failed built-in download). The status
-     * bar menu offers Retry for the same loads.
+     * server that was not reached, a failed built-in download).
      */
     canRetry(): boolean {
         return this.retry !== null;
+    }
+
+    /**
+     * Whether the status bar menu offers Retry: the loads of canRetry, and
+     * any failed Ollama load. What the user fixes there is on the server
+     * (start it, pull the model), not in Settings, also when the server
+     * answered with an HTTP error.
+     */
+    offersRetry(): boolean {
+        return this.canRetry() || this.ollamaFailed;
     }
 
     /**

@@ -21,7 +21,7 @@ export interface StatusBarViewConfig {
     modelService: EmbeddingService;
     onRetry: () => void;
     // Whether the failed model load is one that trying again can fix (the
-    // gate holds it: ModelLoadGate.canRetry).
+    // gate holds it: ModelLoadGate.offersRetry).
     canRetryLoad?: () => boolean;
     onOpenSettings: () => void;
     // Current exclusion rules; excluded notes are left out of the total so

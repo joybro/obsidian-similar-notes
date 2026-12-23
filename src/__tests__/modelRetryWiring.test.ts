@@ -6,7 +6,7 @@ const { host, built } = vi.hoisted(() => ({
         menuItems: new Map<string, () => void>(),
         cleanups: [] as (() => void)[],
     },
-    built: { services: {} },
+    built: { services: {}, provider: "openai" },
 }));
 
 // Stand-in host: a Plugin base whose DOM events, status bar item and menu
@@ -23,7 +23,7 @@ vi.mock("obsidian", async (importOriginal) => {
     }
     class PluginBase extends Base {
         async loadData() {
-            return { modelProvider: "openai", modelId: "m", lastPluginVersion: "1.0.0" };
+            return { modelProvider: built.provider, modelId: "m", lastPluginVersion: "1.0.0" };
         }
         async saveData() {}
         addSettingTab() {}
@@ -100,7 +100,8 @@ const NO_SERVER = "net::ERR_CONNECTION_REFUSED";
 
 // Starts the real plugin (onload, layout ready, services, first model load)
 // on a model service whose load fails with `failure.message` until it is null.
-async function startPlugin(message: string) {
+async function startPlugin(message: string, provider = "openai") {
+    built.provider = provider;
     const failure = { message: message as string | null };
     const modelError$ = new BehaviorSubject<string | null>(null);
     let loads = 0;
@@ -237,4 +238,14 @@ test("a first load the server refused is not offered for Retry in the status bar
     const plugin = await startPlugin("Failed to generate embedding: 401. {}");
     const items = await plugin.openStatusBarMenu();
     expect([...items.keys()]).toEqual(["Similar Notes", "⚠ the load failed", "Settings"]);
+});
+
+test("a first load the Ollama server answered with an HTTP error is offered for Retry, which starts it again", async () => {
+    const plugin = await startPlugin("Failed to generate embedding: HTTP 503. x", "ollama");
+    plugin.serverBack();
+    const items = await plugin.openStatusBarMenu();
+    expect([...items.keys()]).toEqual(["Similar Notes", "⚠ the load failed", "Retry", "Settings"]);
+    items.get("Retry")?.();
+    await flush();
+    expect(plugin.loads()).toBe(2);
 });

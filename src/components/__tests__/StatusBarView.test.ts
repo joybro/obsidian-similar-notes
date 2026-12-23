@@ -423,7 +423,7 @@ describe("StatusBarView error menu offers Retry when the failed load can be trie
     async function menuTitles(lastError: string, gate: ModelLoadGate | null): Promise<string[]> {
         const { config, statusBarItem, modelError$ } = createConfig();
         if (gate) {
-            config.canRetryLoad = () => gate.canRetry();
+            config.canRetryLoad = () => gate.offersRetry();
         }
         new StatusBarView(config);
         modelError$.next(lastError);
@@ -453,6 +453,21 @@ describe("StatusBarView error menu offers Retry when the failed load can be trie
         const gate = failedGate(new TypeError("Failed to fetch"), "builtin");
 
         expect(await menuTitles("Network error", gate)).toContain("Retry");
+    });
+
+    // The server is what the user repairs, and the sentence no longer names Ollama.
+    it.each([
+        ["404", "the model or API address wasn't found. Check the model name and server URL in settings."],
+        ["503", "HTTP 503. Check the model in Settings."],
+    ])("an Ollama server that answered the load with HTTP %s: Retry", async (status, lastError) => {
+        const gate = failedGate(new Error(`Failed to generate embedding: HTTP ${status}. x`), "ollama");
+
+        expect(await menuTitles(lastError, gate)).toContain("Retry");
+        // Opening a note still does not load again: the server was reached.
+        expect(gate.canRetry()).toBe(false);
+
+        gate.begin();
+        expect(gate.offersRetry()).toBe(false);
     });
 
     it("a failure the gate does not try again (a refused key): no Retry", async () => {
