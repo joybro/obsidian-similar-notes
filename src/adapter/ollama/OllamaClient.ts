@@ -1,6 +1,14 @@
 import log from "loglevel";
 import type { RequestUrlResponse } from "obsidian";
+import { withUnreachableAdvice, type UnreachableAdvice } from "@/utils/noConnection";
 import { requestUrlWithTimeout } from "@/utils/requestWithTimeout";
+
+// An Ollama server usually runs on the user's own machine or network, so the
+// server is what to check, not the internet connection.
+const OLLAMA_UNREACHABLE: UnreachableAdvice = {
+    text: "couldn't reach the model server. If you use Ollama, check that it's running.",
+    check: "server",
+};
 
 export interface OllamaModel {
     name: string;
@@ -222,7 +230,7 @@ export class OllamaClient {
             return data.embeddings[0];
         } catch (error) {
             log.error("Failed to generate embedding", error);
-            throw error;
+            throw withUnreachableAdvice(error, OLLAMA_UNREACHABLE);
         }
     }
 
@@ -272,7 +280,7 @@ export class OllamaClient {
             return data.embeddings;
         } catch (error) {
             log.error("Failed to generate batch embeddings", error);
-            throw error;
+            throw withUnreachableAdvice(error, OLLAMA_UNREACHABLE);
         }
     }
 
