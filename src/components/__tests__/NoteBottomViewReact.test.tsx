@@ -171,6 +171,9 @@ describe("SimilarNotesViewReact", () => {
             { kind: "model-load-failed" },
             "Couldn't load the model. Check the model in Settings.",
         ],
+        [{ kind: "model-unreachable", check: "internet" }, "Couldn't reach the model server. Check your internet connection, then reopen the note."],
+        [{ kind: "model-unreachable", check: "server" }, "Couldn't reach the model server. Check the server URL and that the server is running, then reopen the note."],
+        [{ kind: "model-unreachable", check: "ollama" }, "Couldn't reach the model server. If you use Ollama, check that it's running, then reopen the note."],
         [
             { kind: "needs-api-key", provider: "OpenAI" },
             "Add your OpenAI API key in Settings to see similar notes.",
@@ -214,9 +217,13 @@ describe("SimilarNotesViewReact", () => {
         expect(el).toBeInTheDocument();
         // Only the confirmed failures are styled as an error
         expect(el.classList.contains("is-error")).toBe(
-            ["embedding-failed", "search-failed", "model-download-failed", "model-load-failed"].includes(
-                emptyReason.kind
-            )
+            [
+                "embedding-failed",
+                "search-failed",
+                "model-download-failed",
+                "model-load-failed",
+                "model-unreachable",
+            ].includes(emptyReason.kind)
         );
     });
 
@@ -240,6 +247,18 @@ describe("SimilarNotesViewReact", () => {
             viewType: "sidebar",
             emptyReason: { kind: "model-load-failed" },
             line: "Couldn't load the model. Check the model in Settings.",
+        },
+        // An unreachable server whose address is in Settings (Ollama, an
+        // OpenAI-compatible server): the address may be what is wrong.
+        {
+            viewType: "bottom",
+            emptyReason: { kind: "model-unreachable", check: "ollama" },
+            line: "Couldn't reach the model server. If you use Ollama, check that it's running, then reopen the note.",
+        },
+        {
+            viewType: "sidebar",
+            emptyReason: { kind: "model-unreachable", check: "server" },
+            line: "Couldn't reach the model server. Check the server URL and that the server is running, then reopen the note.",
         },
         {
             viewType: "bottom",
@@ -320,6 +339,9 @@ describe("SimilarNotesViewReact", () => {
 
     test.each([
         { kind: "model-download-failed" },
+        // OpenAI's or Gemini's own server with the internet down: Settings
+        // holds nothing to fix, so the line must not point there.
+        { kind: "model-unreachable", check: "internet" },
         { kind: "search-failed" },
         { kind: "none" },
         { kind: "unwritten" },

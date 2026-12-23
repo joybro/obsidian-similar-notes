@@ -147,13 +147,13 @@ describe("describeSearchFailure", () => {
         "net::ERR_ADDRESS_UNREACHABLE",
         "net::ERR_CONNECTION_TIMED_OUT",
     ])("a client's advice for %s is used as is", (message) => {
-        const error = withUnreachableAdvice(new Error(message), "couldn't reach the server at http://192.168.0.9:1234/v1.");
+        const error = withUnreachableAdvice(new Error(message), { text: "couldn't reach the server at http://192.168.0.9:1234/v1.", check: "server" });
         expect(describeSearchFailure(error)).toBe("couldn't reach the server at http://192.168.0.9:1234/v1.");
         expect(describeIndexFailure(error)).toBe("couldn't reach the server at http://192.168.0.9:1234/v1.");
     });
 
     test("advice is not attached to an error from a server that answered", () => {
-        const error = withUnreachableAdvice(new Error("Failed to generate embedding: 500. down"), "x");
+        const error = withUnreachableAdvice(new Error("Failed to generate embedding: 500. down"), { text: "x", check: "server" });
         expect(describeSearchFailure(error)).toBeNull();
     });
 

@@ -1,9 +1,12 @@
 import log from "loglevel";
 import { splitIntoBatches } from "@/utils/batching";
 import { requestUrlWithTimeout } from "@/utils/requestWithTimeout";
-import { withUnreachableAdvice } from "@/utils/noConnection";
+import { withUnreachableAdvice, type UnreachableAdvice } from "@/utils/noConnection";
 
-const GEMINI_UNREACHABLE = "couldn't reach the Gemini server. Check your internet connection.";
+const GEMINI_UNREACHABLE: UnreachableAdvice = {
+    text: "couldn't reach the Gemini server. Check your internet connection.",
+    check: "internet",
+};
 
 /**
  * Gemini rejects a batchEmbedContents call with more than 100 requests

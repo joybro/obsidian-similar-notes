@@ -1,7 +1,7 @@
 import log from "loglevel";
 import { splitIntoBatches } from "@/utils/batching";
 import { requestUrlWithTimeout } from "@/utils/requestWithTimeout";
-import { withUnreachableAdvice } from "@/utils/noConnection";
+import { withUnreachableAdvice, type UnreachableAdvice } from "@/utils/noConnection";
 import { isDefaultOpenAIUrl } from "@/domain/service/missingApiKey";
 
 /**
@@ -69,10 +69,17 @@ export class OpenAIClient {
      * so the internet connection is the cause; an address the user typed (a
      * self-hosted server, a typo) may itself be wrong or the server down.
      */
-    private unreachableAdvice(): string {
-        return isDefaultOpenAIUrl(this.baseUrl)
-            ? "couldn't reach the OpenAI server. Check your internet connection."
-            : `couldn't reach the server at ${this.baseUrl}. Check the server URL and that the server is running.`;
+    private unreachableAdvice(): UnreachableAdvice {
+        if (isDefaultOpenAIUrl(this.baseUrl)) {
+            return {
+                text: "couldn't reach the OpenAI server. Check your internet connection.",
+                check: "internet",
+            };
+        }
+        return {
+            text: `couldn't reach the server at ${this.baseUrl}. Check the server URL and that the server is running.`,
+            check: "server",
+        };
     }
 
     /**

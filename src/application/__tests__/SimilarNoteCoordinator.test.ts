@@ -5,6 +5,7 @@ import { BehaviorSubject, Subject, firstValueFrom } from "rxjs";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { emptyStateText } from "@/components/emptyStateText";
 import { DOWNLOAD_GRACE_MS, ModelLoadGate } from "../ModelLoadGate";
+import { withUnreachableAdvice } from "@/utils/noConnection";
 import { MissingApiKeyError } from "@/domain/service/missingApiKey";
 import { SimilarNoteCoordinator } from "../SimilarNoteCoordinator";
 import type {
@@ -1344,6 +1345,97 @@ describe("SimilarNoteCoordinator", () => {
                 expect(retry).toHaveBeenCalledTimes(1);
                 expect(finderCalls()).toBe(0);
             });
+
+            // A cloud or Ollama load that reached no server (the laptop
+            // opened before the Wi-Fi joined, Ollama not started yet): the
+            // line names what to check, and opening a note loads again.
+            test.each([
+                [
+                    "OpenAI's own address, no internet",
+                    "openai",
+                    () =>
+                        withUnreachableAdvice(new Error("net::ERR_NAME_NOT_RESOLVED"), {
+                            text: "x",
+                            check: "internet",
+                        }),
+                    "internet",
+                ],
+                [
+                    "an OpenAI-compatible server at a typed address",
+                    "openai",
+                    () =>
+                        withUnreachableAdvice(new Error("net::ERR_ADDRESS_UNREACHABLE"), {
+                            text: "x",
+                            check: "server",
+                        }),
+                    "server",
+                ],
+                [
+                    "Gemini, no network",
+                    "gemini",
+                    () => new Error("net::ERR_INTERNET_DISCONNECTED"),
+                    "internet",
+                ],
+                [
+                    "Ollama not running (the provider's own error)",
+                    "ollama",
+                    () => new Error("Cannot connect to Ollama server at http://localhost:11434"),
+                    "ollama",
+                ],
+                [
+                    "Ollama refusing a later request of the load",
+                    "ollama",
+                    () => new Error("net::ERR_CONNECTION_REFUSED"),
+                    "ollama",
+                ],
+            ] as const)(
+                "a load that reached no server (%s) holds the unreachable line and reopening a note retries",
+                async (_name, provider, error, check) => {
+                    searchThrows();
+                    const coord = make();
+                    const gate = new ModelLoadGate(coord);
+                    const retry = vi.fn(async () => {
+                        gate.begin();
+                    });
+                    gate.begin();
+                    await coord.onFileOpen(makeFile("open.md"));
+                    gate.fail(error(), provider, retry);
+                    expect(await reasonAfterOpen(coord, "other.md")).toEqual({
+                        kind: "model-unreachable",
+                        check,
+                    });
+                    expect(retry).not.toHaveBeenCalled();
+                    gate.noteOpened();
+                    expect(retry).toHaveBeenCalledTimes(1);
+                    expect(await reasonAfterOpen(coord, "third.md")).toEqual({ kind: "loading" });
+                    expect(finderCalls()).toBe(0);
+                }
+            );
+
+            test.each([
+                ["openai", () => new Error('Failed to generate embedding: 401. {"error":{}}')],
+                ["ollama", () => new Error("Model nope is not available on Ollama server")],
+                // The built-in model has no server of ours to reach.
+                ["builtin", () => new Error("net::ERR_NAME_NOT_RESOLVED")],
+            ] as const)(
+                "a %s load that failed for another reason is not retried on note open",
+                async (provider, error) => {
+                    searchThrows();
+                    const coord = make();
+                    const gate = new ModelLoadGate(coord);
+                    const retry = vi.fn(async () => {
+                        gate.begin();
+                    });
+                    gate.begin();
+                    await coord.onFileOpen(makeFile("open.md"));
+                    gate.fail(error(), provider, retry);
+                    gate.noteOpened();
+                    expect(await reasonAfterOpen(coord, "other.md")).toEqual({
+                        kind: "model-load-failed",
+                    });
+                    expect(retry).not.toHaveBeenCalled();
+                }
+            );
 
             test("reopening a note after a download failure starts the load again and shows its result", async () => {
                 searchThrows();

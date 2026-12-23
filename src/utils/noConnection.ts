@@ -13,8 +13,19 @@ export function isNoConnectionError(error: unknown): boolean {
     return error instanceof Error && NO_CONNECTION.test(error.message);
 }
 
+/**
+ * What to check after a request reached no server: the internet connection
+ * (the client called a fixed host) or the server address and the server (the
+ * client called an address the user typed). `text` is the sentence for a
+ * Notice; `check` lets the panel line name the same cause.
+ */
+export interface UnreachableAdvice {
+    text: string;
+    check: "internet" | "server";
+}
+
 interface WithAdvice {
-    unreachableAdvice?: string;
+    unreachableAdvice?: UnreachableAdvice;
 }
 
 /**
@@ -24,7 +35,7 @@ interface WithAdvice {
  * address the user typed (the address and the server are). The error object
  * and its message stay as they are; any other error passes untouched.
  */
-export function withUnreachableAdvice<T>(error: T, advice: string): T {
+export function withUnreachableAdvice<T>(error: T, advice: UnreachableAdvice): T {
     if (isNoConnectionError(error)) {
         (error as T & WithAdvice).unreachableAdvice = advice;
     }
@@ -32,7 +43,7 @@ export function withUnreachableAdvice<T>(error: T, advice: string): T {
 }
 
 /** The advice a client attached to a no-connection error, if any. */
-export function unreachableAdvice(error: unknown): string | null {
+export function unreachableAdvice(error: unknown): UnreachableAdvice | null {
     if (!isNoConnectionError(error)) return null;
     return (error as WithAdvice).unreachableAdvice ?? null;
 }

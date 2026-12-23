@@ -168,7 +168,7 @@ export function describeSearchFailure(error: unknown): string | null {
     // connection for a fixed host, the address and the server for a URL the
     // user typed (a self-hosted server, a mistyped address).
     const advice = unreachableAdvice(error);
-    if (advice) return advice;
+    if (advice) return advice.text;
     if (message.includes("ERR_CONNECTION_REFUSED")) {
         return "couldn't reach the model server. If you use Ollama, check that it's running.";
     }
@@ -236,6 +236,39 @@ export function isGPUError(error: unknown): boolean {
     );
 }
 
+const LOAD_FAILURE_NOTICE_DURATION = 8000;
+const LOAD_FAILURE_COOLDOWN = 60000; // 1 minute
+
+/**
+ * The "Failed to load ... model" Notice, at most once a minute per text.
+ *
+ * A load that could not reach its server is started again each time a note
+ * is opened (ModelLoadGate.noteOpened). While the server stays unreachable
+ * every one of those loads fails the same way, and without this the same
+ * Notice would come up for every note. A load that fails for another reason
+ * has another text and shows at once. A load the user asked for (start,
+ * Apply, reindex) calls reset first, so it always gets its Notice.
+ */
+class LoadFailureNotices {
+    private shownAt = new Map<string, number>();
+
+    show(message: string): void {
+        const now = Date.now();
+        const last = this.shownAt.get(message);
+        if (last !== undefined && now - last < LOAD_FAILURE_COOLDOWN) {
+            return;
+        }
+        this.shownAt.set(message, now);
+        new Notice(message, LOAD_FAILURE_NOTICE_DURATION);
+    }
+
+    reset(): void {
+        this.shownAt.clear();
+    }
+}
+
+export const loadFailureNotices = new LoadFailureNotices();
+
 /**
  * Handle embedding provider loading errors in a consistent way
  */
@@ -250,7 +283,9 @@ export function handleEmbeddingLoadError(
     );
 
     // Show notice to user
-    new Notice(`${PLUGIN_NAME}: Failed to load ${config.providerName} model: ${userFriendlyMessage}`, 8000);
+    loadFailureNotices.show(
+        `${PLUGIN_NAME}: Failed to load ${config.providerName} model: ${userFriendlyMessage}`
+    );
 
     // Emit error state
     config.errorSubject.next(userFriendlyMessage);

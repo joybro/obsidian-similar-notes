@@ -121,6 +121,8 @@ export default class MainPlugin extends Plugin {
                 await this.similarNoteCoordinator?.onFileOpen(file);
             })
         );
+        // The network came back: a load that reached no server tries again.
+        this.registerDomEvent(window, "online", () => this.modelLoadGate?.noteOpened());
 
         this.registerEvent(
             this.app.workspace.on("layout-change", async () => {

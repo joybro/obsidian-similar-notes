@@ -59,10 +59,7 @@ describe("testFailureNoticeText", () => {
     });
 
     it("uses the sentence of the client that made the request, not the Ollama one", () => {
-        const error = withUnreachableAdvice(
-            new Error("net::ERR_CONNECTION_REFUSED"),
-            "couldn't reach the server at http://localhost:1234/v1."
-        );
+        const error = withUnreachableAdvice(new Error("net::ERR_CONNECTION_REFUSED"), { text: "couldn't reach the server at http://localhost:1234/v1.", check: "server" });
         expect(testFailureNoticeText(error)).toBe(
             "Test failed: couldn't reach the server at http://localhost:1234/v1."
         );
@@ -77,23 +74,17 @@ describe("testFailureNoticeText", () => {
         "net::ERR_NETWORK_CHANGED",
         "net::ERR_CONNECTION_TIMED_OUT",
     ])("uses the client's sentence when no connection could be made (%s)", (message) => {
-        const error = withUnreachableAdvice(new Error(message), "couldn't reach the Gemini server.");
+        const error = withUnreachableAdvice(new Error(message), { text: "couldn't reach the Gemini server.", check: "server" });
         expect(testFailureNoticeText(error)).toBe("Test failed: couldn't reach the Gemini server.");
     });
 
     it("does not call a certificate error an unreachable server", () => {
-        const error = withUnreachableAdvice(
-            new Error("net::ERR_CERT_AUTHORITY_INVALID"),
-            "couldn't reach the Gemini server."
-        );
+        const error = withUnreachableAdvice(new Error("net::ERR_CERT_AUTHORITY_INVALID"), { text: "couldn't reach the Gemini server.", check: "server" });
         expect(testFailureNoticeText(error)).toBe("Test failed. net::ERR_CERT_AUTHORITY_INVALID");
     });
 
     it("keeps a known cause when the server did answer", () => {
-        const error = withUnreachableAdvice(
-            new Error(`Failed to generate embedding: 401. {"error":{"code":"invalid_api_key"}}`),
-            "couldn't reach the server."
-        );
+        const error = withUnreachableAdvice(new Error(`Failed to generate embedding: 401. {"error":{"code":"invalid_api_key"}}`), { text: "couldn't reach the server.", check: "server" });
         expect(testFailureNoticeText(error)).toBe(
             "Test failed: the API key was rejected. Check it in settings."
         );

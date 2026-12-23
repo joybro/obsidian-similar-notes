@@ -1,6 +1,7 @@
 import type { EmptyReason } from "@/components/emptyStateText";
 import { MissingApiKeyError } from "@/domain/service/missingApiKey";
-import { isNetworkError } from "@/utils/errorHandling";
+import { isNetworkError, loadFailureNotices } from "@/utils/errorHandling";
+import { isNoConnectionError, unreachableAdvice } from "@/utils/noConnection";
 import { logRejection } from "@/utils/logRejection";
 import { Subject, type Observable, type Subscription } from "rxjs";
 
@@ -28,11 +29,32 @@ export type ModelLoadFailure = "download" | "load";
 
 /**
  * Only the built-in model is downloaded, so only its network errors are
- * download failures; a cloud or Ollama provider that can't be reached is a
- * load failure (check the model in Settings).
+ * download failures; any other failure of any provider is a load failure
+ * (check the model in Settings), unless the provider's server could not be
+ * reached at all (unreachableCheck).
  */
 export function modelLoadFailure(error: unknown, provider: string): ModelLoadFailure {
     return provider === "builtin" && isNetworkError(error) ? "download" : "load";
+}
+
+type UnreachableCheck = Extract<EmptyReason, { kind: "model-unreachable" }>["check"];
+
+/**
+ * What to check when a cloud or Ollama load reached no server, else null.
+ * The cause is the one the load's Notice names: the OpenAI and Gemini
+ * clients say whether they called a fixed host or an address the user typed
+ * (unreachableAdvice); the Ollama provider throws "Cannot connect to Ollama
+ * server" when its server does not answer.
+ */
+export function unreachableCheck(error: unknown, provider: string): UnreachableCheck | null {
+    if (provider === "builtin") return null;
+    if (provider === "ollama") {
+        const refused =
+            error instanceof Error && error.message.includes("Cannot connect to Ollama server");
+        return refused || isNoConnectionError(error) ? "ollama" : null;
+    }
+    if (!isNoConnectionError(error)) return null;
+    return unreachableAdvice(error)?.check ?? "internet";
 }
 
 export class ModelLoadGate {
@@ -44,8 +66,12 @@ export class ModelLoadGate {
     private downloadShown = false;
     private graceTimer: number | null = null;
     private readonly shownProgress$ = new Subject<number>();
-    // The load that failed to download, started again when a note is opened.
+    // The load that failed to download or to reach its server, started again
+    // when a note is opened.
     private retry: (() => Promise<void>) | null = null;
+    // True while noteOpened starts that load, so begin can tell it from a
+    // load the user asked for.
+    private retrying = false;
     // Number of the newest load begun; a load replaced by a newer one (the
     // model changed meanwhile) no longer ends or fails the gate.
     private loadId = 0;
@@ -69,6 +95,11 @@ export class ModelLoadGate {
      * the load's number for finish, fail and isCurrent.
      */
     begin(): number {
+        // A load the user asked for always shows its failure Notice; only
+        // the retries on note open share one Notice a minute.
+        if (!this.retrying) {
+            loadFailureNotices.reset();
+        }
         this.reset();
         this.retry = null;
         this.lastFailed = false;
@@ -141,8 +172,8 @@ export class ModelLoadGate {
 
     /**
      * The load failed: hold the failure line for its cause. After a download
-     * failure, opening a note runs `retry` (the same load again), so the
-     * line's "reopen the note" is true.
+     * failure or a server that could not be reached, opening a note runs
+     * `retry` (the same load again), so the line's "reopen the note" is true.
      */
     fail(
         error: unknown,
@@ -159,6 +190,12 @@ export class ModelLoadGate {
         if (error instanceof MissingApiKeyError) {
             this.retry = null;
             this.endWith({ kind: "needs-api-key", provider: error.provider });
+            return;
+        }
+        const check = unreachableCheck(error, provider);
+        if (check) {
+            this.endWith({ kind: "model-unreachable", check });
+            this.retry = retry;
             return;
         }
         const failure = modelLoadFailure(error, provider);
@@ -183,14 +220,22 @@ export class ModelLoadGate {
         return this.lastFailed;
     }
 
-    /** A note was opened: start a failed download again (see fail). */
+    /**
+     * A note was opened, or the network came back: start a load that failed
+     * to download or to reach its server again (see fail).
+     */
     noteOpened(): void {
         const retry = this.retry;
         this.retry = null;
         if (retry) {
             // The load begins synchronously, so the note opened next shows
             // the waiting line instead of the held failure.
-            logRejection(retry(), "retry model download");
+            this.retrying = true;
+            try {
+                logRejection(retry(), "retry model load");
+            } finally {
+                this.retrying = false;
+            }
         }
     }
 

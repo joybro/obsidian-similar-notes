@@ -8,7 +8,12 @@ import {
     useRowExpansion,
 } from "./SidebarToolbar";
 import { openPluginSettings } from "./openPluginSettings";
-import { type EmptyReason, emptyStateText, isFailureReason } from "./emptyStateText";
+import {
+    type EmptyReason,
+    emptyStateText,
+    isFailureReason,
+    offersOpenSettings,
+} from "./emptyStateText";
 import { SimilarNotesHeader } from "./SimilarNotesHeader";
 import {
     type NoteDisplayMode,
@@ -67,9 +72,7 @@ const EmptyResults = ({
         >
             {emptyStateText(emptyReason)}
         </div>
-        {(emptyReason?.kind === "needs-api-key" ||
-            emptyReason?.kind === "model-load-failed" ||
-            emptyReason?.kind === "embedding-failed") && (
+        {offersOpenSettings(emptyReason) && (
             // The only way past these lines is in Settings, outside the
             // panel, so they get a button, not just words
             // (panel-empty-states spec).
