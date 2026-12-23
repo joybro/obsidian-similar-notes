@@ -107,7 +107,9 @@ export const GEMINI_ERROR_PATTERNS: ErrorPattern[] = [
  * throw ("Failed to generate embedding(s): <status>." for OpenAI and Gemini,
  * "...: HTTP <status>." for Ollama), so a number elsewhere is not a status.
  * Obsidian's requestUrl rejects with Chromium's net error name when nothing
- * listens on the server's port (Ollama not running).
+ * listens on the server's port (Ollama not running). The other names for a
+ * request that reached no server (isNoConnectionError) point to the
+ * connection instead.
  *
  * A status alone says less than it seems, so its sentence stays as wide as
  * the status: 401 is an authentication failure (a bad key, but also e.g. an
@@ -160,6 +162,11 @@ export function describeSearchFailure(error: unknown): string | null {
 
     if (message.includes("ERR_CONNECTION_REFUSED")) {
         return "couldn't reach the model server. If you use Ollama, check that it's running.";
+    }
+    // No server was reached at all (the host name did not resolve, no
+    // network): the model and the key are not what to check.
+    if (isNoConnectionError(error)) {
+        return "couldn't reach the model server. Check your internet connection.";
     }
     return null;
 }

@@ -127,6 +127,12 @@ describe("describeSearchFailure", () => {
         ["Failed to generate embedding: 404. {\"error\":{\"code\":404,\"message\":\"models/embedding-002 is not found for API version v1beta\",\"status\":\"NOT_FOUND\"}}", MODEL],
         ["Failed to generate embedding: 404. 404 page not found", MODEL_OR_URL],
         ["net::ERR_CONNECTION_REFUSED", "couldn't reach the model server. If you use Ollama, check that it's running."],
+        // With the internet down the request fails under one of these names.
+        ["net::ERR_NAME_NOT_RESOLVED", "couldn't reach the model server. Check your internet connection."],
+        ["net::ERR_INTERNET_DISCONNECTED", "couldn't reach the model server. Check your internet connection."],
+        ["net::ERR_ADDRESS_UNREACHABLE", "couldn't reach the model server. Check your internet connection."],
+        ["net::ERR_NETWORK_CHANGED", "couldn't reach the model server. Check your internet connection."],
+        ["net::ERR_CONNECTION_TIMED_OUT", "couldn't reach the model server. Check your internet connection."],
     ])("%s", (message, expected) => {
         expect(describeSearchFailure(new Error(message))).toBe(expected);
     });

@@ -96,6 +96,14 @@ describe("describeIndexFailure", () => {
         );
     });
 
+    // What a model load or a note gets when the internet is down: the host
+    // name does not resolve. The model is not what to check.
+    test("a host name that does not resolve points to the connection", () => {
+        expect(describeIndexFailure(new Error("net::ERR_NAME_NOT_RESOLVED"))).toBe(
+            "couldn't reach the model server. Check your internet connection."
+        );
+    });
+
     test("a known status gives the search failure cause", () => {
         expect(
             describeIndexFailure(
