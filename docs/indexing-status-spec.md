@@ -324,7 +324,8 @@ note change → pollFileChanges (removed from queue)
   with the same reason while it is up, it changes to `Couldn't index N notes:
   <reason>`, and notes that fail after it closed are counted in the next
   Notice once the minute is over. `<reason>` (`describeIndexFailure`) is a
-  known cause from the error pattern table or the search failure causes, else
+  known cause (a server error or a timeout, the error pattern table, or the
+  search failure causes), else
   `Check the model in Settings.` with the HTTP status when there is one; never
   the raw error, which can carry a whole JSON response body. The model load
   failure Notice and the provider runtime Notice (`handleEmbeddingLoadError`,

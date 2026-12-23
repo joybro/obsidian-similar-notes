@@ -106,15 +106,40 @@ function answeredStatus(error: Error): string | null {
     return /^Failed to generate embeddings?: (?:HTTP )?(\d{3})\b/.exec(error.message)?.[1] ?? null;
 }
 
+export interface TemporaryServerFailure {
+    cause: "error" | "timeout";
+    /** The cause as a Notice says it. */
+    text: string;
+}
+
 /**
- * Whether the server failed in a way that can pass without a settings change:
- * a rate or usage limit (429), an error of its own (5xx), or no answer in time.
+ * How the model server failed when Settings holds nothing to fix and waiting
+ * may help: an error of its own (5xx) or no answer in time. Not 501: the
+ * server says it does not support the request (llama.cpp's server started
+ * without embeddings), which waiting does not change. A rate or usage limit
+ * (429) has its own sentences (describeSearchFailure).
  */
-export function isTemporaryServerError(error: unknown): boolean {
-    if (!(error instanceof Error)) return false;
-    if (error.name === "ProviderRequestTimeoutError") return true;
+export function temporaryServerFailure(error: unknown): TemporaryServerFailure | null {
+    if (!(error instanceof Error)) return null;
     const status = answeredStatus(error);
-    return status !== null && (status === "408" || status === "429" || status.startsWith("5"));
+    if (error.name === "ProviderRequestTimeoutError" || status === "408") {
+        return {
+            cause: "timeout",
+            text: "the model server didn't answer in time. Wait a moment and try again.",
+        };
+    }
+    if (status?.startsWith("5") && status !== "501") {
+        return {
+            cause: "error",
+            text: `the model server had an error (${status}). Wait a moment and try again.`,
+        };
+    }
+    return null;
+}
+
+/** Whether the server refused for a rate or usage limit (429). */
+export function isLimitReached(error: unknown): boolean {
+    return error instanceof Error && answeredStatus(error) === "429";
 }
 
 /**
@@ -204,11 +229,11 @@ export function describeSearchFailure(error: unknown): string | null {
 
 /**
  * The Notice text for a failed text search (semantic search modal and the
- * `;;` link suggest share it): the cause when describeSearchFailure knows it,
- * otherwise a general sentence. Never the raw error.
+ * `;;` link suggest share it): the cause when temporaryServerFailure or
+ * describeSearchFailure knows it, otherwise a general sentence. Never the raw error.
  */
 export function searchFailureNoticeText(error: unknown): string {
-    const cause = describeSearchFailure(error);
+    const cause = temporaryServerFailure(error)?.text ?? describeSearchFailure(error);
     return cause
         ? `Similar Notes: search failed: ${cause}`
         : "Similar Notes: search failed. Check your model settings and try again.";
@@ -393,8 +418,9 @@ const NOTE_FAILURE_COOLDOWN = 60000; // 1 minute
 
 /**
  * The reason an embedding call failed, for the user (note indexing, model
- * load and runtime Notices): a known cause from the pattern table (with the
- * provider's own patterns first) or describeSearchFailure, else a general
+ * load and runtime Notices): a server failure that can pass, a known cause
+ * from the pattern table (with the provider's own patterns first) or
+ * describeSearchFailure, else a general
  * pointer to the model settings with the HTTP status when there is one. Never the raw error, which
  * can carry a whole JSON response body (the raw error stays in the console).
  */
@@ -402,6 +428,10 @@ export function describeIndexFailure(
     error: unknown,
     customPatterns: ErrorPattern[] = []
 ): string {
+    // Before the patterns: the body of a server error can say "network" or
+    // "fetch" about the server's own upstream.
+    const temporary = temporaryServerFailure(error);
+    if (temporary) return temporary.text;
     const message = error instanceof Error ? error.message : String(error);
     const allPatterns = [
         ...customPatterns,
@@ -417,7 +447,7 @@ export function describeIndexFailure(
     }
     const cause = describeSearchFailure(error);
     if (cause) return cause;
-    const status = /^Failed to generate embeddings?: (?:HTTP )?(\d{3})\b/.exec(message)?.[1];
+    const status = error instanceof Error ? answeredStatus(error) : null;
     return status
         ? `HTTP ${status}. Check the model in Settings.`
         : "Check the model in Settings.";

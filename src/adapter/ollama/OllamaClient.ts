@@ -346,20 +346,6 @@ export class OllamaClient {
     }
 
     /**
-     * Test if a specific model is available and can generate embeddings
-     */
-    async testModel(modelName: string): Promise<boolean> {
-        try {
-            // Try to generate a simple embedding
-            await this.generateEmbedding(modelName, "test");
-            return true;
-        } catch (error) {
-            log.error(`Failed to test model ${modelName}`, error);
-            return false;
-        }
-    }
-
-    /**
      * Update the base URL
      */
     setBaseUrl(url: string): void {

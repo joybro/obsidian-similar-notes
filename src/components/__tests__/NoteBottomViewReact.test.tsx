@@ -174,6 +174,8 @@ describe("SimilarNotesViewReact", () => {
         [{ kind: "model-unreachable", check: "internet" }, "Couldn't reach the model server. Check your internet connection, then reopen the note."],
         [{ kind: "model-unreachable", check: "server" }, "Couldn't reach the model server. Check the server URL and that the server is running, then reopen the note."],
         [{ kind: "model-unreachable", check: "ollama" }, "Couldn't reach the model server. If you use Ollama, check that it's running, then reopen the note."],
+        [{ kind: "model-server-failed", cause: "error" }, "The model server had an error. Wait a moment, then reopen the note."],
+        [{ kind: "model-server-failed", cause: "timeout" }, "The model server didn't answer in time. Wait a moment, then reopen the note."],
         [
             { kind: "needs-api-key", provider: "OpenAI" },
             "Add your OpenAI API key in Settings to see similar notes.",
@@ -223,6 +225,7 @@ describe("SimilarNotesViewReact", () => {
                 "model-download-failed",
                 "model-load-failed",
                 "model-unreachable",
+                "model-server-failed",
             ].includes(emptyReason.kind)
         );
     });
@@ -342,6 +345,7 @@ describe("SimilarNotesViewReact", () => {
         // OpenAI's or Gemini's own server with the internet down: Settings
         // holds nothing to fix, so the line must not point there.
         { kind: "model-unreachable", check: "internet" },
+        { kind: "model-server-failed", cause: "error" },
         { kind: "search-failed" },
         { kind: "none" },
         { kind: "unwritten" },

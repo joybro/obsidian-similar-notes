@@ -57,7 +57,7 @@ describe("an Ollama server that answers the load with an HTTP error", () => {
     test.each([
         [404, "404 page not found", "the model or API address wasn't found. Check the model name and server URL in settings."],
         [403, "", "the provider refused access. Check your account's access settings with the provider."],
-        [500, "down", "HTTP 500. Check the model in Settings."],
+        [501, "no embeddings", "HTTP 501. Check the model in Settings."],
     ])("%i: a failed load, not an unreachable server", async (status, text, sentence) => {
         request.mockResolvedValue({ status, text, json: {} });
 
@@ -99,5 +99,60 @@ describe("an Ollama server that gives no answer to the load", () => {
         gate.noteOpened();
         await settle();
         expect(request).toHaveBeenCalledTimes(2);
+    });
+});
+
+// /api/tags answers and the load's first embedding fails (docs/panel-empty-states-spec.md).
+describe("an Ollama server that lists its models but fails the embedding", () => {
+    const TAGS = { status: 200, text: "", json: { models: [] } };
+    const answer = (embed: () => Promise<unknown>) =>
+        request.mockImplementation(async ({ url }: { url: string }) =>
+            url.endsWith("/api/tags") ? TAGS : embed()
+        );
+    const timeout = () =>
+        Object.assign(new Error("Request timed out after 300s"), { name: "ProviderRequestTimeoutError" });
+    const NOT_FOUND = 'model "m" not found, try pulling it first';
+
+    test.each([
+        ["503", async () => ({ status: 503, text: "busy", json: {} }), "the model server had an error (503). Wait a moment and try again.", { kind: "model-server-failed", cause: "error" }, true],
+        ["500 whose body talks about a network fetch", async () => ({ status: 500, text: "network fetch", json: {} }), "the model server had an error (500). Wait a moment and try again.", { kind: "model-server-failed", cause: "error" }, true],
+        ["no answer in time", async () => { throw timeout(); }, "the model server didn't answer in time. Wait a moment and try again.", { kind: "model-server-failed", cause: "timeout" }, true],
+        ["refused", async () => { throw new Error("net::ERR_CONNECTION_REFUSED"); }, "couldn't reach the model server. If you use Ollama, check that it's running.", { kind: "model-unreachable", check: "ollama" }, true],
+        ["model not installed", async () => ({ status: 404, text: JSON.stringify({ error: NOT_FOUND }), json: {} }), "Model not found - check if model is installed in Ollama", { kind: "model-load-failed" }, false],
+        ["404 from something else", async () => ({ status: 404, text: "404 page not found", json: {} }), "the model or API address wasn't found. Check the model name and server URL in settings.", { kind: "model-load-failed" }, false],
+    ] as const)("%s: the cause, not a missing model", async (_name, embed, sentence, held, reloads) => {
+        answer(embed);
+        const { gate, load, panel } = plugin("ollama");
+        await load();
+        expect(notices).toEqual([`Similar Notes: Failed to load Ollama model: ${sentence}`]);
+        expect(panel.held).toEqual(held);
+        expect(gate.canRetry()).toBe(reloads);
+        expect(gate.offersRetry()).toBe(true);
+    });
+});
+
+describe("a server that failed by itself is loaded again on note open", () => {
+    test.each(["ollama", "openai"] as const)("%s: one Notice while it keeps failing, results' load once it works", async (name) => {
+        request.mockResolvedValue({ status: 503, text: "", json: {} });
+        const { gate, load, panel } = plugin(name);
+        await load();
+        for (let i = 0; i < 3; i++) {
+            gate.noteOpened();
+            await settle();
+        }
+        expect(request).toHaveBeenCalledTimes(4);
+        expect(notices).toHaveLength(1);
+        expect(panel.held).toEqual({ kind: "model-server-failed", cause: "error" });
+
+        request.mockResolvedValue({
+            status: 200,
+            text: "",
+            json: { models: [], embeddings: [[1, 0]], data: [{ index: 0, embedding: [1, 0] }] },
+        });
+        gate.noteOpened();
+        await settle();
+        await settle();
+        expect(panel.held).toBeNull();
+        expect(gate.offersRetry()).toBe(false);
     });
 });

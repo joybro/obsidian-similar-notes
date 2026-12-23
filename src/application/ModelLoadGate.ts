@@ -1,6 +1,11 @@
 import type { EmptyReason } from "@/components/emptyStateText";
 import { MissingApiKeyError } from "@/domain/service/missingApiKey";
-import { isNetworkError, isTemporaryServerError, loadFailureNotices } from "@/utils/errorHandling";
+import {
+    isLimitReached,
+    isNetworkError,
+    loadFailureNotices,
+    temporaryServerFailure,
+} from "@/utils/errorHandling";
 import { isNoConnectionError, unreachableAdvice } from "@/utils/noConnection";
 import { logRejection } from "@/utils/logRejection";
 import { Subject, type Observable, type Subscription } from "rxjs";
@@ -31,7 +36,8 @@ export type ModelLoadFailure = "download" | "load";
  * Only the built-in model is downloaded, so only its network errors are
  * download failures; any other failure of any provider is a load failure
  * (check the model in Settings), unless the provider's server could not be
- * reached at all (unreachableCheck).
+ * reached at all (unreachableCheck) or failed by itself
+ * (temporaryServerFailure).
  */
 export function modelLoadFailure(error: unknown, provider: string): ModelLoadFailure {
     return provider === "builtin" && isNetworkError(error) ? "download" : "load";
@@ -66,16 +72,17 @@ export class ModelLoadGate {
     private downloadShown = false;
     private graceTimer: number | null = null;
     private readonly shownProgress$ = new Subject<number>();
-    // The load that failed to download or to reach its server, started again
-    // when a note is opened.
+    // The load that failed to download, to reach its server, or because of the
+    // server itself, started again when a note is opened.
     private retry: (() => Promise<void>) | null = null;
     // True while noteOpened starts that load, so begin can tell it from a
     // load the user asked for.
     private retrying = false;
     // Whether the newest load was started by noteOpened (a retry).
     private fromRetry = false;
-    // The error of a load that reached no server, while its line is held.
-    private unreachable: Error | null = null;
+    // The error of a load whose server was not reached or failed by itself,
+    // while its line is held.
+    private serverError: Error | null = null;
     // Number of the newest load begun; a load replaced by a newer one (the
     // model changed meanwhile) no longer ends or fails the gate.
     private loadId = 0;
@@ -110,7 +117,7 @@ export class ModelLoadGate {
         this.reset();
         this.retry = null;
         this.fromRetry = this.retrying;
-        this.unreachable = null;
+        this.serverError = null;
         this.lastFailed = false;
         this.mayPass = false;
         this.loading = true;
@@ -182,8 +189,9 @@ export class ModelLoadGate {
 
     /**
      * The load failed: hold the failure line for its cause. After a download
-     * failure or a server that could not be reached, opening a note runs
-     * `retry` (the same load again), so the line's "reopen the note" is true.
+     * failure, a server that could not be reached or one that failed by itself,
+     * opening a note runs `retry` (the same load again), so the line's "reopen
+     * the note" is true.
      */
     fail(
         error: unknown,
@@ -195,7 +203,7 @@ export class ModelLoadGate {
             return;
         }
         this.lastFailed = true;
-        this.mayPass = provider === "ollama" || isTemporaryServerError(error);
+        this.mayPass = provider === "ollama" || isLimitReached(error);
         // No API key: nothing failed, the panel asks for the key. Applying
         // the key in Settings starts the next load, so there is no retry.
         if (error instanceof MissingApiKeyError) {
@@ -204,10 +212,15 @@ export class ModelLoadGate {
             return;
         }
         const check = unreachableCheck(error, provider);
-        if (check) {
-            this.endWith({ kind: "model-unreachable", check });
+        const cause = temporaryServerFailure(error)?.cause;
+        if (check || cause) {
+            this.endWith(
+                check
+                    ? { kind: "model-unreachable", check }
+                    : { kind: "model-server-failed", cause: cause ?? "error" }
+            );
             this.retry = retry;
-            this.unreachable = error instanceof Error ? error : new Error(String(error));
+            this.serverError = error instanceof Error ? error : new Error(String(error));
             return;
         }
         const failure = modelLoadFailure(error, provider);
@@ -234,16 +247,17 @@ export class ModelLoadGate {
 
     /**
      * Whether a failed load is held that opening a note would start again (a
-     * server that was not reached, a failed built-in download).
+     * server that was not reached or failed by itself, a failed built-in
+     * download).
      */
     canRetry(): boolean {
         return this.retry !== null;
     }
 
     /**
-     * Whether the status bar menu offers Retry: the loads of canRetry, any
-     * load the server failed for a reason that can pass (429, 5xx, no answer
-     * in time), and any failed Ollama load, where the fix is on the server
+     * Whether the status bar menu offers Retry: the loads of canRetry, a load
+     * that met a rate or usage limit (429; opening notes must not spend more
+     * of it), and any failed Ollama load, where the fix is on the server
      * (start it, pull the model) and not in Settings.
      */
     offersRetry(): boolean {
@@ -252,7 +266,7 @@ export class ModelLoadGate {
 
     /**
      * A note was opened, or the network came back: start a load that failed
-     * to download or to reach its server again (see fail).
+     * to download, to reach its server or because of it again (see fail).
      */
     noteOpened(): void {
         const retry = this.retry;
@@ -271,22 +285,22 @@ export class ModelLoadGate {
 
     /**
      * A text search (semantic search modal, `;;` link suggest) is about to
-     * run. After a load that reached no server the search is the same model's
-     * problem as the panel's: it starts that load again, as opening a note
-     * does, and waits for it. If the server is still out of reach it throws
-     * the load's error, so the search Notice names the cause the panel line
+     * run. After a load whose server was not reached or failed by itself the
+     * search is the same model's problem as the panel's: it starts that load
+     * again, as opening a note does, and waits for it. If it fails the same
+     * way it throws the load's error, so the search Notice names the cause the panel line
      * names. Any other state is left to the search itself.
      */
     async readyForSearch(): Promise<void> {
-        if (this.unreachable) {
+        if (this.serverError) {
             this.noteOpened();
         }
         // Resolves at once when that retry has already ended.
         if (this.fromRetry) {
             await this.settled();
         }
-        if (this.unreachable) {
-            throw this.unreachable;
+        if (this.serverError) {
+            throw this.serverError;
         }
     }
 

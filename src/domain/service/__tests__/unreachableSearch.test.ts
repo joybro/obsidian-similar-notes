@@ -138,6 +138,19 @@ describe("a text search after a model load that reached no server", () => {
         expect(request).toHaveBeenCalledTimes(1);
     });
 
+    test("a server that failed by itself: the search loads again, and names that cause until it works", async () => {
+        request.mockResolvedValue({ status: 503, text: "", json: {} });
+        const { load, search } = openai();
+        await load();
+        const error = await search.findSimilarNotesFromText("query").catch((e: unknown) => e);
+        expect(searchFailureNoticeText(error)).toBe(
+            "Similar Notes: search failed: the model server had an error (503). Wait a moment and try again."
+        );
+        request.mockResolvedValue(ANSWER);
+        const result = await search.findSimilarNotesFromText("query");
+        expect(result.similarNotes.map((n) => n.path)).toEqual(["a.md"]);
+    });
+
     test("a load that failed for another reason is not started again by a search", async () => {
         request.mockResolvedValue({ status: 404, text: '{"error":{}}', json: {} });
         const { load, search } = openai();

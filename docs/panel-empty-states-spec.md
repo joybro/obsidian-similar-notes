@@ -16,8 +16,8 @@ is still working.
 Same place, same `search-empty-state` line; only the text changes. No new
 controls, with one exception: every line that sends the user to Settings
 (`needs-api-key`, `model-load-failed`, `embedding-failed`) has an `Open settings`
-button under it (see those rows). The line is grey except the four failure lines (`search-failed`, `embedding-failed`,
-`model-download-failed`, `model-load-failed`, `model-unreachable`), which add `is-error`
+button under it (see those rows). The line is grey except the failure lines (`search-failed`, `embedding-failed`,
+`model-download-failed`, `model-load-failed`, `model-unreachable`, `model-server-failed`), which add `is-error`
 (`var(--text-error)`): a confirmed failure that won't clear by itself reads red,
 while fixed guidance and self-resolving states stay grey.
 
@@ -32,7 +32,8 @@ while fixed guidance and self-resolving states stay grey.
 | search-failed | The panel's note read, chunk-store lookup or vector search throws. Callers get the failed state for that note, not a rejected promise. The previous results are cleared and the error goes to the diagnostic log. A failure is not cached: reopening the note searches again. A background re-search meant for the current note posts nothing, not even the failure, once the user has moved to another note | Couldn't search for similar notes. Reopen the note to try again, or restart Obsidian if it keeps happening.
 | model-download-failed | the built-in model failed to load and the error is a network error (`NETWORK_ERROR_PATTERNS`: the message contains `network` or `fetch`, as a fetch that cannot reach the server says `Failed to fetch` in Chromium; the HTTP errors transformers.js throws for a missing or private model, such as `Unauthorized access to file`, do not match). `ModelLoadGate.fail` classifies; only the built-in provider's errors can be download failures. Held for every note until the next load; opening a note while it is held starts a new load (the same load that failed: plugin start, model change or GPU reload) | Couldn't download the model. Check your connection, then reopen the note. |
 | model-unreachable | a cloud or Ollama model load reached no server: the request failed before any server answered (`isNoConnectionError`: connection refused, host name not resolved, no network, no route, network changed, connect timed out; Chromium's names, so desktop), or the Ollama provider reported "Cannot connect to Ollama server", which it does when its server gave no answer to the load (a server that answered with an HTTP error is `model-load-failed`). The usual scenes: Obsidian started before the Wi-Fi joined, or before Ollama was started. `ModelLoadGate.fail` classifies (`unreachableCheck`) into the same three causes as the load's Notice, so the Notice (gone after 8 seconds) and the line that stays never name different ones: `internet` for OpenAI's own address and Gemini, `server` for an OpenAI-compatible server at an address the user typed, `ollama` for Ollama. Held for every note until the next load; opening a note while it is held starts the failed load again, and so does the browser's `online` event (the network came back; not checked how reliably Obsidian fires it, the note-open retry does not depend on it). If the retry works the note on screen gets its results; if it fails the same way the line stays and the retries share one "Failed to load" Notice a minute per text (a retry that fails for another reason, e.g. 401, shows its Notice at once and the line changes to that cause; a load the user asks for, by Apply or reindex, always shows its Notice). The built-in download retry shares that rule. `Open settings` only where Settings holds something to fix: `server` and `ollama` (the address may be wrong), not `internet` | Couldn't reach the model server. Check your internet connection, then reopen the note. (`internet`) / Couldn't reach the model server. Check the server URL and that the server is running, then reopen the note. (`server`) / Couldn't reach the model server. If you use Ollama, check that it's running, then reopen the note. (`ollama`) |
-| model-load-failed | any other failed model load (a model name that does not exist, a cloud or Ollama provider whose server answered with an error, a broken file). Held for every note until the next load; changing the model in Settings starts that load, so no reopen is asked for. The way forward is in Settings, so it has the same `Open settings` button as `needs-api-key`, and the button leaves with the line when the next load starts | Couldn't load the model. Check the model in Settings. |
+| model-server-failed | the model server was reached but failed in a way Settings cannot fix (`temporaryServerFailure`): it answered the load with an error of its own (`error`: any 5xx except 501, which says the server does not support the request and is `model-load-failed`), or gave no answer in time (`timeout`: 408, or the request timeout). The load's Notice and the status bar menu name the same cause: "the model server had an error (503). Wait a moment and try again." / "the model server didn't answer in time. Wait a moment and try again." Held and retried like `model-unreachable`: opening a note (or a text search) starts the failed load again, and those retries share one Notice a minute per text. No `Open settings`: there is nothing to fix there. A rate or usage limit (429) is not in this state: its Notice says whether waiting helps, and opening notes must not spend more of the limit. An Ollama server that gives no answer to the load's first request (`/api/tags`) stays `model-unreachable` | The model server had an error. Wait a moment, then reopen the note. (`error`) / The model server didn't answer in time. Wait a moment, then reopen the note. (`timeout`) |
+| model-load-failed | any other failed model load (a model name that does not exist, a cloud or Ollama provider whose server refused the request, a broken file). Held for every note until the next load; changing the model in Settings starts that load, so no reopen is asked for. The way forward is in Settings, so it has the same `Open settings` button as `needs-api-key`, and the button leaves with the line when the next load starts | Couldn't load the model. Check the model in Settings. |
 | needs-api-key | the provider is OpenAI with the default server URL (`https://api.openai.com/v1`, or the URL left empty) and no API key, or Gemini with no API key. A key of only spaces counts as none. The model load sends no request and shows no Notice: the provider stops before it (`MissingApiKeyError`), and `ModelLoadGate.fail` turns that into this line. Grey, not red: nothing failed, a setting is missing. A new mobile install starts on OpenAI with no key, so this is its first panel. An OpenAI-compatible server at another URL (a local server) may need no key and is loaded as before. Held for every note until the next load; entering the key in Settings and applying it starts that load, so no reopen is asked for. The only way past this line is outside the panel (Settings, Community plugins, Similar Notes, four or more taps on a phone), so under the line sits one plain Obsidian `<button>` (not `mod-cta`) `Open settings`, which opens Settings on the Similar Notes tab, the same path as the status bar menu's `Settings` (`openPluginSettings`). Only this state, `model-load-failed`, `embedding-failed` and `model-unreachable` with a server address to fix (`server`, `ollama`) draw it; applying a key starts a load and the line and the button leave together. It is a recovery button for a blocked state, not a standing control | Add your OpenAI API key in Settings to see similar notes. (provider name from the setting: OpenAI or Gemini) |
 | below-threshold | the search returned results but none reach Minimum similarity | No notes above the minimum similarity (0.50). (setting value, two decimals) |
 | indexing | the search ran, returned nothing, and notes other than the open one are queued for indexing | Indexing your vault: 1,240 notes left. Results fill in as notes are indexed. (count = the status bar's "N to index" source, `NoteIndexingService.getNoteChangeCount$`; "1 note left" for one) |
@@ -48,7 +49,7 @@ end of the download and the model being ready). When the load
 ends the note on screen is searched and shows results if it worked. If the
 load failed, the index is not opened and a search would throw, so no search
 runs: the note on screen and every note opened later show the failure line for
-the load, `model-download-failed`, `model-unreachable` or `model-load-failed` (or the grey
+the load, `model-download-failed`, `model-unreachable`, `model-server-failed` or `model-load-failed` (or the grey
 `needs-api-key` line when the load stopped for a missing key), until the next model
 load starts. In the `needs-api-key` state a search from the semantic search
 modal or the `;;` link suggest names the same cause in its Notice ("Similar
@@ -57,13 +58,14 @@ with no model loaded, the OpenAI or Gemini provider reports the missing key
 (`MissingApiKeyError`) instead of "model not loaded". The note-level `embedding-failed` line is not used for a load: a
 failed load is every note's problem, and its text (check the model, reopen the
 note) is wrong for a dropped connection and for a reopen that changes nothing.
-After a download failure or an unreachable server, opening a note starts the
+After a download failure, an unreachable server or a server failure that can
+pass, opening a note starts the
 failed load again, so the line's "reopen the note" is true. A text search
 (the semantic search modal, the `;;` link suggest) made while the
-`model-unreachable` line is held is the same model's problem: it starts the
+`model-unreachable` or `model-server-failed` line is held is the same model's problem: it starts the
 failed load again too and waits for it (`ModelLoadGate.readyForSearch`). If
 the load works the search runs and the note on screen gets its results; if
-the server is still out of reach the search Notice names the load's cause
+the server still fails the search Notice names the load's cause
 ("Similar Notes: search failed: couldn't reach the server at <URL>. Check the
 server URL and that the server is running.", the internet connection for
 OpenAI's own address and Gemini, "If you use Ollama, check that it's
@@ -76,11 +78,10 @@ download percent from the same gate, so it shows a percent exactly when the
 panel says `downloading`, with the same number. In its error state the
 status bar menu offers Retry while the gate holds a failed load that
 opening a note would start again (`ModelLoadGate.canRetry`: a server that was
-not reached, any provider, or a failed built-in download), after a load the
-server failed for a reason that can pass (any provider: 429, 408, 5xx, or no
-answer within the request timeout), and after any failed
-Ollama load, also one the server answered with an HTTP error, since the fix is
-on the server (start it, pull the model) and not in Settings
+not reached or failed in a way that can pass, any provider, or a failed
+built-in download), after a load that met a rate or usage limit (429, any
+provider), and after any failed Ollama load, also one the server refused,
+since the fix is on the server (start it, pull the model) and not in Settings
 (`ModelLoadGate.offersRetry`). Retry is a load the user asked for, so its
 failure Notice is shown each time, outside the one-a-minute rule. Results already on
 screen when a later load starts stay. At plugin start the note that is

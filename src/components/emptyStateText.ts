@@ -14,6 +14,7 @@ export type EmptyReason =
     | { kind: "model-download-failed" }
     | { kind: "model-load-failed" }
     | { kind: "model-unreachable"; check: "internet" | "server" | "ollama" }
+    | { kind: "model-server-failed"; cause: "error" | "timeout" }
     | { kind: "needs-api-key"; provider: "OpenAI" | "Gemini" }
     | { kind: "below-threshold"; threshold: number }
     | { kind: "indexing"; remaining: number }
@@ -26,7 +27,8 @@ export function isFailureReason(reason: EmptyReason | null | undefined): boolean
         reason?.kind === "search-failed" ||
         reason?.kind === "model-download-failed" ||
         reason?.kind === "model-load-failed" ||
-        reason?.kind === "model-unreachable"
+        reason?.kind === "model-unreachable" ||
+        reason?.kind === "model-server-failed"
     );
 }
 
@@ -35,7 +37,8 @@ export function isFailureReason(reason: EmptyReason | null | undefined): boolean
  * `Open settings` button (panel-empty-states spec). An unreachable server
  * gets it only when Settings holds something to fix: the server address
  * (Ollama, an OpenAI-compatible server). With a fixed host (OpenAI, Gemini)
- * the cause is the internet connection and Settings has nothing to change.
+ * the cause is the internet connection and Settings has nothing to change,
+ * nor does it for a server that failed by itself (model-server-failed).
  */
 export function offersOpenSettings(reason: EmptyReason | null | undefined): boolean {
     return (
@@ -53,6 +56,12 @@ const UNREACHABLE_CHECK = {
     internet: "Check your internet connection",
     server: "Check the server URL and that the server is running",
     ollama: "If you use Ollama, check that it's running",
+} as const;
+
+// The same causes as temporaryServerFailure's Notice sentences.
+const SERVER_FAILED = {
+    error: "The model server had an error",
+    timeout: "The model server didn't answer in time",
 } as const;
 
 export function emptyStateText(reason: EmptyReason | undefined): string {
@@ -78,6 +87,8 @@ export function emptyStateText(reason: EmptyReason | undefined): string {
             return "Couldn't load the model. Check the model in Settings.";
         case "model-unreachable":
             return `Couldn't reach the model server. ${UNREACHABLE_CHECK[reason.check]}, then reopen the note.`;
+        case "model-server-failed":
+            return `${SERVER_FAILED[reason.cause]}. Wait a moment, then reopen the note.`;
         case "needs-api-key":
             return `Add your ${reason.provider} API key in Settings to see similar notes.`;
         case "below-threshold":

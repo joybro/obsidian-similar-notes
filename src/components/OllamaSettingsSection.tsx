@@ -210,8 +210,7 @@ async function testOllamaConnection(
     const progress = new Notice(`Testing connection to ${url} with model ${model}...`, 0);
 
     try {
-        // Not client.testModel: it answers false for every failure, and the
-        // notice has to say which one happened.
+        // The error says which failure it was, and the notice repeats it.
         await client.generateEmbedding(model, "test");
         progress.hide();
         new Notice("Connection successful! Model is ready for embeddings.");

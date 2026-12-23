@@ -6,7 +6,11 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
--   **The status bar menu offers Retry for any model server that could not be reached**: after a model load that reached no server, the status bar menu had Retry only for Ollama. With Gemini or an OpenAI-compatible server at your own address it showed the cause and Settings only, also after the server was back. Retry is now in the menu for these too and loads the model again without opening a note. It is also there when the server answered with an error that can pass, such as a rate or usage limit (429) or a server error (503).
+-   **The status bar menu offers Retry for any model server that could not be reached**: after a model load that reached no server, the status bar menu did not always have Retry. For example, with Gemini and no internet connection, or an OpenAI-compatible server whose address could not be reached, it said "Check the model in Settings." with Settings only, also after the server was back. Retry is now always there after such a load and loads the model again without opening a note. It is also there when the server answered with an error that can pass, such as a rate or usage limit (429) or a server error (503).
+
+-   **A model server that fails by itself no longer points to the model settings**: when the server answered the model load with an error of its own, such as 503, the notice at start said "HTTP 503. Check the model in Settings." and the panel kept "Couldn't load the model. Check the model in Settings." on every note, also after the server had recovered. They now say that the model server had an error, or didn't answer in time, and opening a note loads the model again. A failed semantic search and a note that could not be indexed name the same cause.
+
+-   **An Ollama server that fails to embed is no longer reported as a missing model**: when Ollama was running but its answer to the first embedding request was an error, the notice at start and the status bar menu said "Model not found - check if model is installed in Ollama", whatever the error was. They now name the cause, and say the model was not found only when Ollama says so.
 
 -   **Listed OpenAI models ignore the saved custom Max tokens limit**: a small limit saved for a custom model could still split notes into small chunks with a listed OpenAI model, even though the field was hidden. Listed models now use their default limit. If you indexed notes with the affected settings, run "Reindex all notes" to rebuild their chunks.
 

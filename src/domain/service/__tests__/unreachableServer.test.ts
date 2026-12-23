@@ -86,7 +86,7 @@ describe("a model load that reaches no server says what to check", () => {
         let line: string | null = null;
         provider.getModelError$().subscribe((e) => (line = e));
         await expect(provider.loadModel("m")).rejects.toThrow();
-        expect(line).toBe("HTTP 500. Check the model in Settings.");
+        expect(line).toBe("the model server had an error (500). Wait a moment and try again.");
     });
 });
 

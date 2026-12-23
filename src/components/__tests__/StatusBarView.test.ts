@@ -459,12 +459,12 @@ describe("StatusBarView error menu offers Retry when the failed load can be trie
     // The server is what the user repairs, and the sentence no longer names Ollama.
     it.each([
         ["404", "the model or API address wasn't found. Check the model name and server URL in settings."],
-        ["503", "HTTP 503. Check the model in Settings."],
+        ["501", "HTTP 501. Check the model in Settings."],
     ])("an Ollama server that answered the load with HTTP %s: Retry", async (status, lastError) => {
         const gate = failedGate(new Error(`Failed to generate embedding: HTTP ${status}. x`), "ollama");
 
         expect(await menuTitles(lastError, gate)).toContain("Retry");
-        // Opening a note still does not load again: the server was reached.
+        // Opening a note does not load again: the server refused.
         expect(gate.canRetry()).toBe(false);
 
         gate.begin();
@@ -472,18 +472,19 @@ describe("StatusBarView error menu offers Retry when the failed load can be trie
     });
 
     it.each([
-        ["429", "gemini", true],
-        ["503", "gemini", true],
-        ["500", "openai", true],
-        ["408", "openai", true],
-        ["400", "gemini", false],
-        ["403", "openai", false],
-        ["404", "openai", false],
-    ])("a server that answered the load with %s (%s): Retry %s", async (status, provider, offered) => {
+        ["429", "gemini", true, false],
+        ["503", "gemini", true, true],
+        ["500", "openai", true, true],
+        ["501", "openai", false, false],
+        ["408", "openai", true, true],
+        ["400", "gemini", false, false],
+        ["403", "openai", false, false],
+        ["404", "openai", false, false],
+    ])("a server that answered the load with %s (%s): Retry %s, loaded again on note open %s", async (status, provider, offered, reloads) => {
         const gate = failedGate(new Error(`Failed to generate embedding: ${status}. {}`), provider);
 
         expect((await menuTitles("the load failed", gate)).includes("Retry")).toBe(offered);
-        expect(gate.canRetry()).toBe(false);
+        expect(gate.canRetry()).toBe(reloads);
     });
 
     it("a server that gave no answer in time: Retry", async () => {

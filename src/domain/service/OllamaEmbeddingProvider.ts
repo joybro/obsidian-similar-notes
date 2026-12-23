@@ -117,13 +117,8 @@ export class OllamaEmbeddingProvider implements EmbeddingProvider {
                 throw new Error(`Cannot connect to Ollama server at ${finalConfig.url}`);
             }
 
-            const isModelAvailable = await this.ollamaClient.testModel(modelId);
-            if (!isModelAvailable) {
-                throw new Error(`Model ${modelId} is not available on Ollama server`);
-            }
-
             // Get vector size by testing with a small text
-            const testEmbedding = await this.ollamaClient.generateEmbedding(modelId, "test");
+            const testEmbedding = await this.firstEmbedding(modelId);
             this.vectorSize = testEmbedding.length;
 
             // Detect actual max tokens by testing increasing sizes
@@ -165,6 +160,22 @@ export class OllamaEmbeddingProvider implements EmbeddingProvider {
                 providerName: "Ollama",
                 errorSubject: this.modelError$
             });
+        }
+    }
+
+    /**
+     * The load's first embedding. Only Ollama's own "model ... not found"
+     * answer means the model is not installed there; any other failure (a
+     * server error, no answer) keeps its error, so the load names its cause.
+     */
+    private async firstEmbedding(modelId: string): Promise<number[]> {
+        try {
+            return await this.ollamaClient.generateEmbedding(modelId, "test");
+        } catch (error) {
+            if (error instanceof Error && /: HTTP 404\b[\s\S]*\bmodel\b[\s\S]*\bnot found/.test(error.message)) {
+                throw new Error(`Model ${modelId} is not available on Ollama server`);
+            }
+            throw error;
         }
     }
 
