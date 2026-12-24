@@ -15,6 +15,7 @@ import { ResourceReleasedError } from "@/infrastructure/IdleResource";
 import { showNoteErrorNotice } from "@/utils/errorHandling";
 import { shouldExcludeFile } from "@/utils/folderExclusion";
 import { shouldExcludeByFrontmatter } from "@/utils/frontmatterExclusion";
+import { isTextExcluded } from "@/utils/frontmatterText";
 import { applyExclusionPatterns } from "@/utils/indexableText";
 import { computeIndexableTextHash } from "@/utils/indexableTextHash";
 import log from "loglevel";
@@ -73,15 +74,15 @@ export class NoteIndexingService {
         try {
             // Authoritative exclusion check (frontmatter-exclusion spec §2).
             // Frontmatter rules are checked here, not at event/queue time,
-            // because metadataCache lags vault events: by processing time the
-            // cache is warm. Path patterns are filtered at event time too, but
-            // a change queued before a pattern was saved, or re-queued by
-            // "Retry errored", arrives here unfiltered, so the current
-            // patterns are applied again. An excluded note ends up with no
-            // chunks and no mtime/hash metadata.
+            // because metadataCache lags vault events; the note text is
+            // checked too, since the cache can still lag here. Path patterns
+            // are filtered at event time too, but a change queued before a
+            // pattern was saved, or re-queued by "Retry errored", arrives here
+            // unfiltered, so the current patterns are applied again. An
+            // excluded note ends up with no chunks and no mtime/hash metadata.
             if (
                 change.reason !== "deleted" &&
-                this.isExcluded(change.path)
+                (await this.isExcluded(change.path))
             ) {
                 log.info(
                     `[NoteIndexingService] ${change.path} is excluded, removing from index`
@@ -431,14 +432,14 @@ export class NoteIndexingService {
         return indexableTextHash;
     }
 
-    private isExcluded(path: string): boolean {
+    private async isExcluded(path: string): Promise<boolean> {
         const patterns =
             this.settingsService.get().excludeFolderPatterns ?? [];
         if (shouldExcludeFile(path, patterns)) return true;
         return this.isFrontmatterExcluded(path);
     }
 
-    private isFrontmatterExcluded(path: string): boolean {
+    private async isFrontmatterExcluded(path: string): Promise<boolean> {
         const rules =
             this.settingsService.get().excludeFrontmatterRules ?? [];
         if (rules.length === 0) return false;
@@ -446,10 +447,10 @@ export class NoteIndexingService {
         const file = this.app.vault.getFileByPath(path);
         if (!file) return false;
 
-        return shouldExcludeByFrontmatter(
-            this.app.metadataCache.getFileCache(file)?.frontmatter,
-            rules
-        );
+        const cached = this.app.metadataCache.getFileCache(file)?.frontmatter;
+        if (shouldExcludeByFrontmatter(cached, rules)) return true;
+        // The cache may not have caught up with the text about to be sent.
+        return isTextExcluded(await this.app.vault.cachedRead(file), rules);
     }
 
     private async removeIndexedChunksAndRefreshActiveNote(

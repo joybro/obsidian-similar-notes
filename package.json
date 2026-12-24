@@ -48,7 +48,8 @@
         "tslib": "2.4.0",
         "typescript": "~5.9",
         "typescript-eslint": "^8.73.0",
-        "vitest": "^3.0.8"
+        "vitest": "^3.0.8",
+        "yaml": "^2.9.1"
     },
     "dependencies": {
         "@huggingface/transformers": "^4.3.2",

@@ -1,3 +1,4 @@
+import { parse as loadYaml } from "yaml";
 // Mock minimal Obsidian types and interfaces needed for testing.
 // This file is what `import ... from "obsidian"` resolves to in tests
 // (via the alias in vitest.config.ts) — the real obsidian package is
@@ -389,4 +390,32 @@ export function setIcon(el: HTMLElement, iconId: string): void {
 
 export function setTooltip(el: HTMLElement, tooltip: string): void {
     el.setAttribute("aria-label", tooltip);
+}
+
+// Frontmatter as the app reads it. The shape of getFrontMatterInfo and the
+// values parseYaml gives are held to answers recorded from the app
+// (src/components/__tests__/fixtures/frontmatterHostTable.json).
+export interface FrontMatterInfo {
+    exists: boolean;
+    frontmatter: string;
+    from: number;
+    to: number;
+    contentStart: number;
+}
+
+export function getFrontMatterInfo(content: string): FrontMatterInfo {
+    const m = /^---\r?\n((?:[^\n]*\n)*?)---[ \t]*(?:\r?\n|$)/.exec(content);
+    if (!m) return { exists: false, frontmatter: "", from: 0, to: 0, contentStart: 0 };
+    const from = m[0].indexOf("\n") + 1;
+    return {
+        exists: true,
+        frontmatter: m[1],
+        from,
+        to: from + m[1].length,
+        contentStart: m[0].length,
+    };
+}
+
+export function parseYaml(yaml: string): unknown {
+    return loadYaml(yaml);
 }

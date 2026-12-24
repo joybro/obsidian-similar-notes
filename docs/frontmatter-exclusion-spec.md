@@ -43,7 +43,19 @@ Rationale: `metadataCache` is populated asynchronously after vault events. On
 `create` (and sometimes early `modify`) the cache for the file may not exist
 yet, so an event-time check would silently mis-classify an excluded note as
 includable. At processing time (after the indexing-delay debounce and queue
-latency) the cache is warm.
+latency) the cache is usually warm, but not always: a note created or synced a
+moment ago, or a large vault opened for the first time on a device, can be
+processed before Obsidian has parsed it. `getFileCache` then returns `null`,
+which reads the same as a note without properties, and an entry can also be
+older than the text. So the check looks at both: the cached frontmatter, and
+the frontmatter in the text that is about to be embedded
+(`src/utils/frontmatterText.ts`, with the app's own `getFrontMatterInfo` and
+`parseYaml`). Either match excludes the note. The text is read only when there
+are frontmatter rules.
+
+For a note without a cache entry, `VaultNoteRepository` also cuts the
+frontmatter it finds in the text, so properties stay out of the index unless
+"Include frontmatter" is on.
 
 Behavior at processing time, for any non-`deleted` change whose file is
 frontmatter-excluded: remove the note's chunks from the index and delete its
@@ -96,7 +108,8 @@ The exclusion behavior also has these consequences:
   exclusion is applied (Apply rules, Reindex, or the startup sync); until then
   the note keeps its stored chunks and still shows results, since the skip
   only applies to a note without indexed chunks. Its text never leaves the
-  device. Local providers (`builtin`, `ollama`) keep the panel as
+  device: before the skip is decided, the frontmatter in the note text is
+  checked as well as the cached one, as at processing time (§2). Local providers (`builtin`, `ollama`) keep the panel as
   before. An `openai` provider pointed at a local OpenAI-compatible server is
   still treated as cloud (the URL is not inspected). The "Path patterns"
   setting description states this, including "after you apply the rules".

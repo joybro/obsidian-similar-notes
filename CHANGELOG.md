@@ -66,6 +66,12 @@ All notable changes to this project will be documented in this file.
 
 -   **Gemini token counting no longer calls a retired model**: the model used to count tokens (`gemini-2.0-flash-lite`) was retired, so every count first sent a request that could only fail, many times per note, before falling back to a local estimate. After the first "not found" answer the plugin now estimates directly.
 
+## [1.10.2] - 2026-12-24
+
+### Fixed
+
+-   **An excluded note is not sent to a cloud provider before Obsidian has read its properties**: with a rule under "Frontmatter properties" and OpenAI or Gemini, the text of an excluded note could still be sent when the plugin reached the note before Obsidian had read its properties, for example just after the note was created or synced. Until then the plugin took it for a note without properties. The plugin now also reads the properties from the note's text before it sends anything. For the same reason, the properties of other notes could end up in the index with "Include frontmatter in indexing and search" off; they no longer do.
+
 ## [1.10.0] - 2026-12-19
 
 ### Changed
