@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockApiState, Setting, type SettingDefinitionGroup, type SettingDefinitionRender } from "obsidian";
+import { BehaviorSubject } from "rxjs";
 import type { SettingsService, SimilarNotesSettings } from "@/application/SettingsService";
 import type { EmbeddingService } from "@/domain/service/EmbeddingService";
 import type MainPlugin from "../../main";
@@ -128,6 +129,90 @@ describe("SimilarNotesSettingTab chunk count", () => {
         // Shortened notes: fewer chunks, the same number of notes.
         chunks = 111;
         expect(await shown()).toBe("111");
+    });
+});
+
+describe("SimilarNotesSettingTab stats while counts change (indexing-status spec §4.6)", () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        mockApiState.version = "1.12.0";
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        document.body.replaceChildren();
+    });
+
+    // An open tab over a vault of `paths`; every pass over the vault's files is counted.
+    async function openTab(paths: string[]) {
+        const tab = makeTab("ollama");
+        tab.containerEl.isShown = () => true;
+        const files = paths.map((path) => ({ path }));
+        const getMarkdownFiles = vi.fn(() => files);
+        (tab.app.vault as unknown as { getMarkdownFiles: () => unknown }).getMarkdownFiles =
+            getMarkdownFiles;
+        const errored = new Map(paths.map((path) => [path, { path, error: "e", attempts: 3 }]));
+        const erroredCount$ = new BehaviorSubject(errored.size);
+        tab.setErroredStore({
+            getErroredCount$: () => erroredCount$,
+            getAll: () => Object.fromEntries(errored),
+            getAllPaths: () => [...errored.keys()],
+        } as never);
+        const indexed: string[] = [];
+        const indexedCount$ = new BehaviorSubject(0);
+        const count = vi.fn(async () => indexed.length);
+        await tab.setNoteChunkRepository({ count } as never);
+        tab.setMTimeStore({
+            getIndexedNoteCount$: () => indexedCount$,
+            getCurrentIndexedNoteCount: () => indexed.length,
+            getAllPaths: () => indexed,
+        } as never);
+        tab.display();
+        await vi.advanceTimersByTimeAsync(1000);
+        getMarkdownFiles.mockClear();
+        count.mockClear();
+        return {
+            text: () => tab.containerEl.textContent ?? "",
+            vaultPasses: getMarkdownFiles,
+            chunkCounts: count,
+            recover: (path: string) => {
+                errored.delete(path);
+                erroredCount$.next(errored.size);
+            },
+            index: (path: string) => {
+                indexed.push(path);
+                indexedCount$.next(indexed.length);
+            },
+        };
+    }
+    const paths = Array.from({ length: 500 }, (_, i) => `n${i}.md`);
+
+    it("a burst of recovered notes counts the vault once, and shows the last numbers", async () => {
+        const tab = await openTab(paths);
+        expect(tab.text()).toContain("Errored: 500 files");
+        paths.slice(0, 499).forEach(tab.recover);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(tab.text()).toContain("Errored: 1 files");
+        // One pass for the stats, one for the errored list.
+        expect(tab.vaultPasses.mock.calls.length).toBeLessThanOrEqual(2);
+    });
+
+    it("a burst of indexed notes counts the chunks once", async () => {
+        const tab = await openTab(paths);
+        paths.forEach(tab.recover);
+        paths.forEach(tab.index);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(tab.text()).toContain("Indexed: 500 notes (500 chunks)");
+        expect(tab.chunkCounts).toHaveBeenCalledTimes(1);
+    });
+
+    it("the numbers keep moving during a long run", async () => {
+        const tab = await openTab(paths);
+        for (const path of paths.slice(0, 100)) {
+            tab.recover(path);
+            await vi.advanceTimersByTimeAsync(20);
+        }
+        // 2 seconds in, without a quiet moment.
+        expect(tab.text()).not.toContain("Errored: 500 files");
     });
 });
 

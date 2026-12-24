@@ -13,6 +13,7 @@ import {
     type Setting,
     type SettingDefinitionItem,
 } from "obsidian";
+import { auditTime } from "rxjs";
 import type MainPlugin from "../main";
 import { ModelSettingsSection } from "./ModelSettingsSection";
 import { IndexSettingsSection } from "./IndexSettingsSection";
@@ -21,6 +22,10 @@ import { noteTitleSettingRows } from "./noteTitleSettings";
 import { logRejection } from "@/utils/logRejection";
 
 const GITHUB_ISSUES_URL = "https://github.com/joybro/obsidian-similar-notes/issues";
+
+// Showing the stats goes over every note of the vault, so counts that change
+// in a burst are shown together (indexing-status spec §4.6).
+const STATS_REFRESH_MS = 250;
 
 export class SimilarNotesSettingTab extends PluginSettingTab {
     private indexedNoteCount = 0;
@@ -65,6 +70,7 @@ export class SimilarNotesSettingTab extends PluginSettingTab {
         // Subscribe to count changes
         this.subscription = this.mTimeStore
             .getIndexedNoteCount$()
+            .pipe(auditTime(STATS_REFRESH_MS))
             .subscribe((count) => {
                 logRejection(this.onIndexedNoteCountChange(count), "update index stats");
             });
@@ -107,6 +113,7 @@ export class SimilarNotesSettingTab extends PluginSettingTab {
         this.erroredStore = erroredStore;
         this.erroredSubscription = erroredStore
             .getErroredCount$()
+            .pipe(auditTime(STATS_REFRESH_MS))
             .subscribe(() => {
                 if (this.containerEl.isShown() && this.indexSettingsSection) {
                     this.indexSettingsSection.updateStats({

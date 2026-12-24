@@ -264,6 +264,11 @@ after a folder is newly excluded or a file is deleted.)
 - Added a **"Retry errored"** button: clears the ErroredNoteStore entries and
   re-enqueues those paths (fresh attempts=0). Disabled when errored count is
   0.
+- While the tab is open the counts and the list follow the stores, at most four
+  times a second. One refresh goes over every note of the vault, and thousands
+  of notes can enter or leave the errored list one by one in a moment (the
+  server stops during the first indexing, or answers again, §3), so a refresh
+  per change would keep the window from responding.
 
 ### 4.7 UI — `StatusBarView.ts`
 
