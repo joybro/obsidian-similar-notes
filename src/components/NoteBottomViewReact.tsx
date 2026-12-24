@@ -1,7 +1,8 @@
 import type { MarkdownView, TFile, Workspace } from "obsidian";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Observable } from "rxjs";
 import type { RowRefresh } from "@/application/similarNoteResults";
+import { logRejection } from "@/utils/logRejection";
 import { useAddNoteLink } from "./noteLinkAction";
 import {
     type SavedExpandMode,
@@ -37,6 +38,18 @@ export interface NoteBottomViewModel {
 }
 
 
+/**
+ * What keeps the list of a pane beside the active one current: it gets no
+ * view model of its own.
+ */
+export interface PaneLists {
+    /** Renames, deletions and links, applied to the rows on the page. */
+    rowChanges$: Observable<RowRefresh>;
+    /** A setting changed what lists show: ask for the pane's list again. */
+    listsOutdated$: Observable<void>;
+    listForPane: (file: TFile) => Promise<NoteBottomViewModel | null>;
+}
+
 export type ViewType = "sidebar" | "bottom";
 
 interface NoteBottomViewProps {
@@ -44,11 +57,8 @@ interface NoteBottomViewProps {
     vaultName: string;
     leaf: MarkdownView;
     bottomViewModelSubject$: Observable<NoteBottomViewModel>;
-    /**
-     * Lower panels only: a pane beside the active one gets no view model of
-     * its own, but its rows must still follow renames, deletions and links.
-     */
-    rowChanges$?: Observable<RowRefresh>;
+    /** Lower panels only. */
+    paneLists?: PaneLists;
     viewType: ViewType;
     /**
      * Sidebar only: open the semantic search modal. `onDismissed` runs when
@@ -131,6 +141,12 @@ const SearchResultsContainer = ({
     );
 };
 
+interface ShownModel extends Pick<NoteBottomViewModel, "emptyReason" | "showLinkButton" | "noteDisplayMode"> {
+    /** How many rows this view shows. */
+    limit: number;
+    sourceFile: TFile | null;
+}
+
 /**
  * Follows the view model stream, keeping only models addressed to this
  * leaf's note cut to this view's result count, and the per-row expansion.
@@ -141,12 +157,21 @@ const useNoteViewModel = (
     bottomViewModelSubject$: Observable<NoteBottomViewModel>,
     viewType: ViewType,
     savedExpandMode: SavedExpandMode | undefined,
-    rowChanges$: Observable<RowRefresh> | undefined
+    paneLists: PaneLists | undefined
 ) => {
     // Every row found, so that the next one takes the place of a deleted one.
     const [foundNotes, setFoundNotes] = useState<SimilarNoteEntry[]>([]);
-    const [limit, setLimit] = useState(0);
-    const [sourceFile, setSourceFile] = useState<TFile | null>(null);
+    // The rest of the view model shown last. Until the first result for this
+    // view's note arrives nothing has been searched, so the empty line says
+    // "looking", not "none found".
+    const [shown, setShown] = useState<ShownModel>({
+        limit: 0,
+        sourceFile: null,
+        emptyReason: { kind: "loading" },
+        showLinkButton: false,
+        noteDisplayMode: "title",
+    });
+    const { sourceFile } = shown;
     // Other split panes are not searched until selected. Do not promise a
     // search there until a model addressed to this note actually arrives, and
     // do not keep the rows of the note a pane beside the active one showed
@@ -154,50 +179,54 @@ const useNoteViewModel = (
     const hasNoteModel =
         sourceFile !== null &&
         (sourceFile === leaf.file || workspace.getActiveFile() === leaf.file);
-    const similarNotes = foundNotes.slice(0, limit);
-    // Until the first result for this view's note arrives nothing has been
-    // searched, so the empty line says "looking", not "none found".
-    const [emptyReason, setEmptyReason] = useState<EmptyReason | undefined>({
-        kind: "loading",
-    });
-    const [showLinkButton, setShowLinkButton] = useState(false);
-    const [noteDisplayMode, setNoteDisplayMode] = useState<NoteDisplayMode>("title");
+    const similarNotes = foundNotes.slice(0, shown.limit);
     const rows = useRowExpansion(
         similarNotes.map((note) => note.file.path),
         savedExpandMode
     );
     const { noteSourceNote } = rows;
 
+    const show = useCallback((model: NoteBottomViewModel) => {
+        noteSourceNote(model.currentFile?.path ?? null);
+        setFoundNotes(model.similarNoteEntries);
+        setShown({
+            limit: viewType === "sidebar" ? model.sidebarResultCount : model.bottomResultCount,
+            sourceFile: model.currentFile,
+            emptyReason: model.emptyReason,
+            showLinkButton: model.showLinkButton,
+            noteDisplayMode: model.noteDisplayMode,
+        });
+    }, [viewType, noteSourceNote]);
+
     useEffect(() => {
         const sub = bottomViewModelSubject$.subscribe((model: NoteBottomViewModel) => {
-            if (leaf.file !== model.currentFile) {
-                return;
-            }
-
-            setLimit(viewType === "sidebar" ? model.sidebarResultCount : model.bottomResultCount);
-            setSourceFile(model.currentFile);
-            setShowLinkButton(model.showLinkButton);
-            noteSourceNote(model.currentFile?.path ?? null);
-            setFoundNotes(model.similarNoteEntries);
-            setEmptyReason(model.emptyReason);
-            setNoteDisplayMode(model.noteDisplayMode);
+            if (leaf.file === model.currentFile) show(model);
         });
         return () => sub.unsubscribe();
-    }, [bottomViewModelSubject$, leaf.file, viewType, noteSourceNote]);
+    }, [bottomViewModelSubject$, leaf.file, show]);
 
     useEffect(() => {
-        const sub = rowChanges$?.subscribe((refresh) => setFoundNotes((rows) => refresh(rows, sourceFile?.path)));
+        const sub = paneLists?.rowChanges$.subscribe((refresh) => setFoundNotes((rows) => refresh(rows, sourceFile?.path)));
         return () => sub?.unsubscribe();
-    }, [rowChanges$, sourceFile]);
+    }, [paneLists, sourceFile]);
+
+    useEffect(() => {
+        if (!paneLists || !sourceFile) return;
+        let gone = false;
+        const redo = async () => {
+            const model = await paneLists.listForPane(sourceFile);
+            // The pane may show another note's list by now.
+            if (model && !gone) show(model);
+        };
+        const sub = paneLists.listsOutdated$.subscribe(() => logRejection(redo(), "refresh similar notes"));
+        return () => { gone = true; sub.unsubscribe(); };
+    }, [paneLists, sourceFile, show]);
 
     return {
         similarNotes,
         setFoundNotes,
         hasNoteModel,
-        emptyReason,
-        sourceFile,
-        showLinkButton,
-        noteDisplayMode,
+        ...shown,
         rows,
     };
 };
@@ -208,14 +237,14 @@ const NoteBottomViewReact: React.FC<NoteBottomViewProps> = ({
     vaultName,
     leaf,
     bottomViewModelSubject$,
-    rowChanges$,
+    paneLists,
     viewType,
     onOpenSemanticSearch,
     savedExpandMode,
 }) => {
     const [collapsed, setCollapsed] = useState(false);
     const view = useNoteViewModel(
-        workspace, leaf, bottomViewModelSubject$, viewType, savedExpandMode, rowChanges$
+        workspace, leaf, bottomViewModelSubject$, viewType, savedExpandMode, paneLists
     );
     const { similarNotes, setFoundNotes, showLinkButton, rows } = view;
     const rowHandlers = useResultRowHandlers(workspace, vaultName);

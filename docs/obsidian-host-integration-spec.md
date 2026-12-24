@@ -187,7 +187,29 @@ note, and a renamed note kept its old name.
   like one for a note already left, and the panel stopped following what was
   written until the note was opened again.
 
-## 7. Verification
+## 7. A settings change shows in every panel at once
+
+A setting that decides what a result list shows takes effect on the lists
+already on the page, in the sidebar and in the lower panel of every pane. The
+settings are: both result counts, minimum similarity, note display mode, title
+property, the Link button, the source chunk, path patterns and frontmatter
+rules.
+
+- Before, a pane beside the active one kept its old list for every one of
+  them until it was selected. In the active pane, a raised result count and
+  the source chunk waited until the note was opened again, and so did
+  exclusions, although the setting says excluded notes disappear "starting
+  right away".
+- The result counts and the source chunk need more than the kept list holds,
+  so the kept lists are dropped and the search runs again. Every other setting
+  is applied to the kept list without a search: the exclusion fields are saved
+  on every key press.
+- A pane beside the active one redoes only a list it already shows. A pane
+  whose note has not been searched yet still waits until it is selected, and a
+  search that fails leaves the pane's list as it was.
+- Other settings (usage counts, model information) do not touch the panels.
+
+## 8. Verification
 
 - `src/adapter/ollama/__tests__/OllamaClient.test.ts` covers the
   `requestUrl` calls and the error paths.
@@ -205,3 +227,5 @@ note, and a renamed note kept its old name.
   `renamedOpenNote.test.ts` and `panelFreshLists.test.ts` beside it. By hand:
   with a note open, rename and delete notes listed in its panel; then create
   a note, rename it while it is open, write a sentence and wait for results.
+- Section 7: `src/application/__tests__/panelSettings.test.ts`. By hand: with
+  two notes side by side, change each setting and compare both panels.

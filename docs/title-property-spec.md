@@ -52,8 +52,8 @@ export contract.
 
 ## 5. Freshness
 
-- Changing the setting clears the panel's result cache and re-renders the
-  current note.
+- Changing the setting shows in every panel on the page at once
+  (`docs/obsidian-host-integration-spec.md` §7).
 - Panel rows are resolved each time a list is shown, also when it comes from
   the panel's cache (up to 20 lists by source note). Editing a result note's
   title property therefore shows up when the user comes back to the note that

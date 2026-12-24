@@ -11,8 +11,9 @@ import type { SettingsService } from "./SettingsService";
 import log from "loglevel";
 import { logRejection } from "@/utils/logRejection";
 import {
-    SimilarNoteCache, currentEntries, isCacheable, linkRefresh, onNoteMovedOrDeleted, panelDisplaySettings,
-    panelEmptyReason, queryNote, rowRefresh, toSimilarNoteEntries, type RowRefresh, type SimilarNotesWithStatus,
+    SimilarNoteCache, changesRows, changesShownLists, currentEntries, isCacheable, linkRefresh,
+    onNoteMovedOrDeleted, outdatesKeptLists, panelDisplaySettings, panelEmptyReason, queryNote, rowRefresh, toSimilarNoteEntries,
+    type RowRefresh, type SimilarNotesWithStatus,
 } from "./similarNoteResults";
 
 // While the panel shows "Indexing your vault", search again at most this
@@ -33,7 +34,11 @@ export class SimilarNoteCoordinator {
     });
     /** How to redo a list on the page after a rename, deletion or link change: panes beside the active one get no view model. */
     readonly rowChanges$ = new Subject<RowRefresh>();
+    /** A setting changed what lists show: those panes ask for theirs again (listForPane). */
+    readonly listsOutdated$ = new Subject<void>();
     private cache = new SimilarNoteCache(); // file path -> results
+    // Counts the changes of settings a search depends on.
+    private searchSettingsVersion = 0;
     // Notes still waiting to be indexed (the status bar's "N to index").
     private pendingIndexCount = 0;
     // How many of those queued changes are for a given path. The open note's
@@ -72,34 +77,19 @@ export class SimilarNoteCoordinator {
     ) {
         this.publishDisplaySettings();
 
-        this.settingsService
-            .getNewSettingsObservable()
-            .subscribe((newSettings) => {
-                if (newSettings.includeFrontmatter !== undefined) {
-                    this.cache.clear();
-                }
-
-                // Row titles are resolved when a list is built: drop cached lists.
-                if (newSettings.titleProperty !== undefined) this.cache.clear();
-
-                // Clear cache if result count settings changed (need to fetch more/fewer results)
-                if (newSettings.sidebarResultCount !== undefined || newSettings.bottomResultCount !== undefined) {
-                    this.cache.clear();
-                }
-
-                // Threshold is a display-time filter, not part of the cached
-                // raw results — re-emit the current file's view so the new
-                // threshold is applied without re-running the search.
-                if (newSettings.minSimilarityThreshold !== undefined || newSettings.titleProperty !== undefined) {
-                    const file = this.noteBottomViewModel$.value.currentFile;
-                    if (file) {
-                        logRejection(this.emitNoteBottomViewModel(file), "refresh similar notes");
-                        return;
-                    }
-                }
-
-                this.publishDisplaySettings();
-            });
+        this.settingsService.getNewSettingsObservable().subscribe((changed) => {
+            if (outdatesKeptLists(changed)) {
+                this.cache.clear();
+                this.searchSettingsVersion++;
+            }
+            if (!changesShownLists(changed)) return;
+            this.publishDisplaySettings();
+            const file = this.noteBottomViewModel$.value.currentFile;
+            if (file && changesRows(changed)) {
+                logRejection(this.emitNoteBottomViewModel(file), "refresh similar notes");
+            }
+            this.listsOutdated$.next();
+        });
     }
 
     // The display settings every view model carries.
@@ -274,10 +264,7 @@ export class SimilarNoteCoordinator {
         await this.emitNoteBottomViewModel(file);
     }
 
-    private emptyView(
-        file: TFile | null,
-        emptyReason: EmptyReason
-    ): NoteBottomViewModel {
+    private emptyView(file: TFile | null, emptyReason: EmptyReason): NoteBottomViewModel {
         return {
             currentFile: file,
             similarNoteEntries: [],
@@ -411,15 +398,27 @@ export class SimilarNoteCoordinator {
             );
             return;
         }
-        const { notes, status, error, partial } = result;
         if (this.isStale(file, options.onlyIfStillCurrent)) {
             return;
         }
-        this.partialShownFor = partial ? file.path : null;
+        this.partialShownFor = result.partial ? file.path : null;
+        this.noteBottomViewModel$.next(this.viewOf(file, result));
+        if (this.partialShownFor === file.path && this.pendingOtherThan(file.path) === 0) {
+            // The queue emptied while this search ran: no count change is
+            // left to trigger the last search, so run it now.
+            this.partialShownFor = null;
+            this.cache.delete(file.path);
+            await this.emitNoteBottomViewModel(file, {
+                onlyIfStillCurrent: true,
+            });
+        }
+    }
+
+    private viewOf(file: TFile, { notes, status, error }: SimilarNotesWithStatus): NoteBottomViewModel {
         const settings = this.settingsService.get();
         const threshold = settings.minSimilarityThreshold;
         const filtered = notes.filter((entry) => entry.similarity >= threshold);
-        this.noteBottomViewModel$.next({
+        return {
             currentFile: file,
             similarNoteEntries: filtered,
             emptyReason:
@@ -433,16 +432,18 @@ export class SimilarNoteCoordinator {
                         pendingTotal: this.pendingIndexCount,
                     }),
             ...this.displaySettings(),
-        });
-        if (this.partialShownFor === file.path && this.pendingOtherThan(file.path) === 0) {
-            // The queue emptied while this search ran: no count change is
-            // left to trigger the last search, so run it now.
-            this.partialShownFor = null;
-            this.cache.delete(file.path);
-            await this.emitNoteBottomViewModel(file, {
-                onlyIfStillCurrent: true,
-            });
-        }
+        };
+    }
+
+    /**
+     * The list of a pane beside the active one, redone with the settings as
+     * they are now. Null leaves the pane as it is: the active note's list
+     * comes with the view model, and a failed search has nothing better.
+     */
+    async listForPane(file: TFile): Promise<NoteBottomViewModel | null> {
+        if (this.waitingReason || this.noteBottomViewModel$.value.currentFile === file) return null;
+        const result = await this.getSimilarNotesWithStatus(file);
+        return result.status === "embedding-failed" ? null : this.viewOf(file, result);
     }
 
     // A finished search is not posted for a note the user has left since
@@ -467,10 +468,9 @@ export class SimilarNoteCoordinator {
         return notes;
     }
 
-    private async getSimilarNotesWithStatus(
-        file: TFile
-    ): Promise<SimilarNotesWithStatus> {
+    private async getSimilarNotesWithStatus(file: TFile): Promise<SimilarNotesWithStatus> {
         const settings = this.settingsService.get();
+        const settingsVersion = this.searchSettingsVersion;
         // Excluded notes have no indexed chunks, so opening one would embed
         // its text on the fly. With a cloud provider that sends it off the
         // device, which the user opted out of by excluding it
@@ -519,6 +519,10 @@ export class SimilarNoteCoordinator {
                 { allowAdHocEmbedding }
             );
 
+        // "14" typed as a result count is saved as 1 and then as 14: the list
+        // found for the 1 must be neither shown nor kept.
+        if (settingsVersion !== this.searchSettingsVersion) return this.getSimilarNotesWithStatus(file);
+
         const similarNoteEntries = toSimilarNoteEntries(
             this.vault,
             similarNotes,
@@ -546,9 +550,7 @@ export class SimilarNoteCoordinator {
     // A target excluded after its chunks were indexed can still come back
     // from the finder until the index removal lands, and from the cache
     // afterwards. Filter both so excluded notes never appear as results.
-    private withoutExcludedTargets(
-        entries: SimilarNoteEntry[]
-    ): SimilarNoteEntry[] {
+    private withoutExcludedTargets(entries: SimilarNoteEntry[]): SimilarNoteEntry[] {
         return entries.filter((entry) => !this.isExcluded(entry.file.path));
     }
 }

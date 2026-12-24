@@ -68,7 +68,7 @@ export class NoteBottomViewManager extends BaseViewManager<NoteBottomView> {
                 view,
                 embeddedBacklinks.parentElement,
                 this.similarNoteCoordinator.getNoteBottomViewModelObservable(),
-                this.similarNoteCoordinator.rowChanges$
+                this.similarNoteCoordinator
             );
 
             // Sit right before the backlinks, following them across mode switches

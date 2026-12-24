@@ -100,6 +100,31 @@ export function panelDisplaySettings(settings: SimilarNotesSettings) {
     };
 }
 
+type SettingKey = keyof SimilarNotesSettings;
+
+/** A list found before one of these changed lacks what it now has to show. */
+const NEEDS_SEARCH: SettingKey[] = [
+    "includeFrontmatter", "sidebarResultCount", "bottomResultCount", "showSourceChunk",
+];
+
+/** Which rows a list has, and what is in them. */
+const CHANGES_ROWS: SettingKey[] = [
+    "sidebarResultCount", "bottomResultCount", "minSimilarityThreshold", "titleProperty",
+    "showSourceChunk", "excludeFolderPatterns", "excludeFrontmatterRules",
+];
+
+/** How the same rows are drawn: every view model carries these. */
+const CHANGES_DISPLAY: SettingKey[] = ["noteDisplayMode", "showLinkButton"];
+
+const hasAny = (changed: Partial<SimilarNotesSettings>, keys: SettingKey[]) =>
+    keys.some((key) => changed[key] !== undefined);
+
+export const outdatesKeptLists = (changed: Partial<SimilarNotesSettings>) => hasAny(changed, NEEDS_SEARCH);
+export const changesRows = (changed: Partial<SimilarNotesSettings>) => hasAny(changed, CHANGES_ROWS);
+/** Whether a list on the page looks different (obsidian-host-integration spec §7). */
+export const changesShownLists = (changed: Partial<SimilarNotesSettings>) =>
+    changesRows(changed) || hasAny(changed, CHANGES_DISPLAY);
+
 /**
  * The open note as the search reads it. When it has no indexed chunks (not
  * yet indexed, or excluded from the index), the finder embeds this content on

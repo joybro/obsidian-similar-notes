@@ -4,9 +4,9 @@ import * as React from "react";
 import { type Root, createRoot } from "react-dom/client";
 import type { Observable } from "rxjs";
 import type { BottomPanelAnchor } from "@/application/BottomPanelAnchor";
-import type { RowRefresh } from "@/application/similarNoteResults";
 import NoteBottomViewReact, {
     type NoteBottomViewModel,
+    type PaneLists,
 } from "./NoteBottomViewReact";
 
 export class NoteBottomView extends Component {
@@ -20,7 +20,7 @@ export class NoteBottomView extends Component {
         private leaf: MarkdownView,
         private parentEl: HTMLElement,
         private bottomViewModelSubject$: Observable<NoteBottomViewModel>,
-        private rowChanges$: Observable<RowRefresh>
+        private paneLists: PaneLists
     ) {
         super();
         this.containerEl = parentEl.createDiv({
@@ -42,7 +42,7 @@ export class NoteBottomView extends Component {
                 vaultName: this.vaultName,
                 leaf: this.leaf,
                 bottomViewModelSubject$: this.bottomViewModelSubject$,
-                rowChanges$: this.rowChanges$,
+                paneLists: this.paneLists,
                 viewType: "bottom",
             })
         );
