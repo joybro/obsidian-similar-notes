@@ -87,6 +87,8 @@ export class NoteIndexingService {
                 log.info(
                     `[NoteIndexingService] ${change.path} is excluded, removing from index`
                 );
+                // The rule may be half typed: see NoteChangeQueue.holdExcluded.
+                this.noteChangeQueue.holdExcluded(change.path);
                 if (change.reason === "renamed" && change.oldPath) {
                     await this.noteChunkRepository.removeByPath(
                         change.oldPath

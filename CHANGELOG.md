@@ -12,6 +12,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+-   **Typing an exclusion rule while notes are being indexed no longer leaves notes out**: settings take effect at every key, so on the way to `**/drafts/*` the pattern `**` matched every note, and the notes whose turn it was were skipped for good. They were missing from the results until you pressed Apply rules or restarted Obsidian. They are now indexed as soon as the finished rule no longer excludes them. An edit to a note that a typed but never applied rule excluded for a while is no longer lost either.
+
 -   **Link suggestions no longer send an excluded note's text to a cloud API**: with OpenAI or Gemini, what you wrote after `;;` in an excluded note was sent each time you paused, although the settings promise that an excluded note's text is never sent. Link suggestions now don't open in excluded notes while a cloud API is in use. With a local model they work as before.
 
 -   **Property rules match whatever the case of the property name**: a note with `Tags: noindex` or `Private: true` was not excluded by the rules `tags: noindex` and `private`, so it was indexed and, with a cloud API, sent. Such notes are now excluded. Those already in the index leave it when you press Apply rules or restart Obsidian.

@@ -39,6 +39,7 @@ function makeService() {
         getFileChangeCount: vi.fn().mockReturnValue(0),
         getIndexableTextHash: vi.fn().mockReturnValue(undefined),
         clearIndexableTextHash: vi.fn().mockResolvedValue(undefined),
+        holdExcluded: vi.fn(),
         markNoteChangeProcessed: vi.fn().mockResolvedValue(undefined),
     };
     const erroredStore = {

@@ -66,6 +66,7 @@ function setUp(text: string, cache: Cache, options: { provider?: string; rules?:
         getFileChangeCount: () => 0,
         getIndexableTextHash: () => undefined,
         clearIndexableTextHash: async () => undefined,
+        holdExcluded: vi.fn(),
         markNoteChangeProcessed: vi.fn(async () => undefined),
         requeue: vi.fn(),
     };

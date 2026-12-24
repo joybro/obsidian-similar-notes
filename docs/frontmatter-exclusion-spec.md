@@ -86,11 +86,15 @@ rules; they only keep the existing path-pattern filter. An excluded note's
 modify event flows through the queue and resolves to a removal no-op at
 processing time.
 
-A modify event dropped by the path filter is not forgotten. While a pattern is
-only typed, the note's rows are still in the index; if the pattern is changed
-or removed before the exclusion is applied, the note is queued again when it is
-no longer excluded, so the index does not keep its old text. A note that was
-already removed from the index is not queued: Apply rules adds it back.
+**A rule that is only typed loses no change.** Settings are saved at every key,
+so on the way to its final form a rule can match far more notes: `**` matches
+every note, `tags` every tagged one. A change dropped meanwhile, by the path
+filter at event time or by the check at processing time, is held. When the
+rules change, and then stay the same for the indexing delay, each held note
+that is no longer excluded is queued again. "Only typed" means the note was not
+excluded by the rules last put in force (startup sync, Apply rules, Reindex). A
+note those rules excluded is not queued when a rule goes away: Apply rules adds
+it back, unless it is still in the index, which then must not keep its old text.
 
 The same processing-time check also applies the current **path patterns**
 (`excludeFolderPatterns`), with the same removal end-state. The event-time

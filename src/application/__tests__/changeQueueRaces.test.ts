@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { EMPTY } from "rxjs";
+import { Subject } from "rxjs";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { TFile } from "obsidian";
 import { Note } from "@/domain/model/Note";
@@ -51,6 +51,7 @@ async function makeWorld(opts: {
     erroredEntries?: Record<string, { mtime?: number }>;
     storedMtime?: number;
     fileMtime?: number;
+    excludeFolderPatterns?: string[];
 } = {}) {
     const body = "original body";
     const file = makeFile("A.md", opts.fileMtime ?? 2);
@@ -64,6 +65,8 @@ async function makeWorld(opts: {
         offref: () => undefined,
         getMarkdownFiles: () => [...files.values()].map((entry) => entry.file),
         getFileByPath: (path: string) => files.get(path)?.file ?? null,
+        getAbstractFileByPath: (path: string) => files.get(path)?.file ?? null,
+        cachedRead: async (file: TFile) => files.get(file.path)?.content ?? "",
     };
     const metadata = new Map<string, { mtime: number; hash?: string }>([
         ["A.md", { mtime: opts.storedMtime ?? 2, hash: await computeIndexableTextHash(body) }],
@@ -89,10 +92,17 @@ async function makeWorld(opts: {
         get: (path: string) => errors.get(path),
         set: async (path: string, error: unknown) => { errors.set(path, error); },
         delete: async (path: string) => { errors.delete(path); },
+        clear: async () => { errors.clear(); },
     };
-    const values = { excludeFolderPatterns: [] as string[], excludeFrontmatterRules: [], excludeRegexPatterns: [], includeFrontmatter: false, indexingDelaySeconds: 1 };
-    const settings = { getNewSettingsObservable: () => EMPTY, get: () => values };
-    const cache = { getFileCache: () => null };
+    const values = { excludeFolderPatterns: opts.excludeFolderPatterns ?? [], excludeFrontmatterRules: [] as string[], excludeRegexPatterns: [], includeFrontmatter: false, indexingDelaySeconds: 1 };
+    const settingsChanges = new Subject<Partial<typeof values>>();
+    const settings = { getNewSettingsObservable: () => settingsChanges, get: () => values };
+    const setRules = (changed: Partial<typeof values>) => {
+        Object.assign(values, changed);
+        settingsChanges.next(changed);
+    };
+    const frontmatter = new Map<string, Record<string, unknown>>();
+    const cache = { getFileCache: (file: TFile) => ({ frontmatter: frontmatter.get(file.path) }) };
     const queue = new NoteChangeQueue(vault as never, cache as never, store as never, settings as never, errorStore as never);
     const repo = new ChunkRepository();
     repo.rows = [new NoteChunk("A.md", "A", body, 0, 1, [1, 2, 3]), NoteChunk.titleChunk("A.md", "A", 1, [4])];
@@ -120,7 +130,7 @@ async function makeWorld(opts: {
         }
         throw new Error("Queue did not drain");
     };
-    return { file, files, events, metadata, repo, queue, drainParallel, errors, body };
+    return { file, files, events, metadata, repo, queue, drainParallel, errors, body, setRules, frontmatter };
 }
 
 afterEach(() => { vi.useRealTimers(); });
@@ -201,6 +211,170 @@ describe("change queue races", () => {
         await w.drainParallel();
         expect([...new Set(w.repo.rows.map((row) => row.path))]).toEqual(["A.md"]);
         expect([...w.metadata.keys()]).toEqual(["A.md"]);
+    });
+});
+
+describe("a rule typed while notes are being indexed", () => {
+    const PATHS = ["B.md", "C.md", "cats/D.md"];
+    async function indexingWorld() {
+        vi.useFakeTimers();
+        const w = await makeWorld();
+        for (const path of PATHS) w.files.set(path, { file: makeFile(path, 2), content: `text of ${path}` });
+        w.queue.enqueue(PATHS.map((path) => ({ path, reason: "new", mtime: 2 })));
+        const drain = async () => {
+            await vi.advanceTimersByTimeAsync(1000);
+            await w.drainParallel();
+        };
+        const indexed = () => [...new Set(w.repo.rows.map((row) => row.path))].sort();
+        return { ...w, drain, indexed };
+    }
+
+    test("leaves out only what the finished path pattern excludes", async () => {
+        const w = await indexingWorld();
+        w.setRules({ excludeFolderPatterns: ["**"] });
+        await w.drainParallel();
+        // A.md was indexed before and is not waiting: a typed rule leaves it.
+        expect(w.indexed()).toEqual(["A.md"]);
+        w.setRules({ excludeFolderPatterns: ["**/cats/*"] });
+        await w.drain();
+        expect(w.indexed()).toEqual(["A.md", "B.md", "C.md"]);
+        expect([...w.metadata.keys()].sort()).toEqual(["A.md", "B.md", "C.md"]);
+    });
+
+    test("leaves out only what the finished frontmatter rule excludes", async () => {
+        const w = await indexingWorld();
+        w.frontmatter.set("B.md", { tags: ["animal"] });
+        w.frontmatter.set("C.md", { tags: ["noindex"] });
+        w.setRules({ excludeFrontmatterRules: ["tags"] });
+        await w.drainParallel();
+        expect(w.indexed()).not.toContain("B.md");
+        w.setRules({ excludeFrontmatterRules: ["tags: noindex"] });
+        await w.drain();
+        expect(w.indexed()).toContain("B.md");
+        expect(w.indexed()).not.toContain("C.md");
+    });
+
+    test("waits until the typing pauses, and queues each note once", async () => {
+        const w = await indexingWorld();
+        w.setRules({ excludeFolderPatterns: ["**"] });
+        await w.drainParallel();
+        w.setRules({ excludeFolderPatterns: ["**/c"] });
+        await vi.advanceTimersByTimeAsync(900);
+        expect(w.queue.getFileChangeCount()).toBe(0);
+        w.setRules({ excludeFolderPatterns: ["**/cats/*"] });
+        await vi.advanceTimersByTimeAsync(900);
+        expect(w.queue.getFileChangeCount()).toBe(0);
+        w.queue.enqueue([{ path: "B.md", reason: "new", mtime: 2 }]);
+        await vi.advanceTimersByTimeAsync(100);
+        expect(w.queue.pollFileChanges(10).map((change) => change.path).sort()).toEqual(["B.md", "C.md"]);
+    });
+
+    test("a note made or moved while the rule was half typed is indexed too", async () => {
+        const w = await indexingWorld();
+        w.setRules({ excludeFolderPatterns: ["**"] });
+        const made = makeFile("E.md", 3);
+        w.files.set("E.md", { file: made, content: "new text" });
+        w.events.get("create")!(made);
+        w.files.delete("A.md");
+        w.file.path = "F.md";
+        w.files.set("F.md", { file: w.file, content: w.body });
+        w.events.get("rename")!(w.file, "A.md");
+        await w.drainParallel();
+        w.setRules({ excludeFolderPatterns: [] });
+        await w.drain();
+        expect(w.indexed()).toEqual(["B.md", "C.md", "E.md", "F.md", "cats/D.md"]);
+    });
+
+    test.each(["Apply rules", "Reindex"])("a rule that %s put in force is undone by Apply rules only", async (how) => {
+        const w = await indexingWorld();
+        w.setRules({ excludeFolderPatterns: ["cats/"] });
+        await w.drainParallel();
+        if (how === "Reindex") await w.queue.enqueueAllNotes();
+        else await w.queue.applyExclusionPatterns();
+        await w.drain();
+        const cat = w.files.get("cats/D.md")!.file;
+        w.events.get("modify")!(cat);
+        w.setRules({ excludeFolderPatterns: [] });
+        await w.drain();
+        expect(w.indexed()).not.toContain("cats/D.md");
+        await w.queue.applyExclusionPatterns();
+        await w.drain();
+        expect(w.indexed()).toContain("cats/D.md");
+    });
+
+    test("a rule in force since the start is undone by Apply rules only", async () => {
+        vi.useFakeTimers();
+        const w = await makeWorld({ excludeFolderPatterns: ["cats/"] });
+        const cat = makeFile("cats/D.md", 2);
+        w.files.set("cats/D.md", { file: cat, content: "a cat" });
+        w.events.get("modify")!(cat);
+        w.setRules({ excludeFolderPatterns: [] });
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(w.queue.getFileChangeCount()).toBe(0);
+    });
+
+    test("a note back in the index keeps up when that rule is typed again and taken back", async () => {
+        vi.useFakeTimers();
+        const w = await makeWorld({ excludeFolderPatterns: ["cats/"] });
+        w.setRules({ excludeFolderPatterns: [] });
+        const cat = makeFile("cats/D.md", 2);
+        w.files.set("cats/D.md", { file: cat, content: "a cat" });
+        w.events.get("modify")!(cat);
+        await vi.advanceTimersByTimeAsync(1000);
+        await w.drainParallel();
+        w.setRules({ excludeFolderPatterns: ["cats/"] });
+        w.files.get("cats/D.md")!.content = "a cat, edited";
+        w.events.get("modify")!(cat);
+        w.setRules({ excludeFolderPatterns: [] });
+        await vi.advanceTimersByTimeAsync(1000);
+        await w.drainParallel();
+        expect(w.repo.rows.filter((row) => row.path === "cats/D.md").map((row) => row.content)).toContain("a cat, edited");
+    });
+
+    test("a waiting rename still clears the old name", async () => {
+        vi.useFakeTimers();
+        const w = await makeWorld();
+        const entry = w.files.get("A.md")!;
+        w.files.delete("A.md");
+        w.file.path = "F.md";
+        w.files.set("F.md", entry);
+        w.events.get("rename")!(w.file, "A.md");
+        w.setRules({ excludeFolderPatterns: ["**"] });
+        w.events.get("modify")!(w.file);
+        w.setRules({ excludeFolderPatterns: [] });
+        await vi.advanceTimersByTimeAsync(1000);
+        await w.drainParallel();
+        expect([...new Set(w.repo.rows.map((row) => row.path))]).toEqual(["F.md"]);
+    });
+
+    test("Reindex pressed before the pause ends still reindexes every note", async () => {
+        const w = await indexingWorld();
+        w.setRules({ excludeFolderPatterns: ["**"] });
+        await w.drainParallel();
+        w.setRules({ excludeFolderPatterns: [] });
+        await w.queue.enqueueAllNotes();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(w.queue.pollFileChanges(10).map((change) => change.forceReindex)).toEqual([true, true, true, true]);
+    });
+
+    test("nothing is queued after the plugin is turned off", async () => {
+        const w = await indexingWorld();
+        w.setRules({ excludeFolderPatterns: ["**"] });
+        await w.drainParallel();
+        w.setRules({ excludeFolderPatterns: [] });
+        w.queue.cleanup();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(w.queue.getFileChangeCount()).toBe(0);
+    });
+
+    test("Apply rules pressed before the pause ends queues each note once", async () => {
+        const w = await indexingWorld();
+        w.setRules({ excludeFolderPatterns: ["**"] });
+        await w.drainParallel();
+        w.setRules({ excludeFolderPatterns: ["cats/"] });
+        await w.queue.applyExclusionPatterns();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(w.queue.pollFileChanges(10).map((change) => change.path).sort()).toEqual(["B.md", "C.md"]);
     });
 });
 

@@ -3,7 +3,7 @@ import type { ErroredNoteStore } from "@/infrastructure/ErroredNoteStore";
 import type { IndexedNoteMTimeStore } from "@/infrastructure/IndexedNoteMTimeStore";
 import { filterMarkdownFiles } from "@/utils/folderExclusion";
 import { isNoConnectionError } from "@/utils/noConnection";
-import { isNoteExcluded } from "@/utils/noteExclusion";
+import { isNoteExcluded, type NoteExclusionSettings as ExclusionRules } from "@/utils/noteExclusion";
 import log from "loglevel";
 import { Subject, type Observable, type Subscription } from "rxjs";
 import { TFile } from "obsidian";
@@ -48,12 +48,16 @@ export class NoteChangeQueue {
     private pendingModifications: Map<string, number> = new Map();
 
     /**
-     * Indexed notes edited while a path pattern excluded them. Until the
-     * exclusion is applied their rows stay in the index, so when the pattern
-     * goes away without it (a rule typed and taken back), the edit must still
-     * reach the index.
+     * Notes whose change was dropped because a rule excluded them. Settings are
+     * saved at every key, so a rule being typed can match far more than it will
+     * in the end (`**` matches every note, `tags` every tagged one). When a rule
+     * that was never applied narrows or goes away, these notes must still reach
+     * the index.
      */
-    private readonly editedWhileExcluded = new Set<string>();
+    private readonly heldWhileExcluded = new Set<string>();
+    /** The rules as of the last startup sync, Apply rules or Reindex. */
+    private appliedRules: ExclusionRules = { excludeFolderPatterns: [], excludeFrontmatterRules: [] };
+    private releaseTimer?: number;
     private settingsSubscription?: Subscription;
 
     /**
@@ -74,17 +78,17 @@ export class NoteChangeQueue {
      * the authoritative frontmatter check runs at processing time in
      * NoteIndexingService (frontmatter-exclusion spec §2).
      */
-    private isFileIncluded(file: TFile): boolean {
-        const settings = this.settingsService.get();
+    private isFileIncluded(file: TFile, rules = this.currentRules()): boolean {
         return !isNoteExcluded(
             file.path,
-            {
-                excludeFolderPatterns: settings.excludeFolderPatterns,
-                excludeFrontmatterRules:
-                    settings.excludeFrontmatterRules ?? [],
-            },
+            rules,
             () => this.metadataCache.getFileCache(file)?.frontmatter
         );
+    }
+
+    private currentRules(): ExclusionRules {
+        const { excludeFolderPatterns, excludeFrontmatterRules } = this.settingsService.get();
+        return { excludeFolderPatterns, excludeFrontmatterRules: excludeFrontmatterRules ?? [] };
     }
 
     /**
@@ -98,6 +102,7 @@ export class NoteChangeQueue {
         // Create changes from analysis
         this.queue = [];
         this.enqueue(createSyncChanges(analysis));
+        this.appliedRules = this.currentRules();
         
         log.info("queue size", this.queue.length);
         log.info(`Sync analysis: ${analysis.counts.added} to add, ${analysis.counts.removed} to remove, ${analysis.counts.updated} to update`);
@@ -125,20 +130,39 @@ export class NoteChangeQueue {
         this.settingsSubscription = this.settingsService
             .getNewSettingsObservable()
             .subscribe((changed) => {
-                if (changed.excludeFolderPatterns) this.queueEditsNoLongerExcluded();
+                if (changed.excludeFolderPatterns || changed.excludeFrontmatterRules) this.scheduleRelease();
             });
     }
 
-    private queueEditsNoLongerExcluded(): void {
-        const paths = [...this.editedWhileExcluded];
-        this.editedWhileExcluded.clear();
-        for (const path of paths) {
+    /** Remembers a note whose queued change was dropped by an exclusion rule. */
+    holdExcluded(path: string): void {
+        this.heldWhileExcluded.add(path);
+    }
+
+    /** Waits out the typing, as for an edit, so half-typed rules release nothing. */
+    private scheduleRelease(): void {
+        window.clearTimeout(this.releaseTimer);
+        const delayMs = (this.settingsService.get().indexingDelaySeconds ?? 1) * 1000;
+        this.releaseTimer = window.setTimeout(() => this.releaseHeld(), delayMs);
+    }
+
+    private releaseHeld(): void {
+        const released: TFile[] = [];
+        for (const path of [...this.heldWhileExcluded]) {
             const file = this.vault.getAbstractFileByPath(path);
-            // Not indexed any more: Apply rules adds it, as the settings say.
-            if (!(file instanceof TFile) || this.mTimeStore.getMTime(path) === undefined) continue;
-            // Queues the edit, or remembers it again while a pattern still excludes the note.
-            this.onModify(file);
+            if (file instanceof TFile && !this.isFileIncluded(file)) continue;
+            this.heldWhileExcluded.delete(path);
+            // A rule that was applied is undone by Apply rules only, as the
+            // settings say; a note still in the index keeps up with its text.
+            if (file instanceof TFile && (this.mTimeStore.getMTime(path) !== undefined
+                || this.isFileIncluded(file, this.appliedRules))) released.push(file);
         }
+        const superseded = this.takeQueuedChanges(released.map((file) => file.path));
+        this.enqueue(released.flatMap((file) => [...sourceDeletions(superseded, file.path), {
+            path: file.path,
+            reason: "modified" as const,
+            mtime: file.stat.mtime,
+        }]));
     }
 
     /** Path-only exclusion check for live events (see isFileIncluded). */
@@ -148,7 +172,11 @@ export class NoteChangeQueue {
     }
 
     private onCreate(file: TFile): void {
-        if (file.extension !== "md" || !this.isLiveEventIncluded(file)) return;
+        if (file.extension !== "md") return;
+        if (!this.isLiveEventIncluded(file)) {
+            this.holdExcluded(file.path);
+            return;
+        }
         // A fresh create supersedes any prior terminal error.
         void this.erroredNoteStore.delete(file.path);
         this.enqueue([{
@@ -161,7 +189,7 @@ export class NoteChangeQueue {
     private onModify(file: TFile): void {
         if (file.extension !== "md") return;
         if (!this.isLiveEventIncluded(file)) {
-            this.editedWhileExcluded.add(file.path);
+            this.holdExcluded(file.path);
             return;
         }
         // Clear existing pending timeout for this file
@@ -211,6 +239,7 @@ export class NoteChangeQueue {
             indexedMtime: (path) => this.mTimeStore.getMTime(path),
         });
         plan.batches.forEach((batch) => this.enqueue(batch));
+        if (plan.kind === "excluded") this.holdExcluded(file.path);
         const outcome = {
             excluded: "File renamed/moved to excluded location",
             carried: "File renamed/moved (embedding preserved)",
@@ -257,6 +286,7 @@ export class NoteChangeQueue {
             window.clearTimeout(timeout);
         }
         this.pendingModifications.clear();
+        window.clearTimeout(this.releaseTimer);
 
         this.unregisterFileChangeCallbacks();
     }
@@ -265,6 +295,8 @@ export class NoteChangeQueue {
      * Adds all files to the queue regardless of whether they've changed
      */
     async enqueueAllNotes(): Promise<void> {
+        this.heldWhileExcluded.clear();
+        this.appliedRules = this.currentRules();
         // Get all files that should be indexed according to current rules
         const allFiles = this.vault.getMarkdownFiles();
         const filteredFiles = allFiles.filter((file) =>
@@ -487,6 +519,7 @@ export class NoteChangeQueue {
         
         // Add all changes to queue for processing
         this.enqueue(changes);
+        this.appliedRules = this.currentRules();
         
         log.info(`Applied exclusion patterns: ${analysis.counts.removed} files queued for removal, ${analysis.counts.added} files queued for addition`);
         return { removed: analysis.counts.removed, added: analysis.counts.added };

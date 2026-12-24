@@ -592,7 +592,10 @@ describe("FileChangeQueue", () => {
                 expect(fileChangeQueue.getFileChangeCount()).toBe(1);
             });
 
-            test("is left to Apply rules when it is no longer in the index", () => {
+            test("is left to Apply rules once the pattern was applied", async () => {
+                setPatterns(["folder/"]);
+                await fileChangeQueue.applyExclusionPatterns();
+                fileChangeQueue.pollFileChanges(100);
                 editWhileExcluded(undefined);
                 setPatterns([]);
                 expect(fileChangeQueue.getFileChangeCount()).toBe(0);
