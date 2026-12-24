@@ -58,11 +58,13 @@ export class SimilarNoteCoordinator {
     // other notes were still queued. When the queue reaches zero the panel
     // searches once more (panel-empty-states spec, "Indexing").
     private partialShownFor: string | null = null;
-    // Path of the note the user opened last (null: no markdown note open;
+    // The note the user opened last (null: no markdown note open;
     // undefined: nothing opened yet). A search for an unindexed note embeds
     // it on the fly and can finish after the next note's search: its result
     // is cached but never shown over the note opened after it.
-    private openedPath: string | null | undefined = undefined;
+    // The file, not its path: Obsidian sends no file-open when the open note
+    // is renamed, it only changes file.path.
+    private openedFile: TFile | null | undefined = undefined;
 
     constructor(
         private readonly vault: Vault,
@@ -223,7 +225,7 @@ export class SimilarNoteCoordinator {
 
     async onFileOpen(file: TFile | null) {
         if (!file || file.extension !== "md") {
-            this.openedPath = null;
+            this.openedFile = null;
             // No active markdown file — clear the sidebar so it doesn't keep
             // showing similar notes for a file the user has navigated away from.
             // No search ran, so "No similar notes found." would not be true.
@@ -231,7 +233,7 @@ export class SimilarNoteCoordinator {
             return;
         }
 
-        this.openedPath = file.path;
+        this.openedFile = file;
         await this.emitNoteBottomViewModel(file);
     }
 
@@ -421,7 +423,7 @@ export class SimilarNoteCoordinator {
     // (a slow on-the-fly search can end after the next note's), nor, for a
     // current-note-only re-search, for a note no longer shown.
     private isStale(file: TFile, onlyIfStillCurrent?: boolean): boolean {
-        const movedOn = this.openedPath !== undefined && this.openedPath !== file.path;
+        const movedOn = this.openedFile !== undefined && this.openedFile?.path !== file.path;
         const notShown = this.noteBottomViewModel$.value.currentFile?.path !== file.path;
         return movedOn || (!!onlyIfStillCurrent && notShown);
     }
