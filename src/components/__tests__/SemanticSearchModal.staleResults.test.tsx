@@ -1,6 +1,6 @@
 import { fireEvent } from "@testing-library/react";
 import { act } from "react";
-import type { App } from "obsidian";
+import { TFile, type App } from "obsidian";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { SimilarNote } from "@/domain/model/SimilarNote";
 import type { TextSearchResult, TextSearchService } from "@/domain/service/TextSearchService";
@@ -40,7 +40,7 @@ function controlledService() {
 
 function openModal(service: TextSearchService) {
     const modal = new SemanticSearchModal(
-        { vault: { getAbstractFileByPath: () => null } } as unknown as App,
+        { vault: { getAbstractFileByPath: (p: string) => new TFile(p), on: () => ({}), offref: () => {} }, metadataCache: { getFileCache: () => null } } as unknown as App,
         service,
         "title"
     );

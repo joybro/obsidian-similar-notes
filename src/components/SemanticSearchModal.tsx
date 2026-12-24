@@ -2,7 +2,7 @@ import { getNoteDisplayText } from "@/utils/displayUtils";
 import { propertyTitle } from "@/utils/propertyTitle";
 import type { App } from "obsidian";
 import { Modal, Notice, Platform, TFile } from "obsidian";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { SimilarNote } from "@/domain/model/SimilarNote";
 import type { TextSearchService } from "@/domain/service/TextSearchService";
@@ -12,10 +12,7 @@ import {
     insertLinkForNote,
 } from "./semanticSearchActions";
 import { logRejection } from "@/utils/logRejection";
-import { searchFailureNoticeText } from "@/utils/errorHandling";
-
-const MIN_SEARCH_LENGTH = 3;
-const DEBOUNCE_MS = 300;
+import { MIN_SEARCH_LENGTH, useSemanticSearch } from "./useSemanticSearch";
 
 // Platform-specific modifier keys
 const isMac = Platform.isMacOS;
@@ -134,87 +131,6 @@ interface SemanticSearchContentProps {
     onDismiss: () => void;
 }
 
-function useSemanticSearch(textSearchService: TextSearchService) {
-    const [query, setQuery] = useState("");
-    const [results, setResults] = useState<SimilarNote[]>([]);
-    const [selectedIndex, setSelectedIndex] = useState(0);
-    const [isSearching, setIsSearching] = useState(false);
-    // The query whose search last finished without error. "No similar notes
-    // found" is only true for that query; while a newer query waits for its debounced search,
-    // nothing is known about it yet.
-    const [searchedQuery, setSearchedQuery] = useState<string | null>(null);
-    const [tokenWarning, setTokenWarning] = useState<string | null>(null);
-    const debounceRef = useRef<number | null>(null);
-    // A provider that is down fails every debounced search, so a notice per
-    // failure would stack while the user types. Say it once per open modal
-    // (this hook's state dies with the modal), and again only after a search
-    // succeeds. No global cooldown: reopening after a settings change must be
-    // able to say it again.
-    const failureNoticeShownRef = useRef(false);
-    // Each search started (or a query cut below the minimum) takes a new id.
-    // Only the latest one may touch the state: a slower earlier search that
-    // answers last must not replace the results of the query in the box.
-    const latestSearchRef = useRef(0);
-
-    const performSearch = useCallback(
-        async (searchQuery: string) => {
-            const searchId = ++latestSearchRef.current;
-            if (searchQuery.length < MIN_SEARCH_LENGTH) {
-                setResults([]);
-                setTokenWarning(null);
-                setIsSearching(false);
-                return;
-            }
-
-            setIsSearching(true);
-            try {
-                const searchResult =
-                    await textSearchService.findSimilarNotesFromText(searchQuery);
-                if (searchId !== latestSearchRef.current) return;
-
-                if (searchResult.isOverLimit) {
-                    setTokenWarning(
-                        `Text truncated: ${searchResult.tokenCount}→${searchResult.maxTokens} tokens`
-                    );
-                } else {
-                    setTokenWarning(null);
-                }
-                setResults(searchResult.similarNotes);
-                setSelectedIndex(0);
-                setSearchedQuery(searchQuery);
-                failureNoticeShownRef.current = false;
-            } catch (error) {
-                console.error("Search error:", error);
-                if (searchId !== latestSearchRef.current) return;
-                setResults([]);
-                // A failed search found nothing out about this query, so it
-                // must not read as "No similar notes found": leave
-                // searchedQuery unset for it and say the search failed.
-                setSearchedQuery(null);
-                if (!failureNoticeShownRef.current) {
-                    failureNoticeShownRef.current = true;
-                    new Notice(searchFailureNoticeText(error));
-                }
-            } finally {
-                if (searchId === latestSearchRef.current) {
-                    setIsSearching(false);
-                }
-            }
-        },
-        [textSearchService]
-    );
-
-    useEffect(() => {
-        if (debounceRef.current) window.clearTimeout(debounceRef.current);
-        debounceRef.current = window.setTimeout(() => void performSearch(query), DEBOUNCE_MS);
-        return () => {
-            if (debounceRef.current) window.clearTimeout(debounceRef.current);
-        };
-    }, [query, performSearch]);
-
-    return { query, setQuery, results, selectedIndex, setSelectedIndex, isSearching, searchedQuery, tokenWarning };
-}
-
 interface ResultRow {
     note: SimilarNote;
     /** Null when the note no longer exists as a file. */
@@ -317,7 +233,7 @@ const SemanticSearchContent: React.FC<SemanticSearchContentProps> = ({
     onDismiss,
 }) => {
     const { query, setQuery, results, selectedIndex, setSelectedIndex, isSearching, searchedQuery, tokenWarning } =
-        useSemanticSearch(textSearchService);
+        useSemanticSearch(app, textSearchService);
     const inputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
@@ -331,6 +247,10 @@ const SemanticSearchContent: React.FC<SemanticSearchContentProps> = ({
 
     const handleKeyDown = useCallback(
         (e: React.KeyboardEvent) => {
+            // Keys that belong to an input method: Enter commits the text being
+            // composed (Japanese, Chinese), the arrows pick a candidate. WebKit
+            // ends the composition before the keydown, which leaves only 229.
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
             handleSemanticSearchKey(e, {
                 resultCount: results.length,
                 moveSelection: (delta) =>

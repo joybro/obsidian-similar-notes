@@ -19,6 +19,9 @@ export class FakeVault {
     getFileByPath(path: string): TFile | null {
         return this.files.get(path) ?? null;
     }
+    getAbstractFileByPath(path: string): TFile | null {
+        return this.getFileByPath(path);
+    }
     on(event: string, listener: Listener): object {
         const ref = {};
         this.listeners.set(ref, [event, listener]);

@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+-   **Typing Japanese or Chinese in semantic search no longer opens a note**: the Enter that confirms the text you are composing also opened the highlighted result and closed the search, and the arrow keys moved the highlight while you were choosing a candidate. These keys now only go to the input method; press Enter once more to open the result.
+
+-   **Semantic search results keep up with deleted and renamed notes**: when a note in the results was deleted or renamed while the search was open, its row stayed as it was and opening it created an empty note with the old name. The row now goes away or shows the new name.
+
 -   **The "linked" tag follows your links in every pane**: with notes side by side, when you typed a link and moved to the other pane, the row of the linked note in the first pane kept its Link button until you went back, and pressing it added the same link again. A link removed there kept its "linked" tag. The tag now follows in every pane as soon as the note is saved, and in the open note it no longer waits until the note has been indexed again.
 
 -   **The panel in the other pane keeps up too**: with notes side by side, the panel of the pane you were not in kept the row of a note you had deleted, and clicking it created an empty note with that name; a renamed note kept its old name there. When you opened the note you were in in the other pane as well, that pane's panel kept the list of the note it had shown before. The panels in all panes now follow renames and deletions, and a pane that gets another note no longer keeps the old note's list.

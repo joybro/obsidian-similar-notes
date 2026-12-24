@@ -34,7 +34,7 @@ describe("SemanticSearchModal onDismissed", () => {
 
     const openModal = (onDismissed: () => void) => {
         const modal = new SemanticSearchModal(
-            {} as App,
+            { vault: { on: () => ({}), offref: () => {} } } as unknown as App,
             { search: vi.fn() } as unknown as TextSearchService,
             "title",
             { onDismissed }
@@ -76,7 +76,7 @@ describe("SemanticSearchModal empty state", () => {
             isOverLimit: false,
         }));
         const modal = new SemanticSearchModal(
-            { vault: { getAbstractFileByPath: () => null } } as unknown as App,
+            { vault: { getAbstractFileByPath: (p: string) => new TFile(p), on: () => ({}), offref: () => {} }, metadataCache: { getFileCache: () => null } } as unknown as App,
             { findSimilarNotesFromText } as unknown as TextSearchService,
             "title"
         );
@@ -112,7 +112,7 @@ describe("SemanticSearchModal empty state", () => {
             throw new Error("provider unavailable");
         });
         const modal = new SemanticSearchModal(
-            { vault: { getAbstractFileByPath: () => null } } as unknown as App,
+            { vault: { getAbstractFileByPath: (p: string) => new TFile(p), on: () => ({}), offref: () => {} }, metadataCache: { getFileCache: () => null } } as unknown as App,
             { findSimilarNotesFromText } as unknown as TextSearchService,
             "title"
         );
@@ -144,7 +144,7 @@ describe("SemanticSearchModal empty state", () => {
             throw new Error("Failed to generate embedding: 401. unauthorized");
         });
         const modal = new SemanticSearchModal(
-            { vault: { getAbstractFileByPath: () => null } } as unknown as App,
+            { vault: { getAbstractFileByPath: (p: string) => new TFile(p), on: () => ({}), offref: () => {} }, metadataCache: { getFileCache: () => null } } as unknown as App,
             { findSimilarNotesFromText } as unknown as TextSearchService,
             "title"
         );
@@ -174,7 +174,7 @@ describe("SemanticSearchModal empty state", () => {
             return { similarNotes: [], tokenCount: 0, maxTokens: 0, isOverLimit: false };
         });
         const service = { findSimilarNotesFromText } as unknown as TextSearchService;
-        const app = { vault: { getAbstractFileByPath: () => null } } as unknown as App;
+        const app = { vault: { getAbstractFileByPath: (p: string) => new TFile(p), on: () => ({}), offref: () => {} }, metadataCache: { getFileCache: () => null } } as unknown as App;
         const open = () => {
             const modal = new SemanticSearchModal(app, service, "title");
             withObsidianHelpers(modal.modalEl);
@@ -235,7 +235,8 @@ describe("SemanticSearchModal keyboard open", () => {
     const openWithResults = () => {
         const openLinkText = vi.fn(async () => undefined);
         const app = {
-            vault: { getAbstractFileByPath: () => null },
+            vault: { getAbstractFileByPath: (p: string) => new TFile(p), on: () => ({}), offref: () => {} },
+            metadataCache: { getFileCache: () => null },
             workspace: { openLinkText },
         } as unknown as App;
         const findSimilarNotesFromText = vi.fn(async () => ({
@@ -297,7 +298,7 @@ describe("SemanticSearchModal title property (title-property spec §4)", () => {
     const rowTitles = async (titleProperty?: string) => {
         vi.useFakeTimers();
         const app = {
-            vault: { getAbstractFileByPath: (p: string) => new TFile(p) },
+            vault: { getAbstractFileByPath: (p: string) => new TFile(p), on: () => ({}), offref: () => {} },
             metadataCache: {
                 getFileCache: (f: TFile) =>
                     f.path === "202412150931.md"
@@ -359,7 +360,7 @@ describe("SemanticSearchModal Smart display mode (title-property spec §3)", () 
         // Obsidian returns the same TFile for a path every time.
         const files = new Map(paths.map((p) => [p, new TFile(p)]));
         const app = {
-            vault: { getAbstractFileByPath: (p: string) => files.get(p) ?? null },
+            vault: { getAbstractFileByPath: (p: string) => files.get(p) ?? null, on: () => ({}), offref: () => {} },
             metadataCache: {
                 getFileCache: (f: TFile) => ({ frontmatter: { title: titles[f.path] } }),
             },

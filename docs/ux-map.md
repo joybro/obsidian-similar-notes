@@ -84,6 +84,8 @@ Obsidian CLI (`CLAUDE.md` § Manual Verification), and each pair is marked
   - creating the note fails (the file system refuses the name, e.g. too long): Notice "Similar Notes: could not create <file name>: <error message>", and the modal stays open with the query so it can be shortened or changed
   - empty-no-results shows only after the search for the current query has finished; while a newer query waits for its search, the previous results (or nothing) stay
   - results always belong to the query in the box: an earlier query's search that answers after a newer query was searched, or after the query was cut below the minimum length, is dropped (no results, notice or empty line from it)
+  - results follow the vault while they are on screen: a deleted note's row goes away and a renamed note shows and opens under its new name; a note the index still has under an old path is not shown. Opening a path no note has any more would make Obsidian create an empty note there
+  - keys pressed while an input method is composing (Japanese, Chinese, Korean) belong to it: Enter commits the text and opens nothing, the arrows pick a candidate
   - → search-modal (back): Esc
   - → sidebar (back): Esc when opened from the sidebar button; focus returns to that button
 

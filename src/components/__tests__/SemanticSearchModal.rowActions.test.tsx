@@ -4,6 +4,7 @@ import { TFile, type App } from "obsidian";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { SimilarNote } from "@/domain/model/SimilarNote";
 import type { TextSearchService } from "@/domain/service/TextSearchService";
+import { FakeVault } from "@/application/__tests__/fixtures/fakeVault";
 import { SemanticSearchModal } from "../SemanticSearchModal";
 
 const withObsidianHelpers = (el: HTMLElement) =>
@@ -21,12 +22,13 @@ const baseName = (path: string) => path.split("/").pop()!.replace(/\.md$/, "");
 
 /** An app that remembers which notes were opened and what was typed into the editor. */
 function fakeApp() {
-    const files = new Map(PATHS.map((p) => [p, new TFile(p)]));
+    const vault = new FakeVault();
+    for (const path of PATHS) vault.add(path);
     const opened: { path: string; newTab: boolean }[] = [];
     const editor = { text: "", replaceSelection: (s: string) => (editor.text += s) };
     const view = { editor, file: new TFile("draft.md"), getMode: () => "source" };
     const app = {
-        vault: { getAbstractFileByPath: (p: string) => files.get(p) ?? null },
+        vault,
         metadataCache: {
             getFileCache: () => ({}),
             fileToLinktext: (f: TFile) => baseName(f.path),
@@ -38,11 +40,11 @@ function fakeApp() {
             },
         },
     } as unknown as App;
-    return { app, opened, editor };
+    return { app, vault, opened, editor };
 }
 
 async function searchedModal() {
-    const { app, opened, editor } = fakeApp();
+    const { app, vault, opened, editor } = fakeApp();
     const service = {
         findSimilarNotesFromText: async () => ({
             similarNotes: PATHS.map((p, i) => new SimilarNote(baseName(p), p, 0.9 - i / 10, "body", "q")),
@@ -76,9 +78,13 @@ async function searchedModal() {
     const rows = () => Array.from(modal.modalEl.querySelectorAll<HTMLElement>(".suggestion-item"));
     const titleOf = (el: Element) => el.querySelector(".suggestion-title")!.textContent;
     return {
+        vault,
         opened,
         editor,
         search,
+        change: (run: () => void) => act(run),
+        titles: () => rows().map(titleOf),
+        line: () => modal.modalEl.querySelector(".prompt-empty-state")?.textContent ?? null,
         isClosed: () => closed,
         /** The row that shows this title, found the way a user finds it. */
         row: (title: string) => rows().find((el) => titleOf(el) === title)!,
@@ -166,5 +172,86 @@ describe("SemanticSearchModal: the row acted on is the note that opens", () => {
         modal.press("ArrowDown");
         await modal.search("city on a hill");
         expect(modal.highlighted()).toEqual(["Alpha"]);
+    });
+
+    test.each([
+        ["composing", { isComposing: true }],
+        ["ending a composition in WebKit", { keyCode: 229 }],
+    ])("keys of an input method %s are left to it", async (_name, event) => {
+        const modal = await searchedModal();
+        modal.press("ArrowDown", event);
+        expect(modal.highlighted()).toEqual(["Alpha"]);
+        modal.press("Enter", event);
+        modal.press("Enter", { ...event, shiftKey: true });
+        modal.press("Escape", event);
+        expect(modal.opened).toEqual([]);
+        expect(modal.isClosed()).toBe(false);
+        modal.press("Enter");
+        expect(modal.opened).toEqual([{ path: "work/Alpha.md", newTab: false }]);
+    });
+
+    test("a deleted note leaves the results, and the highlight stays on its note", async () => {
+        const modal = await searchedModal();
+        modal.press("ArrowDown");
+        modal.change(() => modal.vault.remove("work/Alpha.md"));
+        expect(modal.titles()).toEqual(["Beta", "Gamma"]);
+        expect(modal.highlighted()).toEqual(["Beta"]);
+        modal.change(() => modal.vault.remove("work/Beta.md"));
+        expect(modal.highlighted()).toEqual(["Gamma"]);
+        modal.press("Enter");
+        expect(modal.opened).toEqual([{ path: "home/Gamma.md", newTab: false }]);
+    });
+
+    test("deleting below the highlight keeps it, deleting the highlighted last row moves it up", async () => {
+        const modal = await searchedModal();
+        modal.change(() => modal.vault.remove("work/Beta.md"));
+        expect(modal.highlighted()).toEqual(["Alpha"]);
+        modal.press("ArrowDown");
+        modal.change(() => modal.vault.remove("home/Gamma.md"));
+        expect(modal.highlighted()).toEqual(["Alpha"]);
+        modal.change(() => modal.vault.remove("work/Alpha.md"));
+        expect(modal.titles()).toEqual([]);
+        expect(modal.line()).toBe("No similar notes found");
+        // The next search starts on its first row.
+        modal.change(() => modal.vault.add("work/Beta.md"));
+        await modal.search("city again");
+        expect(modal.highlighted()).toEqual(["Beta"]);
+    });
+
+    test("a renamed note shows its new name and opens under it", async () => {
+        const modal = await searchedModal();
+        modal.change(() => modal.vault.rename("work/Beta.md", "work/New name.md"));
+        expect(modal.titles()).toEqual(["Alpha", "New name", "Gamma"]);
+        act(() => {
+            fireEvent.click(modal.row("New name"));
+        });
+        expect(modal.opened).toEqual([{ path: "work/New name.md", newTab: false }]);
+    });
+
+    test("a note the index still has under an old path is not a result", async () => {
+        const modal = await searchedModal();
+        modal.change(() => modal.vault.rename("work/Beta.md", "work/New name.md"));
+        await modal.search("city on a hill");
+        expect(modal.titles()).toEqual(["Alpha", "Gamma"]);
+    });
+
+    test("deleting the highlighted note highlights the one that takes its place", async () => {
+        const modal = await searchedModal();
+        modal.press("ArrowDown");
+        modal.change(() => modal.vault.remove("work/Beta.md"));
+        expect(modal.highlighted()).toEqual(["Gamma"]);
+    });
+
+    test("changes to another note do nothing, and closing stops listening", async () => {
+        const modal = await searchedModal();
+        modal.press("ArrowDown");
+        modal.change(() => modal.vault.add("other.md"));
+        modal.change(() => modal.vault.rename("other.md", "other 2.md"));
+        modal.change(() => modal.vault.remove("other 2.md"));
+        expect(modal.titles()).toEqual(["Alpha", "Beta", "Gamma"]);
+        expect(modal.highlighted()).toEqual(["Beta"]);
+        expect(modal.vault.listenerCount).toBe(2);
+        modal.press("Escape");
+        expect(modal.vault.listenerCount).toBe(0);
     });
 });
