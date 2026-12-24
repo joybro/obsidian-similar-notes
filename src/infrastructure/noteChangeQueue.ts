@@ -5,7 +5,7 @@ import { filterMarkdownFiles } from "@/utils/folderExclusion";
 import { isNoConnectionError } from "@/utils/noConnection";
 import { isNoteExcluded } from "@/utils/noteExclusion";
 import log from "loglevel";
-import { Subject, type Observable } from "rxjs";
+import { Subject, type Observable, type Subscription } from "rxjs";
 import { TFile } from "obsidian";
 import type { EventRef, MetadataCache, TAbstractFile, Vault } from "obsidian";
 import { analyzeSyncNeeds, createSyncChanges, type SyncAnalysis } from "./noteSyncAnalysis";
@@ -46,6 +46,15 @@ export class NoteChangeQueue {
      * Pending modification timeouts for debouncing
      */
     private pendingModifications: Map<string, number> = new Map();
+
+    /**
+     * Indexed notes edited while a path pattern excluded them. Until the
+     * exclusion is applied their rows stay in the index, so when the pattern
+     * goes away without it (a rule typed and taken back), the edit must still
+     * reach the index.
+     */
+    private readonly editedWhileExcluded = new Set<string>();
+    private settingsSubscription?: Subscription;
 
     /**
      * Creates a new file change queue
@@ -113,6 +122,23 @@ export class NoteChangeQueue {
                 this.onRename(file, oldPath)
             )
         );
+        this.settingsSubscription = this.settingsService
+            .getNewSettingsObservable()
+            .subscribe((changed) => {
+                if (changed.excludeFolderPatterns) this.queueEditsNoLongerExcluded();
+            });
+    }
+
+    private queueEditsNoLongerExcluded(): void {
+        const paths = [...this.editedWhileExcluded];
+        this.editedWhileExcluded.clear();
+        for (const path of paths) {
+            const file = this.vault.getAbstractFileByPath(path);
+            // Not indexed any more: Apply rules adds it, as the settings say.
+            if (!(file instanceof TFile) || this.mTimeStore.getMTime(path) === undefined) continue;
+            // Queues the edit, or remembers it again while a pattern still excludes the note.
+            this.onModify(file);
+        }
     }
 
     /** Path-only exclusion check for live events (see isFileIncluded). */
@@ -133,7 +159,11 @@ export class NoteChangeQueue {
     }
 
     private onModify(file: TFile): void {
-        if (file.extension !== "md" || !this.isLiveEventIncluded(file)) return;
+        if (file.extension !== "md") return;
+        if (!this.isLiveEventIncluded(file)) {
+            this.editedWhileExcluded.add(file.path);
+            return;
+        }
         // Clear existing pending timeout for this file
         this.cancelPendingModification(file.path);
 
@@ -213,6 +243,8 @@ export class NoteChangeQueue {
         }
 
         this.eventRefs = [];
+        this.settingsSubscription?.unsubscribe();
+        this.settingsSubscription = undefined;
     }
 
     /**

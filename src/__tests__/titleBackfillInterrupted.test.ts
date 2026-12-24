@@ -1,4 +1,5 @@
 import "fake-indexeddb/auto";
+import { EMPTY } from "rxjs";
 import { expect, test, vi } from "vitest";
 import { OramaWorker } from "@/adapter/orama/OramaDatabase";
 import { NoteIndexingService } from "@/application/NoteIndexingService";
@@ -28,7 +29,7 @@ const vault = {
     offref: () => {},
 };
 const metadataCache = { getFileCache: () => null };
-const settingsService = { get: () => settings };
+const settingsService = { getNewSettingsObservable: () => EMPTY, get: () => settings };
 
 function repoOf(db: OramaWorker) {
     return {

@@ -2,6 +2,7 @@ import type { SettingsService } from "@/application/SettingsService";
 import type { ErroredNoteStore } from "@/infrastructure/ErroredNoteStore";
 import type { IndexedNoteMTimeStore } from "@/infrastructure/IndexedNoteMTimeStore";
 import type { MetadataCache, TFile, Vault } from "obsidian";
+import { Subject } from "rxjs";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { NoteChangeQueue } from "../noteChangeQueue";
 
@@ -52,6 +53,7 @@ describe("FileChangeQueue", () => {
     let mockErroredStore: ErroredNoteStore;
     let mockSettingsService: SettingsService;
     let fileChangeQueue: NoteChangeQueue;
+    let settingsChanges: Subject<Record<string, unknown>>;
 
     const testFile1 = createMockTFile("file1.md", 1000);
     const testFile2 = createMockTFile("file2.md", 2000);
@@ -97,7 +99,9 @@ describe("FileChangeQueue", () => {
             getFileCache: vi.fn().mockReturnValue(null),
         } as unknown as MetadataCache;
 
+        settingsChanges = new Subject();
         mockSettingsService = {
+            getNewSettingsObservable: () => settingsChanges,
             get: vi.fn().mockReturnValue({
                 excludeFolderPatterns: [],
                 excludeFrontmatterRules: [],
@@ -545,6 +549,73 @@ describe("FileChangeQueue", () => {
 
             expect(fileChangeQueue.getFileChangeCount()).toBe(0);
             expect(mockErroredStore.delete).not.toHaveBeenCalledWith("excluded/new.md");
+        });
+
+        describe("a note edited while a path pattern excludes it", () => {
+            const note = createMockTFile("folder/note.md", 5000);
+            const setPatterns = (patterns: string[]) => {
+                mockSettingsService.get = vi.fn().mockReturnValue({
+                    excludeFolderPatterns: patterns,
+                    indexingDelaySeconds: 0,
+                });
+                settingsChanges.next({ excludeFolderPatterns: patterns });
+                vi.runAllTimers();
+            };
+            const editWhileExcluded = (indexedMtime: number | undefined) => {
+                mockVault.getAbstractFileByPath = vi.fn().mockReturnValue(note);
+                mockMTimeStore.getMTime = vi.fn().mockReturnValue(indexedMtime);
+                setPatterns(["folder/"]);
+                modifyCallback(note);
+                vi.runAllTimers();
+            };
+
+            test("is queued once when the pattern goes away before it is applied", () => {
+                editWhileExcluded(1000);
+                expect(fileChangeQueue.getFileChangeCount()).toBe(0);
+
+                setPatterns([]);
+                expect(fileChangeQueue.pollFileChanges(10)).toEqual([
+                    { path: "folder/note.md", reason: "modified", mtime: 5000 },
+                ]);
+
+                setPatterns(["other/"]);
+                expect(fileChangeQueue.getFileChangeCount()).toBe(0);
+            });
+
+            test("waits while another pattern still excludes it", () => {
+                editWhileExcluded(1000);
+
+                setPatterns(["fold*/"]);
+                expect(fileChangeQueue.getFileChangeCount()).toBe(0);
+
+                setPatterns([]);
+                expect(fileChangeQueue.getFileChangeCount()).toBe(1);
+            });
+
+            test("is left to Apply rules when it is no longer in the index", () => {
+                editWhileExcluded(undefined);
+                setPatterns([]);
+                expect(fileChangeQueue.getFileChangeCount()).toBe(0);
+            });
+
+            test("is not queued by another setting or after cleanup", () => {
+                editWhileExcluded(1000);
+                mockSettingsService.get = vi.fn().mockReturnValue({ excludeFolderPatterns: [], indexingDelaySeconds: 0 });
+                settingsChanges.next({ indexingDelaySeconds: 0 });
+                vi.runAllTimers();
+                expect(fileChangeQueue.getFileChangeCount()).toBe(0);
+
+                fileChangeQueue.cleanup();
+                setPatterns([]);
+                expect(fileChangeQueue.getFileChangeCount()).toBe(0);
+            });
+
+            test("is forgotten when the note is gone", () => {
+                editWhileExcluded(1000);
+                mockVault.getAbstractFileByPath = vi.fn().mockReturnValue(null);
+                setPatterns([]);
+                expect(fileChangeQueue.getFileChangeCount()).toBe(0);
+            });
         });
 
         test("deleting a note drops its pending debounced edit", () => {

@@ -1,3 +1,4 @@
+import { EMPTY } from "rxjs";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { TFile } from "obsidian";
 import { Note } from "@/domain/model/Note";
@@ -76,7 +77,7 @@ async function makeWorld() {
         delete: async (path: string) => { errors.delete(path); },
     };
     const values = { excludeFolderPatterns: [] as string[], excludeFrontmatterRules: [], excludeRegexPatterns: [], includeFrontmatter: false, indexingDelaySeconds: 1 };
-    const settings = { get: () => values };
+    const settings = { getNewSettingsObservable: () => EMPTY, get: () => values };
     const cache = { getFileCache: () => null };
     const queue = new NoteChangeQueue(vault as never, cache as never, store as never, settings as never, errorStore as never);
     const repo = new ChunkRepository();

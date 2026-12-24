@@ -1,3 +1,4 @@
+import { EMPTY } from "rxjs";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { TFile } from "obsidian";
 import { NoteChangeQueue } from "@/infrastructure/noteChangeQueue";
@@ -15,7 +16,7 @@ function fixture(parallel = false) {
     let maxBusy = 0;
     let barrier: Promise<void> | undefined;
     let release = () => {};
-    const settings = { get: () => ({ excludeFolderPatterns: [], excludeFrontmatterRules: [], indexingDelaySeconds: 1 }) };
+    const settings = { getNewSettingsObservable: () => EMPTY, get: () => ({ excludeFolderPatterns: [], excludeFrontmatterRules: [], indexingDelaySeconds: 1 }) };
     const files = new Map<string, TFile>();
     const vault = {
         getMarkdownFiles: () => [],

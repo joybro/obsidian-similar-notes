@@ -86,6 +86,12 @@ rules; they only keep the existing path-pattern filter. An excluded note's
 modify event flows through the queue and resolves to a removal no-op at
 processing time.
 
+A modify event dropped by the path filter is not forgotten. While a pattern is
+only typed, the note's rows are still in the index; if the pattern is changed
+or removed before the exclusion is applied, the note is queued again when it is
+no longer excluded, so the index does not keep its old text. A note that was
+already removed from the index is not queued: Apply rules adds it back.
+
 The same processing-time check also applies the current **path patterns**
 (`excludeFolderPatterns`), with the same removal end-state. The event-time
 path filter alone is not enough: a change that was already queued (or waiting

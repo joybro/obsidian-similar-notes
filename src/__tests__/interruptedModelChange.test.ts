@@ -1,3 +1,4 @@
+import { EMPTY } from "rxjs";
 import { expect, test, vi } from "vitest";
 import { ModelLoadGate } from "@/application/ModelLoadGate";
 
@@ -91,7 +92,7 @@ async function startAfter(prepare: {
     if (prepare.erroredPath) {
         await errored.set(prepare.erroredPath, { error: "x", attempts: 3, mtime: 1 });
     }
-    const settingsService = { get: () => SETTINGS };
+    const settingsService = { getNewSettingsObservable: () => EMPTY, get: () => SETTINGS };
     const queue = new NoteChangeQueue(
         vault as never,
         { getFileCache: () => null } as never,
