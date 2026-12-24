@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-## [1.11.0] - 2026-12-22
+## [1.11.0] - 2026-12-26
 
 ### Added
 
@@ -15,6 +15,12 @@ All notable changes to this project will be documented in this file.
 -   **The built-in model runs on a newer Transformers.js**: the built-in embedding model now runs on Transformers.js 4.3.2 (was 3.8.1), which also clears the known security advisories in two of the plugin's dependencies (sharp is updated, tar is no longer used). Results should be the same as before. If the built-in model fails to load, or results look different from 1.10.0, please open an issue.
 
 ### Fixed
+
+-   **Link suggestions no longer send an excluded note's text to a cloud API**: with OpenAI or Gemini, what you wrote after `;;` in an excluded note was sent each time you paused, although the settings promise that an excluded note's text is never sent. Link suggestions now don't open in excluded notes while a cloud API is in use. With a local model they work as before.
+
+-   **Property rules match whatever the case of the property name**: a note with `Tags: noindex` or `Private: true` was not excluded by the rules `tags: noindex` and `private`, so it was indexed and, with a cloud API, sent. Such notes are now excluded. Those already in the index leave it when you press Apply rules or restart Obsidian.
+
+-   **Properties stay out of the index when they were just added**: with "Include frontmatter" off, a note indexed before Obsidian had read its latest properties, for example during a large sync, could be indexed with them. When its properties had just been removed, its first lines could be missing from the index instead.
 
 -   **The panel follows a new note you name before writing**: after the open note was renamed, the panel no longer updated while you wrote. A new note that you named first and then wrote in kept "Write a few lines and similar notes will appear here." until you opened it again. The panel now keeps up with the note after a rename.
 
