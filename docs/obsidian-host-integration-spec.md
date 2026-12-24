@@ -196,10 +196,10 @@ property, the Link button, the source chunk, path patterns and frontmatter
 rules.
 
 - Before, a pane beside the active one kept its old list for every one of
-  them until it was selected. In the active pane, a raised result count and
-  the source chunk waited until the note was opened again, and so did
-  exclusions, although the setting says excluded notes disappear "starting
-  right away".
+  them until it was selected. In the active pane, a raised sidebar count and
+  exclusions waited until the note was opened again, although the setting says
+  excluded notes disappear "starting right away". The source chunk did not
+  show even then, because the kept list was served again.
 - The result counts and the source chunk need more than the kept list holds,
   so the kept lists are dropped and the search runs again. Every other setting
   is applied to the kept list without a search: the exclusion fields are saved

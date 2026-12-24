@@ -4,7 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+-   **`；；` works like `;;`**: with a Japanese or Chinese input method on, the `;` key types a full-width `；`, and link suggestions opened only after you switched the input method off. The full-width form now opens them too.
+
 ### Fixed
+
+-   **Display and exclusion settings show in every open panel at once**: with notes side by side, the panel of the pane you were not in kept its old list after you changed the number of results, the minimum similarity, the display mode, the title property, the Link button or the excluded paths, until you went to that pane. In the note you were in, more sidebar results and newly excluded notes also waited until you opened the note again, and the source chunk could take longer still. All panels now follow as you change the setting.
 
 -   **Typing Japanese or Chinese in semantic search no longer opens a note**: the Enter that confirms the text you are composing also opened the highlighted result and closed the search, and the arrow keys moved the highlight while you were choosing a candidate. These keys now only go to the input method; press Enter once more to open the result.
 
