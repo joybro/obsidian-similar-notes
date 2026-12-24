@@ -17,4 +17,12 @@ export interface NoteRepository {
      * cache — no file content read.
      */
     getLinkedPaths(path: string): Promise<string[]>;
+
+    /**
+     * Calls back with a note's path and its link targets each time its links
+     * have been resolved. Returns the function that stops it.
+     */
+    onLinksResolved(
+        callback: (path: string, linkedPaths: string[]) => void
+    ): () => void;
 }

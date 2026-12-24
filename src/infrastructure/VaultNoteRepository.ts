@@ -28,7 +28,7 @@ export class VaultNoteRepository implements NoteRepository {
         const content = readContentWithoutFrontmatter
             ? await this.readContentWithoutFrontmatter(file)
             : await this.app.vault.cachedRead(file);
-        const links = this.extractLinks(file);
+        const links = this.linksOf(file.path);
         return new Note(file.path, file.basename, content, links);
     }
 
@@ -44,12 +44,19 @@ export class VaultNoteRepository implements NoteRepository {
     }
 
     async getLinkedPaths(path: string): Promise<string[]> {
-        const linkRecords = this.app.metadataCache.resolvedLinks[path];
-        return linkRecords ? Object.keys(linkRecords) : [];
+        return this.linksOf(path);
     }
 
-    private extractLinks(file: TFile): string[] {
-        const linkRecords = this.app.metadataCache.resolvedLinks[file.path];
+    onLinksResolved(
+        callback: (path: string, linkedPaths: string[]) => void
+    ): () => void {
+        const { metadataCache } = this.app;
+        const ref = metadataCache.on("resolve", ({ path }) => callback(path, this.linksOf(path)));
+        return () => metadataCache.offref(ref);
+    }
+
+    private linksOf(path: string): string[] {
+        const linkRecords = this.app.metadataCache.resolvedLinks[path];
         return linkRecords ? Object.keys(linkRecords) : [];
     }
 

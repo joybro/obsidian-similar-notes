@@ -11,7 +11,7 @@ import type { SettingsService } from "./SettingsService";
 import log from "loglevel";
 import { logRejection } from "@/utils/logRejection";
 import {
-    SimilarNoteCache, currentEntries, isCacheable, onNoteMovedOrDeleted, panelDisplaySettings,
+    SimilarNoteCache, currentEntries, isCacheable, linkRefresh, onNoteMovedOrDeleted, panelDisplaySettings,
     panelEmptyReason, queryNote, rowRefresh, toSimilarNoteEntries, type RowRefresh, type SimilarNotesWithStatus,
 } from "./similarNoteResults";
 
@@ -31,7 +31,7 @@ export class SimilarNoteCoordinator {
         sidebarResultCount: 10,   // Will be properly initialized in constructor
         bottomResultCount: 5,     // Will be properly initialized in constructor
     });
-    /** How to redo a list on the page after a rename or deletion: panes beside the active one get no view model. */
+    /** How to redo a list on the page after a rename, deletion or link change: panes beside the active one get no view model. */
     readonly rowChanges$ = new Subject<RowRefresh>();
     private cache = new SimilarNoteCache(); // file path -> results
     // Notes still waiting to be indexed (the status bar's "N to index").
@@ -187,22 +187,32 @@ export class SimilarNoteCoordinator {
 
     /**
      * Follow renames and deletions of the notes in the panel (title-property
-     * spec §5). Returns the function that stops listening.
+     * spec §5) and the links of the note it is for (obsidian-host-integration
+     * spec §6). Returns the function that stops listening.
      */
     watchVault(): () => void {
-        return onNoteMovedOrDeleted(this.vault, (path, oldPath, deleted) => {
-            this.cache.delete(oldPath);
-            const refresh = rowRefresh(path, deleted || this.isExcluded(path), this.titleOf);
+        const redo = (refresh: RowRefresh) => {
             this.updateShownRows(refresh);
             this.rowChanges$.next(refresh);
+        };
+        const stopFiles = onNoteMovedOrDeleted(this.vault, (path, oldPath, deleted) => {
+            this.cache.delete(oldPath);
+            redo(rowRefresh(path, deleted || this.isExcluded(path), this.titleOf));
         });
+        const stopLinks = this.noteRepository.onLinksResolved((path, linkedPaths) => {
+            const refresh = linkRefresh(path, linkedPaths);
+            const cached = this.cache.get(path);
+            if (cached) cached.notes = refresh(cached.notes, path);
+            redo(refresh);
+        });
+        return () => { stopFiles(); stopLinks(); };
     }
 
-    // The shown list after a note in it was renamed or deleted.
+    // The shown list after a note in it was renamed or deleted, or its own links changed.
     private updateShownRows(refresh: RowRefresh) {
         const view = this.noteBottomViewModel$.value;
         const shown = view.similarNoteEntries;
-        const rows = refresh(shown);
+        const rows = refresh(shown, view.currentFile?.path);
         if (!view.currentFile || rows === shown) return;
         if (rows.length < shown.length) {
             // The next best note takes the free place: search again once the
@@ -340,24 +350,13 @@ export class SimilarNoteCoordinator {
         }
 
         // Only the resolved links are needed — no file content read.
-        const linkedPaths = new Set(
-            await this.noteRepository.getLinkedPaths(file.path)
-        );
-        const updateLinks = (entries: SimilarNoteEntry[]) =>
-            entries.map((entry) => ({
-                ...entry,
-                isLinked: linkedPaths.has(entry.file.path),
-            }));
+        const relink = linkRefresh(file.path, await this.noteRepository.getLinkedPaths(file.path));
+        const updateLinks = (entries: SimilarNoteEntry[]) => relink(entries, file.path);
 
         const cached = this.cache.get(cacheKey);
         if (cached) {
             const updatedNotes = updateLinks(cached.notes);
-            this.cache.set(cacheKey, {
-                mtime: verifiedMtime ?? cached.mtime,
-                notes: updatedNotes,
-                status: cached.status,
-                partial: cached.partial,
-            });
+            this.cache.set(cacheKey, { ...cached, mtime: verifiedMtime ?? cached.mtime, notes: updatedNotes });
 
             const latestView = this.noteBottomViewModel$.value;
             if (latestView.currentFile?.path === file.path) {

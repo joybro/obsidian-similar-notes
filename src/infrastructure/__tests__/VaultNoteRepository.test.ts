@@ -51,6 +51,34 @@ describe("the note text without frontmatter", () => {
     });
 });
 
+describe("onLinksResolved", () => {
+    test("tells the links of each note Obsidian resolves, until stopped", () => {
+        const listeners = new Map<object, [string, (file: { path: string }) => void]>();
+        const resolvedLinks: Record<string, Record<string, number>> = { "a.md": { "b.md": 2, "c.md": 1 } };
+        const app = {
+            metadataCache: {
+                resolvedLinks,
+                on: (event: string, listener: (file: { path: string }) => void) => {
+                    const ref = {};
+                    listeners.set(ref, [event, listener]);
+                    return ref;
+                },
+                offref: (ref: object) => listeners.delete(ref),
+            },
+        } as unknown as App;
+        const resolve = (path: string) => listeners.forEach(([event, listener]) => {
+            if (event === "resolve") listener({ path });
+        });
+        const heard: Array<[string, string[]]> = [];
+        const stop = new VaultNoteRepository(app).onLinksResolved((path, linked) => heard.push([path, linked]));
+        resolve("a.md");
+        resolve("none.md");
+        expect(heard).toEqual([["a.md", ["b.md", "c.md"]], ["none.md", []]]);
+        stop();
+        expect(listeners.size).toBe(0);
+    });
+});
+
 describe("textAfterLine", () => {
     test("a line past the end leaves nothing", () => {
         expect(textAfterLine(`a${N}b`, 5)).toBe("");

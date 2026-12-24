@@ -154,6 +154,14 @@ note, and a renamed note kept its old name.
   follow renames and deletions the same way, without a search: the next note
   already found takes the free place. Before, the row of a deleted note stayed
   there and clicking it created an empty note with that name.
+- The "linked" tag follows the links of the note the list is for, in every
+  pane that shows it, without a search. The signal is Obsidian's `resolve`
+  event: it comes once the links of a saved note are known, also when a
+  property changed, when another device or plugin wrote the note, or when the
+  target of a link is made or renamed later. The kept list of the note is
+  updated too. Before, the tag waited until the note was indexed again, and a
+  pane beside the active one did not follow at all: its row kept the Link
+  button, and pressing it added the same link a second time.
 - A pane beside the active one does not keep the list of a note it has left.
   Obsidian sends no `file-open` when such a pane gets another note (only
   `layout-change`), nor when the active note is opened in another pane. On

@@ -46,7 +46,7 @@ interface NoteBottomViewProps {
     bottomViewModelSubject$: Observable<NoteBottomViewModel>;
     /**
      * Lower panels only: a pane beside the active one gets no view model of
-     * its own, but its rows must still follow renames and deletions.
+     * its own, but its rows must still follow renames, deletions and links.
      */
     rowChanges$?: Observable<RowRefresh>;
     viewType: ViewType;
@@ -186,9 +186,9 @@ const useNoteViewModel = (
     }, [bottomViewModelSubject$, leaf.file, viewType, noteSourceNote]);
 
     useEffect(() => {
-        const sub = rowChanges$?.subscribe((refresh) => setFoundNotes(refresh));
+        const sub = rowChanges$?.subscribe((refresh) => setFoundNotes((rows) => refresh(rows, sourceFile?.path)));
         return () => sub?.unsubscribe();
-    }, [rowChanges$]);
+    }, [rowChanges$, sourceFile]);
 
     return {
         similarNotes,

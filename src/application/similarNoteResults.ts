@@ -116,8 +116,20 @@ export function queryNote(rawNote: Note, excludeRegexPatterns: string[] | undefi
     );
 }
 
-/** Redoes a list for a renamed or deleted note; the same array when the list does not have it. */
-export type RowRefresh = (rows: SimilarNoteEntry[]) => SimilarNoteEntry[];
+/**
+ * Redoes the list of the note at `shownFor` after a change in the vault; the
+ * same array when the change does not touch it.
+ */
+export type RowRefresh = (rows: SimilarNoteEntry[], shownFor: string | undefined) => SimilarNoteEntry[];
+
+/** The "linked" tags of the note at `path`, whose links are now `linkedPaths`. */
+export function linkRefresh(path: string, linkedPaths: string[]): RowRefresh {
+    const linked = new Set(linkedPaths);
+    return (rows, shownFor) =>
+        shownFor === path && rows.some((row) => row.isLinked !== linked.has(row.file.path))
+            ? rows.map((row) => ({ ...row, isLinked: linked.has(row.file.path) }))
+            : rows;
+}
 
 /**
  * Only the row of the note the event is for. Renaming a folder sends one

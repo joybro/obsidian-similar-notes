@@ -12,6 +12,7 @@ const PATHS = ["open.md", "other.md", "alpha.md", "beta.md", "gamma.md"];
 
 function setup() {
     const excluded = new Set<string>();
+    let resolveLinks!: (path: string, linkedPaths: string[]) => void;
     const vault = new FakeVault();
     for (const path of PATHS) vault.add(path);
     // The index as the search reads it: the paths it knows, in result order.
@@ -30,6 +31,10 @@ function setup() {
     const noteRepository = {
         findByFile: async (file: TFile) => ({ path: file.path, title: file.basename, content: "text", links: [] }),
         getLinkedPaths: async () => [],
+        onLinksResolved: (callback: (path: string, linkedPaths: string[]) => void) => {
+            resolveLinks = callback;
+            return () => {};
+        },
     } as unknown as NoteRepository;
     const settings = {
         modelProvider: "builtin",
@@ -56,9 +61,15 @@ function setup() {
     coordinator.watchPendingIndexCount(pending$);
     const stop = coordinator.watchVault();
 
-    let view!: { rows: string[]; reason?: string };
+    let view!: { rows: string[]; linked: string[]; reason?: string };
+    let models = 0;
     coordinator.getNoteBottomViewModelObservable().subscribe((v) => {
-        view = { rows: v.similarNoteEntries.map((e) => `${e.title} <${e.file.path}>`), reason: v.emptyReason?.kind };
+        models++;
+        view = {
+            rows: v.similarNoteEntries.map((e) => `${e.title} <${e.file.path}>`),
+            linked: v.similarNoteEntries.filter((e) => e.isLinked).map((e) => e.file.path),
+            reason: v.emptyReason?.kind,
+        };
     });
     const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
     return {
@@ -69,6 +80,9 @@ function setup() {
         open: (path: string) => coordinator.onFileOpen(vault.files.get(path)!),
         rows: () => view.rows,
         reason: () => view.reason,
+        linked: () => view.linked,
+        models: () => models,
+        resolveLinks: (path: string, linkedPaths: string[]) => resolveLinks(path, linkedPaths),
         searches: () => searches,
         /** The indexing loop takes the queued change and the queue empties. */
         indexed: async (change: () => void) => {
@@ -192,5 +206,29 @@ describe("renaming the open note", () => {
         t.index.splice(0, 3, "gamma.md");
         await t.open("open.md");
         expect(t.rows()).toEqual([GAMMA]);
+    });
+});
+
+// The sidebar has only the view model to go by.
+describe("the view model follows the links of the open note", () => {
+    test("a link made or removed changes the tags without a search", async () => {
+        const t = setup();
+        await t.open("open.md");
+        t.resolveLinks("open.md", ["beta.md", "other.md"]);
+        expect(t.linked()).toEqual(["beta.md"]);
+        t.resolveLinks("open.md", ["alpha.md"]);
+        expect(t.linked()).toEqual(["alpha.md"]);
+        t.resolveLinks("other.md", []);
+        expect(t.linked()).toEqual(["alpha.md"]);
+        expect(t.searches()).toBe(1);
+    });
+
+    test("no new view model when no tag changes", async () => {
+        const t = setup();
+        await t.open("open.md");
+        t.resolveLinks("open.md", ["beta.md"]);
+        const before = t.models();
+        t.resolveLinks("open.md", ["beta.md", "other.md"]);
+        expect(t.models()).toBe(before);
     });
 });
