@@ -178,15 +178,12 @@ export default class MainPlugin extends Plugin {
     /** Pending index counts for the panel, and the model load gate. */
     private watchIndexAndModelLoad() {
         // noteIndexingService is now initialized
-        this.register(
-            (() => {
-                const sub = this.similarNoteCoordinator.watchPendingIndexCount(
-                    this.noteIndexingService.getNoteChangeCount$(),
-                    (path) => this.noteChangeQueue.getQueuedCountFor(path)
-                );
-                return () => sub.unsubscribe();
-            })()
+        const countSub = this.similarNoteCoordinator.watchPendingIndexCount(
+            this.noteIndexingService.getNoteChangeCount$(),
+            (path) => this.noteChangeQueue.getQueuedCountFor(path)
         );
+        this.register(() => countSub.unsubscribe());
+        this.register(this.similarNoteCoordinator.watchVault());
 
         this.modelLoadGate = new ModelLoadGate(this.similarNoteCoordinator).guarding(this.textSearchService);
         const progressSub = this.modelLoadGate.watch(this.modelService.getDownloadProgress$());

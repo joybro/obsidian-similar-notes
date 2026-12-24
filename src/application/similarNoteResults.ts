@@ -1,9 +1,20 @@
 import type { EmptyReason, SimilarNoteEntry } from "@/components/NoteBottomViewReact";
+import { Note } from "@/domain/model/Note";
 import type { SimilarNote } from "@/domain/model/SimilarNote";
 import type { SimilarNoteSearchStatus } from "@/domain/service/SimilarNoteFinder";
 import log from "loglevel";
 import type { TFile, Vault } from "obsidian";
+import { applyExclusionPatterns } from "@/utils/indexableText";
 import { serverFailureReason } from "./serverFailureReason";
+import type { SimilarNotesSettings } from "./SettingsService";
+
+export interface SimilarNotesWithStatus {
+    notes: SimilarNoteEntry[];
+    status: SimilarNoteSearchStatus;
+    /** What the embedding threw ("embedding-failed" only, never cached). */
+    error?: unknown;
+    partial: boolean;
+}
 
 export interface SimilarNoteCacheEntry {
     mtime: number;
@@ -61,6 +72,63 @@ export class SimilarNoteCache {
 }
 
 /**
+ * Whether a search result may be served again. Not a failed embedding
+ * (reopening the note should retry, as the panel tells the user) or an empty
+ * search while other notes are still being indexed (results fill in as
+ * indexing progresses). Nor a skipped search for an excluded note: the cache
+ * is bypassed while it stays excluded, and once included again it must search.
+ */
+export function isCacheable(
+    status: SimilarNoteSearchStatus,
+    resultCount: number,
+    pendingOthers: number
+): boolean {
+    return (
+        status !== "embedding-failed" &&
+        status !== "ad-hoc-disallowed" &&
+        !(resultCount === 0 && pendingOthers > 0)
+    );
+}
+
+/** The settings every panel view model carries. */
+export function panelDisplaySettings(settings: SimilarNotesSettings) {
+    return {
+        showLinkButton: settings.showLinkButton,
+        noteDisplayMode: settings.noteDisplayMode,
+        sidebarResultCount: settings.sidebarResultCount,
+        bottomResultCount: settings.bottomResultCount,
+    };
+}
+
+/**
+ * The open note as the search reads it. When it has no indexed chunks (not
+ * yet indexed, or excluded from the index), the finder embeds this content on
+ * the fly, and for a remote provider that means sending it to the API. Strip
+ * regex-excluded content first so the query side never embeds text the index
+ * side would have removed (frontmatter-exclusion spec §2.1).
+ */
+export function queryNote(rawNote: Note, excludeRegexPatterns: string[] | undefined): Note {
+    return new Note(
+        rawNote.path,
+        rawNote.title,
+        applyExclusionPatterns(rawNote.content ?? "", excludeRegexPatterns || []),
+        rawNote.links
+    );
+}
+
+/** Calls back with a renamed or deleted file's path and the path it had. Returns the function that stops it. */
+export function onNoteMovedOrDeleted(
+    vault: Vault,
+    callback: (path: string, oldPath: string) => void
+): () => void {
+    const refs = [
+        vault.on("rename", (file, oldPath) => callback(file.path, oldPath)),
+        vault.on("delete", (file) => callback(file.path, file.path)),
+    ];
+    return () => refs.forEach((ref) => vault.offref(ref));
+}
+
+/**
  * Turn the finder's results into panel rows. A result whose file is gone
  * from the vault (renamed or moved before the index caught up) is dropped.
  */
@@ -90,6 +158,22 @@ export function toSimilarNoteEntries(
         });
     }
     return entries;
+}
+
+/**
+ * Rows found earlier, as the vault is now: a renamed note or an edited title
+ * property shows its current title, a deleted note's row is gone.
+ */
+export function currentEntries(
+    vault: Vault,
+    entries: SimilarNoteEntry[],
+    titleOf: (file: TFile, fallback: string) => string
+): SimilarNoteEntry[] {
+    return entries.flatMap((entry) => {
+        // Obsidian keeps one TFile per note and changes its path on a rename.
+        const file = vault.getFileByPath(entry.file.path);
+        return file ? [{ ...entry, file, title: titleOf(file, file.basename) }] : [];
+    });
 }
 
 export function panelEmptyReason({

@@ -87,6 +87,7 @@ describe("unloading the plugin while its services are being built", () => {
             textSearchService: {},
             similarNoteCoordinator: {
                 watchPendingIndexCount: () => ({ unsubscribe: () => {} }),
+                watchVault: () => () => {},
                 setWaiting: () => {},
                 getNoteBottomViewModelObservable: () => of(),
                 onFileOpen: async () => {},

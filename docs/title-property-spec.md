@@ -54,7 +54,10 @@ export contract.
 
 - Changing the setting clears the panel's result cache and re-renders the
   current note.
-- Panel rows are resolved when a search result is built. Editing a result
-  note's title property shows up the next time that list is searched again
-  (the panel caches up to 20 lists by source note); the search modal resolves
-  on each search.
+- Panel rows are resolved each time a list is shown, also when it comes from
+  the panel's cache (up to 20 lists by source note). Editing a result note's
+  title property therefore shows up when the user comes back to the note that
+  lists it. A list already on the page is not watched for property edits.
+- A renamed note's row shows the new title at once
+  (`docs/obsidian-host-integration-spec.md` §6).
+- The search modal resolves on each search.

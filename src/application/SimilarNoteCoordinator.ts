@@ -4,26 +4,16 @@ import type {
     SimilarNoteEntry,
 } from "@/components/NoteBottomViewReact";
 import type { NoteRepository } from "@/domain/repository/NoteRepository";
-import { Note } from "@/domain/model/Note";
-import type {
-    SimilarNoteFinder,
-    SimilarNoteSearchStatus,
-} from "@/domain/service/SimilarNoteFinder";
-import { applyExclusionPatterns } from "@/utils/indexableText";
+import type { SimilarNoteFinder } from "@/domain/service/SimilarNoteFinder";
 import type { TFile, Vault } from "obsidian";
 import { BehaviorSubject, type Observable } from "rxjs";
 import type { SettingsService } from "./SettingsService";
 import log from "loglevel";
 import { logRejection } from "@/utils/logRejection";
-import { SimilarNoteCache, toSimilarNoteEntries, panelEmptyReason } from "./similarNoteResults";
-
-interface SimilarNotesWithStatus {
-    notes: SimilarNoteEntry[];
-    status: SimilarNoteSearchStatus;
-    /** What the embedding threw ("embedding-failed" only, never cached). */
-    error?: unknown;
-    partial: boolean;
-}
+import {
+    SimilarNoteCache, currentEntries, isCacheable, onNoteMovedOrDeleted, panelDisplaySettings,
+    panelEmptyReason, queryNote, toSimilarNoteEntries, type SimilarNotesWithStatus,
+} from "./similarNoteResults";
 
 // While the panel shows "Indexing your vault", search again at most this
 // often as the queue drains. Each search may embed the open note on the fly
@@ -112,13 +102,7 @@ export class SimilarNoteCoordinator {
 
     // The display settings every view model carries.
     private displaySettings() {
-        const s = this.settingsService.get();
-        return {
-            showLinkButton: s.showLinkButton,
-            noteDisplayMode: s.noteDisplayMode,
-            sidebarResultCount: s.sidebarResultCount,
-            bottomResultCount: s.bottomResultCount,
-        };
+        return panelDisplaySettings(this.settingsService.get());
     }
 
     private publishDisplaySettings() {
@@ -196,6 +180,38 @@ export class SimilarNoteCoordinator {
                 // queued): search again now that the index is complete.
                 void this.emitNoteBottomViewModel(view.currentFile);
             }
+        });
+    }
+
+    /**
+     * Follow renames and deletions of the notes in the panel (title-property
+     * spec §5). Returns the function that stops listening.
+     */
+    watchVault(): () => void {
+        return onNoteMovedOrDeleted(this.vault, (path, oldPath) => {
+            this.cache.delete(oldPath);
+            this.updateShownRows(path);
+        });
+    }
+
+    // The shown list after a note in it was renamed or deleted.
+    private updateShownRows(changedPath: string) {
+        const view = this.noteBottomViewModel$.value;
+        const shown = view.similarNoteEntries;
+        if (!view.currentFile || !shown.some((entry) => entry.file.path === changedPath)) {
+            return;
+        }
+        const rows = this.withoutExcludedTargets(currentEntries(this.vault, shown, this.titleOf));
+        if (rows.length < shown.length) {
+            // The next best note takes the free place: search again once the
+            // index has caught up. Many deletions share that one search.
+            this.cache.delete(view.currentFile.path);
+            this.partialShownFor = view.currentFile.path;
+        }
+        this.noteBottomViewModel$.next({
+            ...view,
+            similarNoteEntries: rows,
+            emptyReason: rows.length > 0 ? undefined : { kind: "none" },
         });
     }
 
@@ -460,14 +476,18 @@ export class SimilarNoteCoordinator {
         // applied after caching (path pattern saved, frontmatter rule matched
         // on another note) does not invalidate it. Re-check exclusion on every
         // read instead (frontmatter-exclusion spec §2.1).
+        // Titles are resolved again for the same reason, and a list that lost
+        // a row to a deletion is searched again to fill its place.
         const cacheEntry = this.cache.get(file.path);
+        const cachedRows = currentEntries(this.vault, cacheEntry?.notes ?? [], this.titleOf);
         if (
             cacheEntry &&
             cacheEntry.mtime === file.stat.mtime &&
+            cachedRows.length === cacheEntry.notes.length &&
             allowAdHocEmbedding
         ) {
             return {
-                notes: this.withoutExcludedTargets(cacheEntry.notes),
+                notes: this.withoutExcludedTargets(cachedRows),
                 status: cacheEntry.status,
                 partial: cacheEntry.partial,
             };
@@ -477,20 +497,7 @@ export class SimilarNoteCoordinator {
             file,
             !settings.includeFrontmatter
         );
-        // When the note has no indexed chunks (not yet indexed, or excluded
-        // from the index), the finder embeds this content on the fly — for a
-        // remote provider that means sending it to the API. Strip
-        // regex-excluded content first so the query side never embeds text
-        // the index side would have removed (frontmatter-exclusion spec §2.1).
-        const note = new Note(
-            rawNote.path,
-            rawNote.title,
-            applyExclusionPatterns(
-                rawNote.content ?? "",
-                settings.excludeRegexPatterns || []
-            ),
-            rawNote.links
-        );
+        const note = queryNote(rawNote, settings.excludeRegexPatterns);
         const maxResultCount = Math.max(settings.sidebarResultCount, settings.bottomResultCount);
         // Judged before the search: a queue that empties while it runs
         // still leaves a list found on the incomplete index.
@@ -509,19 +516,7 @@ export class SimilarNoteCoordinator {
             this.titleOf
         );
 
-        // Don't cache a failed embedding (reopening the note should retry, as
-        // the panel tells the user) or an empty search while notes are still
-        // being indexed (results fill in as indexing progresses).
-        // Nor a skipped search for an excluded note: the cache is bypassed
-        // while it stays excluded, and once included again it must search.
-        const cacheable =
-            status !== "embedding-failed" &&
-            status !== "ad-hoc-disallowed" &&
-            !(
-                similarNoteEntries.length === 0 &&
-                this.pendingOtherThan(file.path) > 0
-            );
-        if (cacheable) {
+        if (isCacheable(status, similarNoteEntries.length, this.pendingOtherThan(file.path))) {
             this.cache.set(file.path, {
                 mtime: file.stat.mtime,
                 notes: similarNoteEntries,

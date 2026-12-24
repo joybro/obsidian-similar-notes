@@ -107,6 +107,7 @@ async function startPlugin(message: string, provider = "openai") {
     let loads = 0;
     let noteRetries = 0;
     let indexOpen = false;
+    let watchingVault = false;
     // Whether each opening of the index kept the stored rows.
     const keptStored: boolean[] = [];
     const held: unknown[] = [];
@@ -153,6 +154,10 @@ async function startPlugin(message: string, provider = "openai") {
         textSearchService,
         similarNoteCoordinator: {
             watchPendingIndexCount: () => ({ unsubscribe: () => {} }),
+            watchVault: () => {
+                watchingVault = true;
+                return () => void (watchingVault = false);
+            },
             setWaiting: (reason: unknown) => void held.push(reason),
             getNoteBottomViewModelObservable: () => NEVER,
         },
@@ -195,6 +200,7 @@ async function startPlugin(message: string, provider = "openai") {
     return {
         loads: () => loads,
         noteRetries: () => noteRetries,
+        watchingVault: () => watchingVault,
         keptStored,
         held,
         serverBack: () => (failure.message = null),
@@ -211,6 +217,13 @@ async function startPlugin(message: string, provider = "openai") {
 afterEach(async () => {
     for (const cleanup of host.cleanups.splice(0).reverse()) cleanup();
     await flush();
+});
+
+test("the panel follows vault changes until the plugin is turned off", async () => {
+    const plugin = await startPlugin(NO_SERVER);
+    expect(plugin.watchingVault()).toBe(true);
+    for (const cleanup of host.cleanups.splice(0).reverse()) cleanup();
+    expect(plugin.watchingVault()).toBe(false);
 });
 
 describe("after the plugin's first model load reached no server", () => {

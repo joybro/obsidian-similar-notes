@@ -133,6 +133,20 @@ element at all gets no bottom panel; the sidebar is unchanged.
 
 ## 6. The panel follows renames and deletions
 
+Users act on what the panel shows: they delete a duplicate or rename a note
+they found there. The lists used to be renewed only when the open note itself
+was edited, so the row of a deleted note stayed, also after coming back to the
+note, and a renamed note kept its old name.
+
+- When a note in the shown list is renamed or moved, its row shows the new
+  title, path and tooltip at once. No search runs: the order does not change.
+  Moved to an excluded place, the row goes away.
+- When a note in the shown list is deleted, its row goes away at once. When
+  the queue of notes to index has emptied, the panel searches once more, so
+  the next best note takes the free place. Deleting many notes runs that
+  search once.
+- A cached list is read against the vault as it is now: titles are resolved
+  again, and a list that lost a note to a deletion is searched again.
 - The open note is remembered as a file, not as a path. Obsidian sends no
   `file-open` when the open note is renamed, it only changes the path of the
   same `TFile`. Compared by path, every result found after the rename looked
@@ -153,6 +167,7 @@ element at all gets no bottom panel; the sidebar is unchanged.
   finding the backlinks in either place and following them across mode
   switches. By hand: open a note in the reading view and switch it between
   modes; the panel shows above "Linked mentions" in both.
-- Section 6: `src/application/__tests__/renamedOpenNote.test.ts`. By hand:
-  create a note, rename it while it is open, write a sentence and wait for
-  results.
+- Section 6: `src/application/__tests__/panelFollowsVault.test.ts` and
+  `renamedOpenNote.test.ts` beside it. By hand:
+  with a note open, rename and delete notes listed in its panel; then create
+  a note, rename it while it is open, write a sentence and wait for results.
