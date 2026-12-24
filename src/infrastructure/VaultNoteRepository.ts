@@ -39,16 +39,9 @@ export class VaultNoteRepository implements NoteRepository {
     }
 
     private async readContentWithoutFrontmatter(file: TFile): Promise<string> {
-        const raw = await this.app.vault.cachedRead(file);
-        const cache = this.app.metadataCache.getFileCache(file);
-
-        // Not parsed by the app yet: find the block in the text.
-        if (!cache) return splitFrontmatter(raw).body;
-        if (!cache.frontmatterPosition) return raw;
-
-        const { end } = cache.frontmatterPosition;
-        const lines = raw.split("\n");
-
-        return lines.slice(end.line + 1).join("\n");
+        // Not cut at the metadata cache's frontmatterPosition: the entry can be
+        // older than the text, and then properties went into the index or the
+        // first lines of the note were left out of it.
+        return splitFrontmatter(await this.app.vault.cachedRead(file)).body;
     }
 }

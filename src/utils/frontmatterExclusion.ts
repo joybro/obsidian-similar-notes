@@ -5,6 +5,7 @@
  *   `key`        — exclude when the property exists and is not false/null
  *   `key: value` — exclude when the property equals the value, or the list
  *                  contains it
+ * Property names match whatever their case, as Obsidian's own do.
  *
  * Matching runs against Obsidian's parsed frontmatter
  * (metadataCache.getFileCache().frontmatter), never raw YAML text, so YAML
@@ -45,13 +46,13 @@ function stripQuotes(value: string): string {
     return value;
 }
 
-/** Obsidian tags are case-insensitive and may carry a leading `#`. */
+/** Obsidian tags are trimmed, case-insensitive and may carry a leading `#`. */
 function isTagKey(key: string): boolean {
-    return key === "tag" || key === "tags";
+    return /^tags?$/i.test(key);
 }
 
 function normalizeTag(value: string): string {
-    return value.replace(/^#/, "").toLowerCase();
+    return value.trim().replace(/^#/, "").toLowerCase();
 }
 
 function valueMatches(
@@ -81,15 +82,17 @@ export function shouldExcludeByFrontmatter(
     for (const line of rules) {
         const rule = parseRule(line);
         if (!rule) continue;
-        if (!(rule.key in frontmatter)) continue;
-
-        const fmValue = frontmatter[rule.key];
-        if (rule.value === undefined) {
-            // Bare key: present and not explicitly opted out.
-            if (fmValue !== false && fmValue !== null) return true;
-        } else if (valueMatches(fmValue, rule.value, isTagKey(rule.key))) {
-            return true;
-        }
+        const key = rule.key.toLowerCase();
+        const matches = Object.entries(frontmatter).some(
+            ([name, value]) => name.toLowerCase() === key && propertyMatches(value, rule)
+        );
+        if (matches) return true;
     }
     return false;
+}
+
+function propertyMatches(fmValue: unknown, rule: FrontmatterRule): boolean {
+    // Bare key: present and not explicitly opted out.
+    if (rule.value === undefined) return fmValue !== false && fmValue !== null;
+    return valueMatches(fmValue, rule.value, isTagKey(rule.key));
 }

@@ -2,7 +2,13 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 
 const notices = vi.hoisted(() => [] as string[]);
 
+const frontmatterParts = await vi.hoisted(async () => {
+    const { getFrontMatterInfo, parseYaml } = await import("@/__mocks__/obsidian");
+    return { getFrontMatterInfo, parseYaml };
+});
+
 vi.mock("obsidian", () => ({
+    ...frontmatterParts,
     Notice: class {
         constructor(message: string) {
             notices.push(message);
@@ -57,14 +63,17 @@ function makeSuggest(opts: {
     trigger?: string;
     service?: unknown;
     app?: unknown;
+    settings?: object;
+    isExcluded?: (path: string) => boolean;
 } = {}) {
     const settingsService = {
-        get: () => ({ semanticLinkTrigger: opts.trigger ?? ";;" }),
+        get: () => ({ semanticLinkTrigger: opts.trigger ?? ";;", modelProvider: "builtin", ...opts.settings }),
     };
     return new SemanticLinkSuggest(
         (opts.app ?? {}) as never,
         (opts.service ?? {}) as never,
-        settingsService as never
+        settingsService as never,
+        opts.isExcluded ?? (() => false)
     );
 }
 
@@ -91,6 +100,46 @@ describe("SemanticLinkSuggest.onTrigger (spec item 1)", () => {
         expect(
             suggest.onTrigger({ line: 0, ch: 8 }, editor as never, null)
         ).toBeNull();
+    });
+});
+
+describe("in an excluded note (frontmatter-exclusion spec §2.1)", () => {
+    const PLAIN = "Work was hard;; then I told Kim";
+    const PRIVATE = `---\nprivate: true\n---\n${PLAIN}`;
+    const cursor = { line: 0, ch: PLAIN.length };
+    const editorOf = (text: string) => ({ getLine: () => PLAIN, getValue: () => text }) as never;
+    const fileAt = (path: string) => Object.assign(new TFile(), { path });
+
+    it.each<[string, string, string | null, string, string[] | undefined, boolean]>([
+        ["excluded by path or cached properties", "openai", "Diary/a.md", PLAIN, ["private"], false],
+        ["the same with Gemini", "gemini", "Diary/a.md", PLAIN, ["private"], false],
+        ["a property just typed, not in the cache yet", "openai", "a.md", PRIVATE, ["private"], false],
+        ["the same with no file known", "openai", null, PRIVATE, ["private"], false],
+        ["not excluded", "openai", "a.md", PLAIN, ["private"], true],
+        ["a property without a rule", "openai", "a.md", PRIVATE, [], true],
+        ["settings from before the rules existed", "openai", "a.md", PRIVATE, undefined, true],
+        ["a local model", "builtin", "Diary/a.md", PRIVATE, ["private"], true],
+        ["Ollama", "ollama", "Diary/a.md", PRIVATE, ["private"], true],
+    ])("%s", (_name, modelProvider, path, text, excludeFrontmatterRules, opens) => {
+        const suggest = makeSuggest({
+            settings: { modelProvider, excludeFrontmatterRules },
+            isExcluded: (p) => p.startsWith("Diary/"),
+        });
+        const info = suggest.onTrigger(cursor, editorOf(text), path === null ? null : fileAt(path));
+        expect(info !== null).toBe(opens);
+    });
+
+    it("drops a search still waiting when the note becomes excluded", async () => {
+        vi.useFakeTimers();
+        const service = { findSimilarNotesFromText: vi.fn(async () => ({ similarNotes: [] })) };
+        let excluded = false;
+        const suggest = makeSuggest({ service, settings: { modelProvider: "openai" }, isExcluded: () => excluded });
+        const info = suggest.onTrigger(cursor, editorOf(PLAIN), fileAt("a.md"));
+        void suggest.getSuggestions({ ...info, file: fileAt("a.md") } as never);
+        excluded = true;
+        expect(suggest.onTrigger(cursor, editorOf(PLAIN), fileAt("a.md"))).toBeNull();
+        await vi.advanceTimersByTimeAsync(DEBOUNCE_MS + 10);
+        expect(service.findSimilarNotesFromText).not.toHaveBeenCalled();
     });
 });
 
