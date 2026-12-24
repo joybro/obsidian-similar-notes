@@ -12,7 +12,7 @@ import { getGeminiSettingBuilders } from "./GeminiSettingsSection";
 import { applyModelChanges } from "./modelChangesApplier";
 import { buildCurrentModelDescription } from "./modelDescriptionBuilder";
 import { getOllamaSettingBuilders } from "./OllamaSettingsSection";
-import { isSavedKeyWithheld } from "./openaiKeyScope";
+import { isSavedKeyWithheld, withheldKeyDescription } from "./openaiKeyScope";
 import { getOpenAISettingBuilders } from "./OpenAISettingsSection";
 import type { SettingRow, SettingRowGroup } from "./settingDefinitions";
 import { UsageStatsSection } from "./UsageStatsSection";
@@ -364,7 +364,7 @@ export class ModelSettingsSection {
             getTempValues: () => ({
                 url: this.tempOpenaiUrl, apiKey: this.openaiKeyToUse(settings), model: this.tempOpenaiModel,
             }),
-            isKeyWithheld: () => this.isKeyWithheld(settings),
+            withheldKeyDesc: () => withheldKeyDescription(settings, this.tempOpenaiUrl, this.openaiKeyEdited),
         });
     }
 

@@ -34,9 +34,14 @@ given to one service must not reach another because only the URL was changed
 
 - When the URL points to another server than the saved one (scheme, host or
   port differs, or the address cannot be read) and nothing was typed in the key
-  field, the key field empties and its description says the saved key is not
-  sent to this server and that applying removes it. `Test` and `Apply Changes`
-  then send no key.
+  field, the key field empties. `Test` and `Apply Changes` then send no key. Its
+  description says: "Your saved key is for api.openai.com, so it is not sent to
+  this server. Apply Changes removes it. Enter a key if this server needs one."
+- The description names the server the key was saved for by host and port, never
+  its credentials, path or query (as in the confirmation dialog). An empty saved
+  URL is `api.openai.com`, and one that cannot be read is `another server`. When
+  only the scheme differs, the name includes it (`https://host`), since the host
+  alone would name both servers.
 - A key typed in this visit is used whatever the URL is, before or after it.
 - When the URL points to the saved server again, the saved key is back in the
   field. Another path on the same server keeps the key.

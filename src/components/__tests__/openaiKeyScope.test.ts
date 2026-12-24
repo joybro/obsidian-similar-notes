@@ -19,6 +19,9 @@ vi.mock("../LoadModelModal", () => ({
 const OPENAI = "https://api.openai.com/v1";
 const LOCAL = "http://192.168.0.9:1234/v1";
 
+const heldFor = (server: string) =>
+    `Your saved key is for ${server}, so it is not sent to this server. Apply Changes removes it. Enter a key if this server needs one.`;
+
 type Row = { id?: string; name?: string; render: (setting: unknown) => void };
 
 type Drawn = ReturnType<Awaited<ReturnType<typeof openTab>>["draw"]>;
@@ -108,7 +111,7 @@ describe("the saved OpenAI key stays with its server", () => {
         expect(rows.key.value).toBe("sk-saved");
         rows.url.type(LOCAL);
         expect(rows.key.value).toBe("");
-        expect(rows.key.desc).toContain("belongs to another server");
+        expect(rows.key.desc).toBe(heldFor("api.openai.com"));
         await rows.test.press();
         expect(sent).toEqual([[LOCAL, undefined]]);
     });
@@ -177,13 +180,40 @@ describe("the saved OpenAI key stays with its server", () => {
         draw().url.type(LOCAL);
         const again = draw();
         expect([again.url.value, again.key.value]).toEqual([LOCAL, ""]);
-        expect(again.key.desc).toContain("belongs to another server");
+        expect(again.key.desc).toBe(heldFor("api.openai.com"));
         again.key.type("sk-new");
         tab.hide();
         const reopened = draw();
         expect([reopened.url.value, reopened.key.value]).toEqual([OPENAI, "sk-saved"]);
         reopened.url.type(LOCAL);
         expect(reopened.key.value).toBe("");
+    });
+
+    it.each([
+        ["", LOCAL, "api.openai.com"],
+        ["http://192.168.0.9:1234/v1", OPENAI, "192.168.0.9:1234"],
+        ["https://me:secret@host.example:8443/v1?key=abc#frag", OPENAI, "host.example:8443"],
+        ["localhost:1234/v1", OPENAI, "another server"],
+        ["not an address", OPENAI, "another server"],
+        [OPENAI, "not an address", "api.openai.com"],
+        ["https://host.example/v1", "http://host.example/v1", "https://host.example"],
+    ])("saved for %s, set to %s: the field names %s", async (openaiUrl, url, server) => {
+        const { draw } = await openTab({ openaiUrl });
+        const rows = draw();
+        rows.url.type(url);
+        expect(rows.key.desc).toBe(heldFor(server));
+        expect(draw().key.desc).toBe(heldFor(server));
+    });
+
+    it("the named server follows the address while it is typed", async () => {
+        const rows = (await openTab()).draw();
+        rows.url.type("http://api.openai.com");
+        expect(rows.key.desc).toBe(heldFor("https://api.openai.com"));
+        rows.url.type("http://api.openai.com:1234");
+        expect(rows.key.desc).toBe(heldFor("api.openai.com"));
+        rows.key.type("sk-new");
+        rows.url.type(LOCAL);
+        expect(rows.key.desc).toContain("Your OpenAI API key");
     });
 
     it("says nothing about a saved key when there is none", async () => {

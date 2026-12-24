@@ -10,7 +10,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
--   **Your OpenAI key is not sent to another server**: with a saved key, changing only the Server URL (for example to a local server) and pressing Test or Apply Changes sent that key to the new server. The key field now empties when the URL points to another server, and says why. Enter a key there if the new server needs one; the saved key returns when you put the old address back.
+-   **Your OpenAI key is not sent to another server**: with a saved key, changing only the Server URL (for example to a local server) and pressing Test or Apply Changes sent that key to the new server. The key field now empties when the URL points to another server, and says which server the saved key is for. Enter a key there if the new server needs one; the saved key returns when you put the old address back.
 
 -   **"Copy environment info" leaves out secrets in the server address**: a user name, password or key written into the server URL (`https://me:password@host/v1?key=...`) was copied as it is into text meant for a public bug report. Only the address itself is copied now.
 

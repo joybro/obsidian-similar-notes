@@ -21,13 +21,11 @@ interface OpenAISettingsSectionProps {
     onRender: () => void;
     // Getter functions to get latest temp values (to avoid closure issues)
     getTempValues?: () => { url?: string; apiKey?: string; model?: string };
-    /** The saved key is held back: the URL points to another server. */
-    isKeyWithheld?: () => boolean;
+    /** Why the saved key is held back (the URL points to another server); null when it is not. */
+    withheldKeyDesc?: () => string | null;
 }
 
 const KEY_DESC = "Your OpenAI API key (required for OpenAI, optional for local servers)";
-const WITHHELD_KEY_DESC =
-    "Your saved key belongs to another server, so it is not sent to this one, and applying removes it. Enter a key if this server needs one.";
 
 export function getOpenAISettingBuilders(props: OpenAISettingsSectionProps): SettingRow[] {
     const {
@@ -98,7 +96,7 @@ export function getOpenAISettingBuilders(props: OpenAISettingsSectionProps): Set
 // Server URL and API key. The key row follows the URL as it is typed: a saved
 // key is held back from another server (openaiKeyScope).
 function openaiServerRows(
-    { settings, onOpenaiUrlChange, onOpenaiApiKeyChange, isKeyWithheld }: OpenAISettingsSectionProps,
+    { settings, onOpenaiUrlChange, onOpenaiApiKeyChange, withheldKeyDesc }: OpenAISettingsSectionProps,
     openaiUrl: string,
     openaiApiKey: string
 ): SettingRow[] {
@@ -123,9 +121,9 @@ function openaiServerRows(
         { name: "API key", render: (setting) => {
             setting
                 .setName("API key")
-                .setDesc(isKeyWithheld?.() ? WITHHELD_KEY_DESC : KEY_DESC)
+                .setDesc(withheldKeyDesc?.() ?? KEY_DESC)
                 .addText((text) => {
-                    let withheld = isKeyWithheld?.() ?? false;
+                    let withheld = Boolean(withheldKeyDesc?.());
                     text.setPlaceholder("sk-...")
                         .setValue(openaiApiKey)
                         .onChange((value) => {
@@ -137,11 +135,11 @@ function openaiServerRows(
                     // Make it a password field
                     text.inputEl.type = "password";
                     showKey = () => {
-                        const now = isKeyWithheld?.() ?? false;
-                        if (now === withheld) return;
-                        withheld = now;
-                        text.setValue(now ? "" : settings.openaiApiKey ?? "");
-                        setting.setDesc(now ? WITHHELD_KEY_DESC : KEY_DESC);
+                        const desc = withheldKeyDesc?.() ?? null;
+                        setting.setDesc(desc ?? KEY_DESC);
+                        if (Boolean(desc) === withheld) return;
+                        withheld = Boolean(desc);
+                        text.setValue(withheld ? "" : settings.openaiApiKey ?? "");
                     };
                 });
         } },

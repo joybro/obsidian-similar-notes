@@ -2,10 +2,10 @@ import type { SimilarNotesSettings } from "@/application/SettingsService";
 import { DEFAULT_OPENAI_URL } from "@/domain/service/missingApiKey";
 
 /** Null when the address names no http(s) server ("localhost:1234" reads as a scheme). */
-function originOf(url: string | undefined): string | null {
+function serverOf(url: string | undefined): URL | null {
     try {
-        const { protocol, origin } = new URL(url || DEFAULT_OPENAI_URL);
-        return /^https?:$/.test(protocol) ? origin : null;
+        const server = new URL(url || DEFAULT_OPENAI_URL);
+        return /^https?:$/.test(server.protocol) ? server : null;
     } catch {
         return null;
     }
@@ -24,6 +24,20 @@ export function isSavedKeyWithheld(
     keyEdited: boolean
 ): boolean {
     if (keyEdited || !saved.openaiApiKey || url === undefined || url === saved.openaiUrl) return false;
-    const origin = originOf(url);
-    return origin === null || origin !== originOf(saved.openaiUrl);
+    const origin = serverOf(url)?.origin;
+    return origin === undefined || origin !== serverOf(saved.openaiUrl)?.origin;
+}
+
+/**
+ * The key field's description while the saved key is withheld, else null. It names the
+ * server the key was saved for by host and port only: a login, path or query
+ * of the saved address stays out of the screen, as in the confirmation dialog.
+ */
+export function withheldKeyDescription(...[settings, url, keyEdited]: Parameters<typeof isSavedKeyWithheld>): string | null {
+    if (!isSavedKeyWithheld(settings, url, keyEdited)) return null;
+    const saved = serverOf(settings.openaiUrl);
+    let name = saved?.host ?? "another server";
+    // Same host and port over another scheme: the host alone would name both.
+    if (saved && saved.host === serverOf(url)?.host) name = saved.origin;
+    return `Your saved key is for ${name}, so it is not sent to this server. Apply Changes removes it. Enter a key if this server needs one.`;
 }
