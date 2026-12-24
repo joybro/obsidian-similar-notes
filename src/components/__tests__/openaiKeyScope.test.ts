@@ -138,6 +138,41 @@ describe("the saved OpenAI key stays with its server", () => {
         expect(sent).toEqual([[LOCAL, typed]]);
     });
 
+    it("a letter typed and taken back does not free the saved key", async () => {
+        const rows = (await openTab()).draw();
+        rows.key.type("sk-savedx");
+        rows.key.type("sk-saved");
+        rows.url.type(LOCAL);
+        expect(rows.key.value).toBe("");
+        expect(rows.key.desc).toBe(heldFor("api.openai.com"));
+        await rows.test.press();
+        expect(sent).toEqual([[LOCAL, undefined]]);
+    });
+
+    it("a letter typed and taken back at the other server leaves the saved key for its own", async () => {
+        const rows = (await openTab()).draw();
+        rows.url.type(LOCAL);
+        rows.key.type("x");
+        expect(rows.key.desc).toContain("Your OpenAI API key");
+        rows.key.type("");
+        expect(rows.key.desc).toBe(heldFor("api.openai.com"));
+        await rows.test.press();
+        rows.url.type(OPENAI);
+        expect(rows.key.value).toBe("sk-saved");
+        await rows.test.press();
+        expect(sent).toEqual([[LOCAL, undefined], [OPENAI, "sk-saved"]]);
+    });
+
+    it("a cleared key stays cleared at every address", async () => {
+        const rows = (await openTab()).draw();
+        rows.key.type("");
+        rows.url.type(LOCAL);
+        rows.url.type(OPENAI);
+        expect(rows.key.value).toBe("");
+        await rows.test.press();
+        expect(sent).toEqual([[OPENAI, undefined]]);
+    });
+
     it("a key typed for the new server stays while its address is still being typed", async () => {
         const rows = (await openTab()).draw();
         rows.url.type("http://192.168.0.9");

@@ -128,9 +128,11 @@ function openaiServerRows(
                         .setValue(openaiApiKey)
                         .onChange((value) => {
                             onOpenaiApiKeyChange(value);
-                            // From here on the field holds the user's own text.
-                            withheld = false;
-                            setting.setDesc(KEY_DESC);
+                            // The user's own text, unless it is back to empty
+                            // while the saved key is held back.
+                            const desc = withheldKeyDesc?.() ?? null;
+                            withheld = Boolean(desc);
+                            setting.setDesc(desc ?? KEY_DESC);
                         });
                     // Make it a password field
                     text.inputEl.type = "password";

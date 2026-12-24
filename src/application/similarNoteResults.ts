@@ -5,6 +5,7 @@ import type { NoteRepository } from "@/domain/repository/NoteRepository";
 import type { SimilarNoteSearchStatus } from "@/domain/service/SimilarNoteFinder";
 import log from "loglevel";
 import type { TFile, Vault } from "obsidian";
+import { isCloudProvider } from "@/utils/cloudProvider";
 import { isTextExcluded } from "@/utils/frontmatterText";
 import { applyExclusionPatterns } from "@/utils/indexableText";
 import { serverFailureReason } from "./serverFailureReason";
@@ -288,7 +289,7 @@ export async function mayEmbedOnOpen(
     isExcluded: (path: string) => boolean,
     notes: NoteRepository
 ): Promise<boolean> {
-    if (settings.modelProvider !== "openai" && settings.modelProvider !== "gemini") return true;
+    if (!isCloudProvider(settings.modelProvider)) return true;
     if (isExcluded(file.path)) return false;
     const rules = settings.excludeFrontmatterRules ?? [];
     if (rules.length === 0) return true;

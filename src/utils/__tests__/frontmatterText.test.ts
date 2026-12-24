@@ -4,8 +4,7 @@ import { isTextExcluded, splitFrontmatter } from "../frontmatterText";
 
 describe("splitFrontmatter", () => {
     // Recorded from a running Obsidian: the text its metadata cache leaves.
-    // The cache skips a byte order mark, which the text reading does not.
-    test.each(hostTable.rows.filter((row) => !row.text.startsWith("\uFEFF")).map((row) => [row.name, row] as const))(
+    test.each(hostTable.rows.map((row) => [row.name, row] as const))(
         "cuts what the app's own parser marks: %s",
         (_name, row) => {
             const { frontmatter, body } = splitFrontmatter(row.text);
@@ -22,6 +21,7 @@ describe("isTextExcluded", () => {
         ["a list value", "---\ntags:\n  - noindex\n---\nx", ["tags: noindex"], true],
         ["the word in the body only", "private: true\nx", ["private"], false],
         ["a byte order mark first", "\uFEFF---\nprivate: true\n---\nx", ["private"], true],
+        ["old Mac line ends", "---\rprivate: true\r---\rx", ["private"], true],
         ["Windows line ends", "---\r\nprivate: true\r\n---\r\nx", ["private"], true],
         ["broken YAML", "---\nprivate: [\n---\nx", ["private"], false],
         ["no rules", "---\nprivate: true\n---\nx", [], false],

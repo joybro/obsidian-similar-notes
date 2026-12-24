@@ -12,9 +12,15 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
--   **Your OpenAI key is not sent to another server**: with a saved key, changing only the Server URL (for example to a local server) and pressing Test or Apply Changes sent that key to the new server. The key field now empties when the URL points to another server, and says which server the saved key is for. Enter a key there if the new server needs one; the saved key returns when you put the old address back.
+-   **Link suggestions no longer send an excluded note's text to a cloud API**: with OpenAI or Gemini, what you wrote after `;;` in an excluded note was sent each time you paused, although the settings promise that an excluded note's text is never sent. Link suggestions now don't open in excluded notes while a cloud API is in use. With a local model they work as before.
 
--   **"Copy environment info" leaves out secrets in the server address**: a user name, password or key written into the server URL (`https://me:password@host/v1?key=...`) was copied as it is into text meant for a public bug report. Only the address itself is copied now.
+-   **Property rules match whatever the case of the property name**: a note with `Tags: noindex` or `Private: true` was not excluded by the rules `tags: noindex` and `private`, so it was indexed and, with a cloud API, sent. Such notes are now excluded. Those already in the index leave it when you press Apply rules or restart Obsidian.
+
+-   **Properties stay out of the index when they were just added**: with "Include frontmatter" off, a note indexed before Obsidian had read its latest properties, for example during a large sync, could be indexed with them. When its properties had just been removed, its first lines could be missing from the index instead.
+
+-   **Your OpenAI key is not sent to another server**: with a saved key, changing only the Server URL (for example to a local server) and pressing Test or Apply Changes sent that key to the new server. The key field now empties when the URL points to another server, and says which server the saved key is for. Enter a key there if the new server needs one; the saved key returns when you put the old address back. Typing a letter in the key field and deleting it does not change that.
+
+-   **"Copy environment info" leaves out secrets in the server address**: a user name, password or key written into the server URL (`https://me:password@host/v1?key=...`) was copied as it is into text meant for a public bug report. These are left out now, and so is any part of the path that may be a key or an account name (`https://gateway.example/…/v1`).
 
 -   **Every inserted link follows "Use [[Wikilinks]]"**: with that Obsidian setting off, the Link button wrote a Markdown link, but dragging a result into a note, picking a link suggestion (`;;`) and Alt+Enter in semantic search still wrote `[[Note]]`. All of them now write `[Note](Note.md)`. With wikilinks on, nothing changes.
 

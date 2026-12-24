@@ -348,8 +348,11 @@ export class ModelSettingsSection {
                 this.updateApplyButtonState(settings);
             },
             onOpenaiApiKeyChange: (value: string) => {
-                this.tempOpenaiApiKey = value;
-                this.openaiKeyEdited = true;
+                // Back to what the field shows untouched is not an edit: a
+                // letter typed and deleted must not free the saved key for
+                // another server.
+                this.openaiKeyEdited = value !== (isSavedKeyWithheld(settings, this.tempOpenaiUrl, false) ? "" : settings.openaiApiKey ?? "");
+                this.tempOpenaiApiKey = this.openaiKeyEdited ? value : settings.openaiApiKey;
                 this.updateApplyButtonState(settings);
             },
             onOpenaiModelChange: (value: string) => {

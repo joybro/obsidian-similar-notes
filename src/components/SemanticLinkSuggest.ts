@@ -19,7 +19,9 @@ import type { TextSearchService } from "@/domain/service/TextSearchService";
 import { triggerHoverLink } from "./hoverLinkPreview";
 import { isInsideFencedCode, parseTrigger } from "./semanticLinkTrigger";
 import { resolveNoteLink } from "./semanticSearchActions";
+import { isCloudProvider } from "@/utils/cloudProvider";
 import { searchFailureNoticeText } from "@/utils/errorHandling";
+import { isTextExcluded } from "@/utils/frontmatterText";
 
 // 1 char is the smallest meaningful semantic query (0 chars = no query to rank
 // against). The built-in `[[` opens at 0 chars because it does instant local
@@ -93,7 +95,8 @@ export class SemanticLinkSuggest
     constructor(
         app: App,
         private readonly textSearchService: TextSearchService,
-        private readonly settingsService: SettingsService
+        private readonly settingsService: SettingsService,
+        private readonly isExcluded: (path: string) => boolean
     ) {
         super(app);
         this.debouncedSearch = debounce(
@@ -113,7 +116,7 @@ export class SemanticLinkSuggest
     onTrigger(
         cursor: EditorPosition,
         editor: Editor,
-        _file: TFile | null
+        file: TFile | null
     ): EditorSuggestTriggerInfo | null {
         const trigger = this.settingsService.get().semanticLinkTrigger;
         const lineUpToCursor = editor.getLine(cursor.line).slice(0, cursor.ch);
@@ -121,7 +124,11 @@ export class SemanticLinkSuggest
         const match = parseTrigger(lineUpToCursor, trigger);
         // Code often holds the trigger itself (`for (;;)`), and a link put in
         // a code block is not a link: no popup and no search request there.
-        if (!match || isInsideFencedCode((line) => editor.getLine(line), cursor.line)) {
+        if (
+            !match ||
+            isInsideFencedCode((line) => editor.getLine(line), cursor.line) ||
+            this.mustStayOnDevice(file, editor)
+        ) {
             this.leaveTrigger();
             return null;
         }
@@ -144,6 +151,21 @@ export class SemanticLinkSuggest
         return new Promise((resolve) => {
             this.debouncedSearch(context, resolve);
         });
+    }
+
+    /**
+     * Whether the note is excluded and the search would send its words to a
+     * cloud provider: what follows the trigger is the rest of the note's own
+     * line (frontmatter-exclusion spec §2.1). The editor's text is checked as
+     * well as the metadata cache, which has not seen a property just typed.
+     */
+    private mustStayOnDevice(file: TFile | null, editor: Editor): boolean {
+        const settings = this.settingsService.get();
+        if (!isCloudProvider(settings.modelProvider)) return false;
+        if (file && this.isExcluded(file.path)) return true;
+        const rules = settings.excludeFrontmatterRules ?? [];
+        // Without rules the answer is no; do not read the note on every key.
+        return rules.length > 0 && isTextExcluded(editor.getValue(), rules);
     }
 
     /**

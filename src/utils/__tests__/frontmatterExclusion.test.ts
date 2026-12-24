@@ -134,3 +134,23 @@ describe("Rule list handling (frontmatter-exclusion spec §1)", () => {
         expect(shouldExcludeByFrontmatter({ noindex: true }, [])).toBe(false);
     });
 });
+
+describe("property names match whatever their case, as in Obsidian (frontmatter-exclusion spec §1)", () => {
+    it.each<[string, Record<string, unknown>, string, boolean]>([
+        ["a tag property", { Tags: "noindex" }, "tags: noindex", true],
+        ["a tag list", { TAGS: ["work", "NoIndex"] }, "tags: noindex", true],
+        ["a tag rule in capitals", { tags: ["#NoIndex"] }, "Tags: noindex", true],
+        ["a tag with a space around it", { tags: ["noindex "] }, "tags: noindex", true],
+        ["a bare key", { Private: true }, "private", true],
+        ["a bare key opted out", { Private: false }, "private", false],
+        ["a bare key left empty", { Private: null }, "private", false],
+        ["a key and value", { Status: "draft" }, "status: draft", true],
+        ["both spellings, one opted out", { private: false, Private: true }, "private", true],
+        ["another value: its case still counts", { Status: "Draft" }, "status: draft", false],
+        ["a name that only ends in tags", { hashtags: "NoIndex" }, "hashtags: noindex", false],
+        ["a longer name", { privately: true }, "private", false],
+        ["a name every object has", {}, "constructor", false],
+    ])("%s", (_name, frontmatter, rule, excluded) => {
+        expect(shouldExcludeByFrontmatter(frontmatter, [rule])).toBe(excluded);
+    });
+});

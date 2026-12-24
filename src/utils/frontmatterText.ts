@@ -9,17 +9,20 @@ export interface SplitNoteText {
 }
 
 /**
- * A note's frontmatter read from its text, for text the metadata cache does
- * not (yet) describe. The app marks a leading "---" block as frontmatter only
+ * A note's frontmatter read from its text. The metadata cache may have no entry
+ * for the text yet, or one made from an older text. The app marks a leading "---" block as frontmatter only
  * when its YAML parses to a mapping: a block with broken YAML, a list or a
  * bare value stays in the note. getFrontMatterInfo finds the block and
- * parseYaml is the app's own parser, so the answer follows the running app. (A
- * byte order mark before the block is the one known difference: the cache
- * skips it.)
+ * parseYaml is the app's own parser, so the answer follows the running app. The
+ * cache also skips a byte order mark before the block and counts a lone "\r"
+ * (old Mac line ends) as a line end, which getFrontMatterInfo does not: it is
+ * given the text without the one and with "\n" for the other, so the offsets
+ * stay those of the note.
  */
 export function splitFrontmatter(text: string): SplitNoteText {
     const none = { frontmatter: undefined, body: text };
-    const info = getFrontMatterInfo(text);
+    const start = text.startsWith("\uFEFF") ? 1 : 0;
+    const info = getFrontMatterInfo(text.slice(start).replace(/\r(?!\n)/g, "\n"));
     if (!info.exists) return none;
     let parsed: unknown;
     try {
@@ -29,7 +32,7 @@ export function splitFrontmatter(text: string): SplitNoteText {
     }
     const isMapping = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed);
     return isMapping
-        ? { frontmatter: parsed as Record<string, unknown>, body: text.slice(info.contentStart) }
+        ? { frontmatter: parsed as Record<string, unknown>, body: text.slice(start + info.contentStart) }
         : none;
 }
 
@@ -40,6 +43,6 @@ export function splitFrontmatter(text: string): SplitNoteText {
  * (frontmatter-exclusion spec §2).
  */
 export function isTextExcluded(text: string, rules: string[]): boolean {
-    const { frontmatter } = splitFrontmatter(text.replace(/^\uFEFF/, ""));
+    const { frontmatter } = splitFrontmatter(text);
     return shouldExcludeByFrontmatter(frontmatter, rules);
 }

@@ -3,22 +3,6 @@ import type { NoteRepository } from "@/domain/repository/NoteRepository";
 import { splitFrontmatter } from "@/utils/frontmatterText";
 import type { App, TFile } from "obsidian";
 
-/**
- * The text after line `line` (0-based), with line ends counted the way
- * Obsidian counts them for `frontmatterPosition`: `\r\n`, `\n` or a lone
- * `\r` each end one line. Splitting on `\n` alone counts fewer lines than
- * Obsidian when the frontmatter holds a lone `\r` (a file saved with old Mac
- * line ends), and the cut then lands past the end of the note: its whole
- * text was left out of the index.
- */
-export function textAfterLine(raw: string, line: number): string {
-    const lineEnd = /\r\n|\n|\r/g;
-    for (let i = 0; i <= line; i++) {
-        if (!lineEnd.exec(raw)) return "";
-    }
-    return raw.slice(lineEnd.lastIndex);
-}
-
 export class VaultNoteRepository implements NoteRepository {
     constructor(private readonly app: App) {}
 
@@ -62,13 +46,9 @@ export class VaultNoteRepository implements NoteRepository {
     }
 
     private async readContentWithoutFrontmatter(file: TFile): Promise<string> {
-        const raw = await this.app.vault.cachedRead(file);
-        const cache = this.app.metadataCache.getFileCache(file);
-
-        // Not parsed by the app yet: find the block in the text.
-        if (!cache) return splitFrontmatter(raw).body;
-        if (!cache.frontmatterPosition) return raw;
-
-        return textAfterLine(raw, cache.frontmatterPosition.end.line);
+        // Not cut at the metadata cache's frontmatterPosition: the entry can be
+        // older than the text, and then properties went into the index or the
+        // first lines of the note were left out of it.
+        return splitFrontmatter(await this.app.vault.cachedRead(file)).body;
     }
 }

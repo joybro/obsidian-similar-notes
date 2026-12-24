@@ -109,12 +109,26 @@ function getServerUrl(settings: SimilarNotesSettings): string | null {
     }
 }
 
+// Path parts that OpenAI-compatible servers and gateways share. Any other one
+// may be a key or an account id ("https://gateway.example/<token>/v1").
+const COMMON_PATH_PART =
+    /^(?:v\d+(?:alpha|beta)?\d*|api|openai|openai-compatible|compatible-mode|compat|embeddings?|inference|engines|proxy|llm)$/i;
+
+/** The path with every part that may identify the user replaced by "…". */
+function shareablePath(address: string): string {
+    const path = /^(\s*(?:https?:[\\/]*)?[^\\/]*)([\s\S]*)$/i.exec(address);
+    if (!path) return address;
+    return path[1] + path[2].replace(/[^\\/]+/g, (part) => (COMMON_PATH_PART.test(part.trim()) ? part : "…"));
+}
+
 /**
  * The address as it may appear in a public bug report: no user name, password,
- * query or fragment, since a key can sit in any of them. An address that needs
- * nothing removed stays as typed. An "@" that does not end a login the URL
- * parser found may belong to a password with a "/", "?" or "#" in it: where
- * such a password ends is a guess, so nothing of the address is shown.
+ * query or fragment, and no path part other than the usual ones, since a key
+ * can sit in any of them. "/v1" stays: whether it is there is what a report is
+ * often about. An address that needs nothing removed stays as typed. An "@"
+ * that does not end a login the URL parser found may belong to a password with
+ * a "/", "?" or "#" in it: where such a password ends is a guess, so nothing of
+ * the address is shown.
  */
 export function shareableUrl(url: string): string {
     let parsed: URL | null = null;
@@ -127,8 +141,8 @@ export function shareableUrl(url: string): string {
     const hasLogin = isHttp && Boolean(parsed?.username || parsed?.password);
     if (url.includes("@") && !hasLogin) return "(not shown: it may hold a password)";
     const withoutLogin = hasLogin ? url.replace(/^(\s*https?:[\\/]*)[^\\/?#]*@/i, "$1") : url;
-    const shown = withoutLogin.replace(/[?#][\s\S]*$/, "");
-    return shown === url ? url : `${shown} (login or query removed)`;
+    const shown = shareablePath(withoutLogin.replace(/[?#][\s\S]*$/, ""));
+    return shown === url ? url : `${shown} (login, query or part of the path removed)`;
 }
 
 export function collectEnvironmentInfo(

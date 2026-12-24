@@ -160,7 +160,7 @@ export default class MainPlugin extends Plugin {
 
         this.watchIndexAndModelLoad();
         this.statusBarView = this.createStatusBarView(services.isExcluded);
-        this.registerSidebarAndEditorParts();
+        this.registerSidebarAndEditorParts(services.isExcluded);
 
         // Complete initialization
         // If needsReindex is true, trigger a reindex to migrate from JSON to IndexedDB
@@ -212,7 +212,7 @@ export default class MainPlugin extends Plugin {
     }
 
     /** Sidebar view, commands, Page Preview source, link suggester, drop handler. */
-    private registerSidebarAndEditorParts() {
+    private registerSidebarAndEditorParts(isExcluded: (path: string) => boolean) {
         // Register sidebar view
         this.registerView(
             VIEW_TYPE_SIMILAR_NOTES_SIDEBAR,
@@ -241,7 +241,8 @@ export default class MainPlugin extends Plugin {
             new SemanticLinkSuggest(
                 this.app,
                 this.textSearchService,
-                this.settingsService
+                this.settingsService,
+                isExcluded
             )
         );
 

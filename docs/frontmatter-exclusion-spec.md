@@ -26,8 +26,13 @@ Matching details:
 - `[[Private]]` is a plain string in parsed frontmatter (Obsidian does not
   resolve links in frontmatter values), matched literally. Renaming the
   `Private` note does not update the rule.
-- For keys `tag` / `tags`, both sides are normalized: leading `#` stripped,
-  case-insensitive — mirroring Obsidian's tag semantics.
+- For keys `tag` / `tags`, both sides are normalized: trimmed, leading `#`
+  stripped, case-insensitive — mirroring Obsidian's tag semantics.
+- The property name matches whatever its case, for every key: Obsidian finds
+  tags in `Tags:` as well as in `tags:` (`parseFrontMatterTags`, 1.16.2). A rule
+  that missed `Private: true` would send a note its owner believes excluded.
+  Values other than tags keep their case. When a note has the name in two
+  spellings, one matching property is enough.
 - Rule values may be wrapped in single or double quotes (stripped), because
   vault frontmatter often quotes link values (`- "[[Private]]"`) and users
   will copy that form into the rule.
@@ -53,9 +58,13 @@ the frontmatter in the text that is about to be embedded
 `parseYaml`). Either match excludes the note. The text is read only when there
 are frontmatter rules.
 
-For a note without a cache entry, `VaultNoteRepository` also cuts the
-frontmatter it finds in the text, so properties stay out of the index unless
-"Include frontmatter" is on.
+`VaultNoteRepository` cuts the frontmatter it finds in the text, for every
+note, so properties stay out of the index unless "Include frontmatter" is on.
+It does not use the cache's `frontmatterPosition`: an entry older than the text
+let newly added properties into the index, and left the first lines of a note
+out of it when its properties had just been removed. `splitFrontmatter` follows
+the cache on a byte order mark and on lone `\r` line ends, where
+`getFrontMatterInfo` alone does not.
 
 Behavior at processing time, for any non-`deleted` change whose file is
 frontmatter-excluded: remove the note's chunks from the index and delete its
@@ -113,6 +122,12 @@ The exclusion behavior also has these consequences:
   before. An `openai` provider pointed at a local OpenAI-compatible server is
   still treated as cloud (the URL is not inspected). The "Path patterns"
   setting description states this, including "after you apply the rules".
+- With a cloud provider, link suggestions (`;;`) do not open in an excluded
+  note (`SemanticLinkSuggest`): the query is the rest of the note's own line, so
+  every pause while writing after a `;;` would send that text. The editor's text
+  is checked as well as the cached properties, so the rule holds from the moment
+  the property is typed. The semantic search window is not limited: its query is
+  what the user types there, not note text.
 - The results cache (`SimilarNoteCoordinator`, keyed on the source note's
   mtime and dropped when the index changes) does not decide exclusion. Every read and every refresh drops targets
   that are excluded *now* (path patterns or frontmatter rules), and an

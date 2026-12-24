@@ -146,13 +146,18 @@ describe("the server address in a bug report holds no secret", () => {
             ?.slice("- **Server URL**: ".length);
 
     test.each([
-        ["https://me:hunter2@host/v1?key=abc", "https://host/v1 (login or query removed)"],
-        ["https://hunter2@host:8443/v1", "https://host:8443/v1 (login or query removed)"],
-        ["https://me:hunter@2@host/v1", "https://host/v1 (login or query removed)"],
-        ["https://host/v1?key=hunter2", "https://host/v1 (login or query removed)"],
-        ["https://host/v1#hunter2", "https://host/v1 (login or query removed)"],
-        ["host:1234/v1?key=hunter2", "host:1234/v1 (login or query removed)"],
-        ["192.168.0.9:1234/v1#hunter2", "192.168.0.9:1234/v1 (login or query removed)"],
+        ["https://me:hunter2@host/v1?key=abc", "https://host/v1 (login, query or part of the path removed)"],
+        ["https://hunter2@host:8443/v1", "https://host:8443/v1 (login, query or part of the path removed)"],
+        ["https://me:hunter@2@host/v1", "https://host/v1 (login, query or part of the path removed)"],
+        ["https://host/v1?key=hunter2", "https://host/v1 (login, query or part of the path removed)"],
+        ["https://host/v1#hunter2", "https://host/v1 (login, query or part of the path removed)"],
+        ["host:1234/v1?key=hunter2", "host:1234/v1 (login, query or part of the path removed)"],
+        ["192.168.0.9:1234/v1#hunter2", "192.168.0.9:1234/v1 (login, query or part of the path removed)"],
+        ["https://gateway.test/sk-abc123/v1", "https://gateway.test/…/v1 (login, query or part of the path removed)"],
+        ["https://me:pw@gateway.test/v1/acct42/my-gw/openai/", "https://gateway.test/v1/…/…/openai/ (login, query or part of the path removed)"],
+        ["https://gateway.test/sk-v1", "https://gateway.test/… (login, query or part of the path removed)"],
+        ["host:1234/sk-abc123/v1", "host:1234/…/v1 (login, query or part of the path removed)"],
+        ["https://host/v1&key=hunter2", "https://host/… (login, query or part of the path removed)"],
     ])("%s", (url, shown) => {
         expect(line({ modelProvider: "openai", openaiUrl: url })).toBe(shown);
         expect(line({ modelProvider: "ollama", ollamaUrl: url })).toBe(shown);

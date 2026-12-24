@@ -1,6 +1,6 @@
 import type { App, TFile } from "obsidian";
 import { describe, expect, test } from "vitest";
-import { textAfterLine, VaultNoteRepository } from "../VaultNoteRepository";
+import { VaultNoteRepository } from "../VaultNoteRepository";
 
 const N = "\n";
 const R = "\r";
@@ -23,6 +23,8 @@ const SHAPES: Array<[string, string, number | null, string]> = [
     ["empty block (not frontmatter)", `---${N}---${N}body`, null, `---${N}---${N}body`],
     ["non-ASCII", `---${N}t: 가나${R}u: 다${N}---${N}본문`, 3, "본문"],
     ["no frontmatter", "body only", null, "body only"],
+    ["byte order mark first", `\uFEFF---${N}a: 1${N}---${N}body`, 2, "body"],
+    ["byte order mark, no frontmatter", "\uFEFFbody", null, "\uFEFFbody"],
 ];
 
 function repository(text: string, endLine: number | null): VaultNoteRepository {
@@ -42,6 +44,16 @@ describe("the note text without frontmatter", () => {
         const file = { path: "a.md", basename: "a" } as TFile;
         const note = await repository(text, endLine).findByFile(file, true);
         expect(note.content).toBe(expected);
+    });
+
+    // The entry Obsidian made from the text before the last write.
+    test.each<[string, string, number | null, string]>([
+        ["a block was added", `---${N}client: ACME${N}---${N}Green tea`, null, "Green tea"],
+        ["the block grew", `---${N}a: 1${N}client: ACME${N}phone: 1${N}---${N}Green tea`, 2, "Green tea"],
+        ["the block was removed", `one${N}two${N}three${N}four`, 2, `one${N}two${N}three${N}four`],
+    ])("is cut from the text itself when the cache is older: %s", async (_name, text, endLine, expected) => {
+        const file = { path: "a.md", basename: "a" } as TFile;
+        expect((await repository(text, endLine).findByFile(file, true)).content).toBe(expected);
     });
 
     test("with frontmatter included the text is read as it is", async () => {
@@ -76,11 +88,5 @@ describe("onLinksResolved", () => {
         expect(heard).toEqual([["a.md", ["b.md", "c.md"]], ["none.md", []]]);
         stop();
         expect(listeners.size).toBe(0);
-    });
-});
-
-describe("textAfterLine", () => {
-    test("a line past the end leaves nothing", () => {
-        expect(textAfterLine(`a${N}b`, 5)).toBe("");
     });
 });

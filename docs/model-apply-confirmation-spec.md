@@ -42,7 +42,10 @@ given to one service must not reach another because only the URL was changed
   URL is `api.openai.com`, and one that cannot be read is `another server`. When
   only the scheme differs, the name includes it (`https://host`), since the host
   alone would name both servers.
-- A key typed in this visit is used whatever the URL is, before or after it.
+- A key typed in this visit is used whatever the URL is, before or after it. A
+  field that is back to what it shows untouched counts as not typed in: a letter
+  added and deleted does not free the saved key for another server, and at the
+  other server an emptied field shows the description above again.
 - When the URL points to the saved server again, the saved key is back in the
   field. Another path on the same server keeps the key.
 - Applying saves what the field shows, so the old key is gone: going back to the
