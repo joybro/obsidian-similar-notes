@@ -467,6 +467,11 @@ export default class MainPlugin extends Plugin {
         return await this.noteChangeQueue.applyExclusionPatterns();
     }
 
+    // The exclusion fields are left: see NoteChangeQueue.settleTypedRules
+    settleTypedRules(): void {
+        this.noteChangeQueue?.settleTypedRules();
+    }
+
     // Preview how many files would be changed by current patterns
     previewExclusionApplication(): { removed: number; added: number } {
         return this.noteChangeQueue.previewExclusionApplication();

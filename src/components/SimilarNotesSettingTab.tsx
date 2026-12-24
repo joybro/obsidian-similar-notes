@@ -165,10 +165,11 @@ export class SimilarNotesSettingTab extends PluginSettingTab {
      * it holds when the tab is opened again, and rows built while editing
      * captured the edited values: update() rebuilds them (Obsidian calls hide()
      * after detaching the tab, so any redraw lands off screen). Below 1.13
-     * display() rebuilds on open.
+     * display() rebuilds on open. Leaving also ends the typing of a rule.
      */
     hide(): void {
         super.hide();
+        this.plugin.settleTypedRules();
         this.modelSettingsSection?.discardUnappliedEdits();
         if (requireApiVersion("1.13.0")) this.update();
     }

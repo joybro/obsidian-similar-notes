@@ -11,11 +11,23 @@ import type { Setting } from "obsidian";
  * predicate.
  */
 
+/**
+ * Calls back when the cursor leaves a field. A window that loses focus also
+ * blurs its field, but the field stays the active element: whoever looks up a
+ * folder name in another window has not finished the rule.
+ */
+export function onFieldLeft(inputEl: HTMLElement, onLeft: () => void): void {
+    inputEl.addEventListener("blur", () => {
+        if (inputEl.ownerDocument.activeElement !== inputEl) onLeft();
+    });
+}
+
 export function buildExcludePathsSetting(
     setting: Setting,
     settings: SimilarNotesSettings,
     settingsService: SettingsService,
-    onChanged: () => void
+    onChanged: () => void,
+    onLeft: () => void
 ): void {
     setting
         .setName("Path patterns")
@@ -24,6 +36,7 @@ export function buildExcludePathsSetting(
             text.inputEl.rows = 5;
             text.inputEl.cols = 40;
             text.setValue(settings.excludeFolderPatterns.join("\n"));
+            onFieldLeft(text.inputEl, onLeft);
             text.setPlaceholder("Templates/\nArchive/\n**/*.excalidraw.md\n**/drafts/*");
 
             const errorClass = "similar-notes-regexp-error";
@@ -57,7 +70,8 @@ export function buildExcludeFrontmatterSetting(
     setting: Setting,
     settings: SimilarNotesSettings,
     settingsService: SettingsService,
-    onChanged: () => void
+    onChanged: () => void,
+    onLeft: () => void
 ): void {
     setting
         .setName("Frontmatter properties")
@@ -68,6 +82,7 @@ export function buildExcludeFrontmatterSetting(
             text.inputEl.rows = 4;
             text.inputEl.cols = 40;
             text.setValue((settings.excludeFrontmatterRules || []).join("\n"));
+            onFieldLeft(text.inputEl, onLeft);
             text.setPlaceholder("noindex\ntags: noindex\nembed: false");
 
             text.onChange(async (value) => {

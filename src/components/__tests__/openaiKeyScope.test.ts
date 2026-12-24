@@ -46,6 +46,7 @@ async function openTab(saved: Partial<SimilarNotesSettings> = {}) {
         },
         manifest: { version: "0.0.0-test" },
         changeModel: async () => {},
+        settleTypedRules: () => undefined,
     } as unknown as MainPlugin;
     const tab = new SimilarNotesSettingTab(plugin, settingsService);
     tab.setModelService({

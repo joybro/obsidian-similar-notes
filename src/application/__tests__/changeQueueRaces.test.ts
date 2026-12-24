@@ -131,7 +131,7 @@ async function makeWorld(opts: {
         }
         throw new Error("Queue did not drain");
     };
-    return { file, files, events, metadata, repo, queue, drainParallel, errors, body, setRules, frontmatter };
+    return { file, files, events, metadata, repo, queue, process, drainParallel, errors, body, setRules, frontmatter };
 }
 
 afterEach(() => { vi.useRealTimers(); });
@@ -224,6 +224,7 @@ describe("a rule typed while notes are being indexed", () => {
         w.queue.enqueue(PATHS.map((path) => ({ path, reason: "new", mtime: 2 })));
         const drain = async () => {
             await vi.advanceTimersByTimeAsync(1000);
+            w.queue.settleTypedRules();
             await w.drainParallel();
         };
         const indexed = () => [...new Set(w.repo.rows.map((row) => row.path))].sort();
@@ -255,19 +256,39 @@ describe("a rule typed while notes are being indexed", () => {
         expect(w.indexed()).not.toContain("C.md");
     });
 
-    test("waits until the typing pauses, and queues each note once", async () => {
+    test.each([
+        ["excludeFolderPatterns", ["**", "**/Priv", "**/Private/*"]],
+        ["excludeFrontmatterRules", ["tags", "tags: no", "tags: noindex"]],
+    ])("a pause on the way to the rule does not take the note it is for: %s", async (key, typed) => {
+        const w = await indexingWorld();
+        const path = "Private/P.md";
+        w.files.set(path, { file: makeFile(path, 2), content: "private text" });
+        w.frontmatter.set(path, { tags: ["noindex"] });
+        w.queue.enqueue([{ path, reason: "new", mtime: 2 }]);
+        const seen = new Set<string>();
+        for (const rule of typed) {
+            w.setRules({ [key]: [rule] });
+            await vi.advanceTimersByTimeAsync(5000);
+            await w.drainParallel();
+            w.indexed().forEach((each) => seen.add(each));
+        }
+        w.queue.settleTypedRules();
+        await w.drainParallel();
+        expect(seen).not.toContain(path);
+        expect(w.indexed()).toEqual(["A.md", "B.md", "C.md", "cats/D.md"]);
+    });
+
+    test("queues each note once, and nothing when no rule was typed", async () => {
         const w = await indexingWorld();
         w.setRules({ excludeFolderPatterns: ["**"] });
         await w.drainParallel();
-        w.setRules({ excludeFolderPatterns: ["**/c"] });
-        await vi.advanceTimersByTimeAsync(900);
-        expect(w.queue.getFileChangeCount()).toBe(0);
         w.setRules({ excludeFolderPatterns: ["**/cats/*"] });
-        await vi.advanceTimersByTimeAsync(900);
-        expect(w.queue.getFileChangeCount()).toBe(0);
         w.queue.enqueue([{ path: "B.md", reason: "new", mtime: 2 }]);
-        await vi.advanceTimersByTimeAsync(100);
+        w.queue.settleTypedRules();
         expect(w.queue.pollFileChanges(10).map((change) => change.path).sort()).toEqual(["B.md", "C.md"]);
+        w.queue.holdExcluded("B.md");
+        w.queue.settleTypedRules();
+        expect(w.queue.getFileChangeCount()).toBe(0);
     });
 
     test("a note made or moved while the rule was half typed is indexed too", async () => {
@@ -311,6 +332,7 @@ describe("a rule typed while notes are being indexed", () => {
         w.events.get("modify")!(cat);
         w.setRules({ excludeFolderPatterns: [] });
         await vi.advanceTimersByTimeAsync(1000);
+        w.queue.settleTypedRules();
         expect(w.queue.getFileChangeCount()).toBe(0);
     });
 
@@ -322,12 +344,14 @@ describe("a rule typed while notes are being indexed", () => {
         w.files.set("cats/D.md", { file: cat, content: "a cat" });
         w.events.get("modify")!(cat);
         await vi.advanceTimersByTimeAsync(1000);
+        w.queue.settleTypedRules();
         await w.drainParallel();
         w.setRules({ excludeFolderPatterns: ["cats/"] });
         w.files.get("cats/D.md")!.content = "a cat, edited";
         w.events.get("modify")!(cat);
         w.setRules({ excludeFolderPatterns: [] });
         await vi.advanceTimersByTimeAsync(1000);
+        w.queue.settleTypedRules();
         await w.drainParallel();
         expect(w.repo.rows.filter((row) => row.path === "cats/D.md").map((row) => row.content)).toContain("a cat, edited");
     });
@@ -344,6 +368,7 @@ describe("a rule typed while notes are being indexed", () => {
         w.events.get("modify")!(w.file);
         w.setRules({ excludeFolderPatterns: [] });
         await vi.advanceTimersByTimeAsync(1000);
+        w.queue.settleTypedRules();
         await w.drainParallel();
         expect([...new Set(w.repo.rows.map((row) => row.path))]).toEqual(["F.md"]);
     });
@@ -355,6 +380,7 @@ describe("a rule typed while notes are being indexed", () => {
         w.setRules({ excludeFolderPatterns: [] });
         await w.queue.enqueueAllNotes();
         await vi.advanceTimersByTimeAsync(1000);
+        w.queue.settleTypedRules();
         expect(w.queue.pollFileChanges(10).map((change) => change.forceReindex)).toEqual([true, true, true, true]);
     });
 
@@ -365,6 +391,7 @@ describe("a rule typed while notes are being indexed", () => {
         w.setRules({ excludeFolderPatterns: [] });
         w.queue.cleanup();
         await vi.advanceTimersByTimeAsync(1000);
+        w.queue.settleTypedRules();
         expect(w.queue.getFileChangeCount()).toBe(0);
     });
 
@@ -375,7 +402,106 @@ describe("a rule typed while notes are being indexed", () => {
         w.setRules({ excludeFolderPatterns: ["cats/"] });
         await w.queue.applyExclusionPatterns();
         await vi.advanceTimersByTimeAsync(1000);
+        w.queue.settleTypedRules();
         expect(w.queue.pollFileChanges(10).map((change) => change.path).sort()).toEqual(["B.md", "C.md"]);
+    });
+});
+
+describe("rules applied and taken back while their removals wait", () => {
+    async function applied() {
+        const w = await makeWorld();
+        const paths = Array.from({ length: 12 }, (_, i) => `N${i}.md`);
+        for (const path of paths) w.files.set(path, { file: makeFile(path, 2), content: `text of ${path}` });
+        w.queue.enqueue(paths.map((path) => ({ path, reason: "new", mtime: 2 })));
+        await w.drainParallel();
+        w.setRules({ excludeFolderPatterns: ["**"] });
+        await w.queue.applyExclusionPatterns();
+        const indexed = () => new Set(w.repo.rows.map((row) => row.path)).size;
+        return { ...w, indexed };
+    }
+
+    test.each([0, 1])("every note is back after Apply rules, %i removal passes later", async (passes) => {
+        const w = await applied();
+        for (let i = 0; i < passes; i++) await Promise.all(w.queue.pollFileChanges(5).map(w.process));
+        w.setRules({ excludeFolderPatterns: [] });
+        expect(w.queue.previewExclusionApplication()).toEqual({ removed: 0, added: 13 });
+        await w.queue.applyExclusionPatterns();
+        await w.drainParallel();
+        expect(w.indexed()).toBe(13);
+        expect(w.queue.previewExclusionApplication()).toEqual({ removed: 0, added: 0 });
+    });
+
+    test("removals in progress when Apply rules is pressed are made good too", async () => {
+        const w = await applied();
+        w.repo.removeDelayMs = 20;
+        const pass = Promise.all(w.queue.pollFileChanges(5).map(w.process));
+        w.setRules({ excludeFolderPatterns: [] });
+        await w.queue.applyExclusionPatterns();
+        expect(w.queue.previewExclusionApplication()).toEqual({ removed: 0, added: 0 });
+        await pass;
+        await w.drainParallel();
+        expect(w.indexed()).toBe(13);
+    });
+
+    test("pressing Apply rules again adds nothing and queues each removal once", async () => {
+        const w = await applied();
+        expect(w.queue.previewExclusionApplication()).toEqual({ removed: 13, added: 0 });
+        await w.queue.applyExclusionPatterns();
+        expect(w.queue.getFileChangeCount()).toBe(13);
+    });
+
+    test("a waiting rename and a forced reindex are not dropped by Apply rules", async () => {
+        const w = await makeWorld();
+        w.files.set("F.md", { file: makeFile("F.md", 2), content: w.body });
+        w.files.delete("A.md");
+        w.queue.enqueue([
+            { path: "F.md", reason: "renamed", oldPath: "A.md", mtime: 2 },
+            { path: "F.md", reason: "modified", mtime: 2, forceReindex: true },
+        ]);
+        await w.queue.applyExclusionPatterns();
+        expect(w.queue.pollFileChanges(1)).toMatchObject([{ reason: "renamed" }]);
+        expect(w.queue.pollFileChanges(1)).toMatchObject([{ forceReindex: true }]);
+    });
+});
+
+describe("a new note that takes the old name while the rename waits", () => {
+    async function renamed() {
+        vi.useFakeTimers();
+        const w = await makeWorld();
+        const move = (path: string) => {
+            const oldPath = w.file.path;
+            const entry = w.files.get(oldPath)!;
+            w.files.delete(oldPath);
+            w.file.path = path;
+            w.files.set(path, entry);
+            w.events.get("rename")!(w.file, oldPath);
+        };
+        move("F.md");
+        const made = makeFile("A.md", 5);
+        w.files.set("A.md", { file: made, content: "a new note" });
+        w.events.get("create")!(made);
+        const texts = () => Object.fromEntries(w.repo.rows.filter((row) => row.chunkIndex >= 0).map((row) => [row.path, row.content]));
+        return { ...w, move, texts };
+    }
+
+    test.each(["edited", "edited under a typed rule", "deleted", "renamed again", "moved to an excluded folder"])("is indexed when the renamed note is %s", async (how) => {
+        const w = await renamed();
+        const expected: Record<string, string> = { "A.md": "a new note", "F.md": w.body };
+        if (how.startsWith("edited")) {
+            if (how !== "edited") w.setRules({ excludeFolderPatterns: ["**"] });
+            w.events.get("modify")!(w.file);
+            w.setRules({ excludeFolderPatterns: [] });
+            w.queue.settleTypedRules();
+        } else {
+            delete expected["F.md"];
+            if (how === "deleted") { w.files.delete("F.md"); w.events.get("delete")!(w.file); }
+            else if (how === "renamed again") { w.move("G.md"); expected["G.md"] = w.body; }
+            else { w.setRules({ excludeFolderPatterns: ["out/"] }); w.move("out/F.md"); }
+        }
+        await vi.advanceTimersByTimeAsync(1000);
+        await w.drainParallel();
+        expect(w.texts()).toEqual(expected);
+        expect([...w.metadata.keys()].sort()).toEqual(Object.keys(expected).sort());
     });
 });
 
@@ -416,6 +542,7 @@ describe("a content pattern typed while notes are being indexed", () => {
         w.queue.enqueue(PATHS.map((path) => ({ path, reason: "new", mtime: 2 })));
         const drain = async () => {
             await vi.advanceTimersByTimeAsync(1000);
+            w.queue.settleTypedRules();
             await w.drainParallel();
         };
         const indexed = () => [...new Set(w.repo.rows.map((row) => row.path))].sort();
@@ -445,20 +572,60 @@ describe("a content pattern typed while notes are being indexed", () => {
         expect(w.text("C.md")).toContain("text of C.md\nsecret");
     });
 
-    test("waits until the typing pauses, and leaves notes taken with the final pattern", async () => {
+    test("waits until the typing is over, and leaves notes taken with the final pattern", async () => {
         const w = await indexingWorld();
         w.setRules({ excludeRegexPatterns: ["."] });
         await w.drainParallel();
         w.setRules({ excludeRegexPatterns: [".*"] });
-        await vi.advanceTimersByTimeAsync(900);
+        await vi.advanceTimersByTimeAsync(5000);
         w.setRules({ excludeRegexPatterns: ["secret"] });
         w.queue.enqueue([{ path: "B.md", reason: "modified", mtime: 2 }]);
-        await vi.advanceTimersByTimeAsync(900);
+        await vi.advanceTimersByTimeAsync(5000);
         expect(w.queue.pollFileChanges(10).map((change) => change.path)).toEqual(["B.md"]);
         w.queue.enqueue([{ path: "B.md", reason: "modified", mtime: 2 }]);
         await w.drainParallel();
-        await vi.advanceTimersByTimeAsync(100);
+        w.queue.settleTypedRules();
         expect(w.queue.pollFileChanges(10).map((change) => change.path).sort()).toEqual(["C.md", "cats/D.md"]);
+    });
+
+    test("Apply rules ends the typing of a content pattern too", async () => {
+        const w = await indexingWorld();
+        w.setRules({ excludeRegexPatterns: ["."] });
+        await w.drainParallel();
+        w.setRules({ excludeRegexPatterns: [] });
+        await w.queue.applyExclusionPatterns();
+        await w.drainParallel();
+        expect(w.text("B.md")).toContain("text of B.md");
+    });
+
+    test("only text that is not final is stored without its mtime", async () => {
+        const w = await indexingWorld();
+        const mtimes = () => PATHS.map((path) => w.metadata.get(path)?.mtime);
+        w.setRules({ excludeFolderPatterns: ["other/"] });
+        await w.drainParallel();
+        expect(mtimes()).toEqual([2, 2, 2]);
+        w.setRules({ excludeRegexPatterns: ["sec"] });
+        w.queue.enqueue(PATHS.map((path) => ({ path, reason: "modified", mtime: 2 })));
+        await w.drainParallel();
+        expect(mtimes()).toEqual([0, 0, 0]);
+        w.setRules({ excludeRegexPatterns: ["secret"] });
+        w.queue.settleTypedRules();
+        await w.drainParallel();
+        expect(mtimes()).toEqual([2, 2, 2]);
+    });
+
+    test("a note emptied by a half-typed pattern is read again after a restart", async () => {
+        const w = await indexingWorld();
+        w.setRules({ excludeRegexPatterns: ["."] });
+        await w.drainParallel();
+        w.setRules({ excludeRegexPatterns: ["secret"] });
+        w.queue.cleanup();
+        await w.queue.initialize();
+        await w.drainParallel();
+        expect(w.text("B.md")).toContain("text of B.md");
+        w.queue.cleanup();
+        await w.queue.initialize();
+        expect(w.queue.getFileChangeCount()).toBe(0);
     });
 
     test("notes indexed before the typing wait for Reindex, as the setting says", async () => {
@@ -466,6 +633,7 @@ describe("a content pattern typed while notes are being indexed", () => {
         await w.drainParallel();
         w.setRules({ excludeRegexPatterns: ["secret"] });
         await vi.advanceTimersByTimeAsync(1000);
+        w.queue.settleTypedRules();
         expect(w.queue.getFileChangeCount()).toBe(0);
     });
 
@@ -475,9 +643,11 @@ describe("a content pattern typed while notes are being indexed", () => {
         await w.drainParallel();
         w.setRules({ excludeRegexPatterns: [], excludeFolderPatterns: ["cats/"] });
         await vi.advanceTimersByTimeAsync(1000);
+        w.queue.settleTypedRules();
         expect(w.queue.pollFileChanges(10).map((change) => change.path).sort()).toEqual(["B.md", "C.md"]);
         w.setRules({ excludeFolderPatterns: [] });
         await vi.advanceTimersByTimeAsync(1000);
+        w.queue.settleTypedRules();
         expect(w.queue.pollFileChanges(10).map((change) => change.path)).toEqual(["cats/D.md"]);
     });
 
@@ -490,6 +660,7 @@ describe("a content pattern typed while notes are being indexed", () => {
         w.files.delete("C.md");
         w.setRules({ excludeRegexPatterns: [], excludeFolderPatterns: [] });
         await vi.advanceTimersByTimeAsync(1000);
+        w.queue.settleTypedRules();
         expect(w.queue.pollFileChanges(10).map((change) => change.path).sort()).toEqual(["B.md", "cats/D.md"]);
     });
 
@@ -501,6 +672,7 @@ describe("a content pattern typed while notes are being indexed", () => {
         w.queue.enqueue(PATHS.map((path) => ({ path, reason: "modified", mtime: 2 })));
         await w.drainParallel();
         await vi.advanceTimersByTimeAsync(1000);
+        w.queue.settleTypedRules();
         expect(w.queue.getFileChangeCount()).toBe(0);
     });
 
@@ -511,6 +683,7 @@ describe("a content pattern typed while notes are being indexed", () => {
         w.setRules({ excludeRegexPatterns: [] });
         await w.queue.enqueueAllNotes();
         await vi.advanceTimersByTimeAsync(1000);
+        w.queue.settleTypedRules();
         expect(w.queue.pollFileChanges(10).map((change) => change.forceReindex)).toEqual([true, true, true, true]);
     });
 
@@ -520,9 +693,11 @@ describe("a content pattern typed while notes are being indexed", () => {
         await w.drainParallel();
         await w.queue.enqueueAllNotes();
         await vi.advanceTimersByTimeAsync(1000);
+        w.queue.settleTypedRules();
         await w.drainParallel();
         w.setRules({ excludeRegexPatterns: ["secret", "x"] });
         await vi.advanceTimersByTimeAsync(1000);
+        w.queue.settleTypedRules();
         expect(w.queue.getFileChangeCount()).toBe(0);
     });
 });

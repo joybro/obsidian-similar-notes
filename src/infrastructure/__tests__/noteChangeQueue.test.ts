@@ -559,6 +559,7 @@ describe("FileChangeQueue", () => {
                     indexingDelaySeconds: 0,
                 });
                 settingsChanges.next({ excludeFolderPatterns: patterns });
+                fileChangeQueue.settleTypedRules();
                 vi.runAllTimers();
             };
             const editWhileExcluded = (indexedMtime: number | undefined) => {
@@ -605,6 +606,7 @@ describe("FileChangeQueue", () => {
                 editWhileExcluded(1000);
                 mockSettingsService.get = vi.fn().mockReturnValue({ excludeFolderPatterns: [], indexingDelaySeconds: 0 });
                 settingsChanges.next({ indexingDelaySeconds: 0 });
+                fileChangeQueue.settleTypedRules();
                 vi.runAllTimers();
                 expect(fileChangeQueue.getFileChangeCount()).toBe(0);
 

@@ -90,8 +90,13 @@ processing time.
 so on the way to its final form a rule can match far more notes: `**` matches
 every note, `tags` every tagged one. A change dropped meanwhile, by the path
 filter at event time or by the check at processing time, is held. When the
-rules change, and then stay the same for the indexing delay, each held note
-that is no longer excluded is queued again. "Only typed" means the note was not
+typing is over, each held note that is no longer excluded is queued again. The
+typing is over when the cursor leaves the field, the settings tab is left, or
+Apply rules is pressed. A pause does not end it: at `tags: no`, on the way to
+`tags: noindex`, a pause would send the very notes the rule is typed for to a
+cloud provider. Nor does another window taking the focus (looking up a folder
+name). Closing the app does no harm: the startup sync finds the held notes.
+"Only typed" means the note was not
 excluded by the rules last put in force (startup sync, Apply rules, Reindex). A
 note those rules excluded is not queued when a rule goes away: Apply rules adds
 it back, unless it is still in the index, which then must not keep its old text.
@@ -99,11 +104,17 @@ it back, unless it is still in the index, which then must not keep its old text.
 **Content patterns follow the same idea.** A half-typed one can match all text
 (`.` on the way to `.*draft.*`), and a note indexed then has no rows. A note
 whose text is taken while the content patterns differ from those last put in
-force (startup sync, Reindex) is held with the patterns used. When the settings
-have stayed the same for the indexing delay, each held note taken with other
-patterns than the current ones is queued again, unless the rules exclude it.
+force (startup sync, Reindex) is held with the patterns used. When the typing is
+over (as above), each held note taken with other patterns than the current ones
+is queued again, unless the rules exclude it. Until then its stored mtime is 0,
+so that if the app closes first, the next startup sync reads the note again.
 Notes indexed before the typing are left alone: the setting says Reindex
 applies a pattern to all notes.
+
+**Apply rules counts removals that are not done yet.** A note whose removal is
+waiting or in progress still has its metadata, so it looks indexed. When the
+rules let it in again (`**` applied by mistake, then taken back), Apply rules
+queues it as added and drops the waiting removal, and the preview counts it.
 
 The same processing-time check also applies the current **path patterns**
 (`excludeFolderPatterns`), with the same removal end-state. The event-time

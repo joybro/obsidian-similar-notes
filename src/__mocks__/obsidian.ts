@@ -199,7 +199,7 @@ export class Setting {
     }
 
     addTextArea(callback: (text: MockText) => void): this {
-        callback(makeMockText(document.createElement("textarea")));
+        callback(makeMockText(this.controlEl.appendChild(document.createElement("textarea"))));
         return this;
     }
 

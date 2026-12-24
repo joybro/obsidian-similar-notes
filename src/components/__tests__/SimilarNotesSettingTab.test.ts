@@ -53,8 +53,9 @@ function makeTab(provider: Provider) {
         setLogLevel: vi.fn(),
         reindexNotes: vi.fn(),
         retryErroredNotes: vi.fn(),
-    } as unknown as MainPlugin;
-    const tab = new SimilarNotesSettingTab(plugin, settingsService);
+        settleTypedRules: vi.fn(),
+    };
+    const tab = new SimilarNotesSettingTab(plugin as unknown as MainPlugin, settingsService);
     const usageTracking = provider === "openai" || provider === "gemini";
     const modelService = {
         getDownloadProgress$: () => ({ subscribe: () => ({ unsubscribe: () => undefined }) }),
@@ -63,7 +64,7 @@ function makeTab(provider: Provider) {
     } as unknown as EmbeddingService;
     tab.setModelService(modelService);
     document.body.appendChild(tab.containerEl);
-    return tab;
+    return Object.assign(tab, { settleTypedRules: plugin.settleTypedRules });
 }
 
 /** Reads "heading -> setting names" from the rendered tab, in DOM order. */
@@ -316,5 +317,33 @@ describe("SimilarNotesSettingTab getSettingDefinitions() (Obsidian 1.13+)", () =
         const unnamed = definitions("builtin").flatMap((g) => g.items).filter((i) => i.name === "");
         expect(unnamed.length).toBe(3);
         for (const item of unnamed) expect(item.searchable).toBe(false);
+    });
+});
+
+describe("typing an exclusion rule ends", () => {
+    const field = (tab: ReturnType<typeof makeTab>, name: string) => {
+        const row = Array.from(tab.containerEl.querySelectorAll(".setting-item")).find(
+            (item) => item.querySelector(".setting-item-name")?.textContent === name
+        );
+        return row!.querySelector("textarea")!;
+    };
+
+    it.each(["Path patterns", "Frontmatter properties", "Content patterns"])("when the cursor leaves %s, not when the window loses focus", (name) => {
+        const tab = makeTab("builtin");
+        tab.display();
+        const input = field(tab, name);
+        input.focus();
+        // A window that loses focus blurs the field, which stays the active element.
+        input.dispatchEvent(new FocusEvent("blur"));
+        expect(tab.settleTypedRules).not.toHaveBeenCalled();
+        input.blur();
+        expect(tab.settleTypedRules).toHaveBeenCalledTimes(1);
+    });
+
+    it("when the tab is left", () => {
+        const tab = makeTab("builtin");
+        tab.display();
+        tab.hide();
+        expect(tab.settleTypedRules).toHaveBeenCalledTimes(1);
     });
 });

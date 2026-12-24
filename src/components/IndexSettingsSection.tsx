@@ -11,6 +11,7 @@ import {
 import {
     buildExcludeFrontmatterSetting,
     buildExcludePathsSetting,
+    onFieldLeft,
     renderExcludedFilesList,
     type ExcludedFileEntry,
 } from "./fileExclusionSettings";
@@ -266,6 +267,7 @@ export class IndexSettingsSection {
         const settings = settingsService.get();
 
         const onExclusionChanged = () => this.updateExcludedFilesList();
+        const onLeft = () => this.props.plugin.settleTypedRules();
 
         return [
             // Exclude by path pattern
@@ -274,14 +276,14 @@ export class IndexSettingsSection {
                 // Users' words for this (issue #14 "Folder exclusion setting"):
                 // Obsidian's search does not index the group heading.
                 aliases: ["Exclude folders", "Exclude files"],
-                render: (setting) => buildExcludePathsSetting(setting, settings, settingsService, onExclusionChanged),
+                render: (setting) => buildExcludePathsSetting(setting, settings, settingsService, onExclusionChanged, onLeft),
             },
             // Exclude by frontmatter rule
             {
                 name: "Frontmatter properties",
                 // Issue #42 "yaml metadata based exclusions".
                 aliases: ["Exclude by property", "YAML"],
-                render: (setting) => buildExcludeFrontmatterSetting(setting, settings, settingsService, onExclusionChanged),
+                render: (setting) => buildExcludeFrontmatterSetting(setting, settings, settingsService, onExclusionChanged, onLeft),
             },
             // Excluded files preview
             unnamedRow((setting) => {
@@ -336,6 +338,7 @@ export class IndexSettingsSection {
                 text.inputEl.rows = 5;
                 text.inputEl.cols = 40;
                 text.setValue(settings.excludeRegexPatterns.join("\n"));
+                onFieldLeft(text.inputEl, () => this.props.plugin.settleTypedRules());
                 const errorMessages: Map<number, string> = new Map();
                 const errorLineClass = "similar-notes-regexp-error";
 

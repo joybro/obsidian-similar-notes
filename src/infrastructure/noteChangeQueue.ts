@@ -65,7 +65,10 @@ export class NoteChangeQueue {
     private readonly heldByTypedPatterns = new Map<string, string>();
     /** The content patterns as of the last startup sync or Reindex. */
     private appliedPatterns = "[]";
-    private releaseTimer?: number;
+    /** A rule or content pattern changed since settleTypedRules last ran. */
+    private rulesTyped = false;
+    /** The changes last handed out, which may still be in progress. */
+    private lastPolled: NoteChange[] = [];
     private settingsSubscription?: Subscription;
 
     /**
@@ -144,7 +147,7 @@ export class NoteChangeQueue {
             .getNewSettingsObservable()
             .subscribe((changed) => {
                 if (changed.excludeFolderPatterns || changed.excludeFrontmatterRules || changed.excludeRegexPatterns) {
-                    this.scheduleRelease();
+                    this.rulesTyped = true;
                 }
             });
     }
@@ -161,11 +164,16 @@ export class NoteChangeQueue {
         else this.heldByTypedPatterns.set(path, patterns);
     }
 
-    /** Waits out the typing, as for an edit, so half-typed rules release nothing. */
-    private scheduleRelease(): void {
-        window.clearTimeout(this.releaseTimer);
-        const delayMs = (this.settingsService.get().indexingDelaySeconds ?? 1) * 1000;
-        this.releaseTimer = window.setTimeout(() => this.releaseHeld(), delayMs);
+    /**
+     * Queues the held notes the typed rules let in. Called when the typing is
+     * over: the field is left, the settings tab is closed or Apply rules is
+     * pressed. A pause is not the end: at `tags: no`, on the way to
+     * `tags: noindex`, it would send the very notes the rule is typed for.
+     */
+    settleTypedRules(): void {
+        if (!this.rulesTyped || !this.settingsSubscription) return;
+        this.rulesTyped = false;
+        this.releaseHeld();
     }
 
     private releaseHeld(): void {
@@ -189,11 +197,13 @@ export class NoteChangeQueue {
         }
         const released = [...release];
         const superseded = this.takeQueuedChanges(released.map((file) => file.path));
-        this.enqueue(released.flatMap((file) => [...sourceDeletions(superseded, file.path), {
+        this.enqueueFirst(released.flatMap((file) =>
+            sourceDeletions(superseded.filter((change) => change.path === file.path), file.path)));
+        this.enqueue(released.map((file) => ({
             path: file.path,
             reason: "modified" as const,
             mtime: file.stat.mtime,
-        }]));
+        })));
     }
 
     /** Path-only exclusion check for live events (see isFileIncluded). */
@@ -235,7 +245,8 @@ export class NoteChangeQueue {
 
             // A fresh edit supersedes any prior terminal error.
             void this.erroredNoteStore.delete(file.path);
-            this.enqueue([...sourceDeletions(superseded, file.path), {
+            this.enqueueFirst(sourceDeletions(superseded, file.path));
+            this.enqueue([{
                 path: file.path,
                 reason: "modified" as const,
                 mtime: file.stat.mtime,
@@ -251,7 +262,8 @@ export class NoteChangeQueue {
         const superseded = this.takeQueuedChanges([file.path]);
 
         // Add to queue (no hash for deleted files)
-        this.enqueue([...sourceDeletions(superseded, file.path), {
+        this.enqueueFirst(sourceDeletions(superseded, file.path));
+        this.enqueue([{
             path: file.path,
             reason: "deleted" as const,
         }]);
@@ -268,7 +280,9 @@ export class NoteChangeQueue {
             superseded: this.takeQueuedChanges([oldPath, file.path]),
             isNewPathIncluded: this.isLiveEventIncluded(file),
             indexedMtime: (path) => this.mTimeStore.getMTime(path),
+            isQueued: (path) => this.getQueuedCountFor(path) > 0,
         });
+        this.enqueueFirst(plan.first);
         plan.batches.forEach((batch) => this.enqueue(batch));
         if (plan.kind === "excluded") this.holdExcluded(file.path);
         const outcome = {
@@ -317,7 +331,6 @@ export class NoteChangeQueue {
             window.clearTimeout(timeout);
         }
         this.pendingModifications.clear();
-        window.clearTimeout(this.releaseTimer);
 
         this.unregisterFileChangeCallbacks();
     }
@@ -424,6 +437,7 @@ export class NoteChangeQueue {
         }
         const changes = this.queue.slice(0, count);
         this.queue = this.queue.slice(count);
+        this.lastPolled = changes;
         return changes;
     }
 
@@ -439,6 +453,16 @@ export class NoteChangeQueue {
     enqueue(changes: NoteChange[]): void {
         if (changes.length === 0) return;
         this.queue.push(...changes);
+        this.readyChanges$.next();
+    }
+
+    /**
+     * Puts deletions owed by a superseded rename ahead of the queue: a new note
+     * may have taken the old name since, and must be indexed after them.
+     */
+    private enqueueFirst(changes: NoteChange[]): void {
+        if (changes.length === 0) return;
+        this.queue.unshift(...changes);
         this.readyChanges$.next();
     }
 
@@ -528,12 +552,34 @@ export class NoteChangeQueue {
                 await this.mTimeStore.deleteMTime(change.oldPath);
             }
         } else if (change.mtime !== undefined) {
+            // Text taken with a pattern still being typed is not final. If the
+            // app closes before settleTypedRules, the unmatched mtime makes the
+            // next startup sync compare the text again.
+            const isProvisional = this.rulesTyped && this.heldByTypedPatterns.has(change.path);
             await this.mTimeStore.setMetadata(
                 change.path,
-                change.mtime,
+                isProvisional ? 0 : change.mtime,
                 indexableTextHash
             );
         }
+    }
+
+    /**
+     * What Apply rules has to change. A note whose removal is still waiting or
+     * in progress has its metadata, so it looks indexed: when the rules let it
+     * in again it is added back, or the removal would win.
+     */
+    private analyzeRulesToApply(): SyncAnalysis {
+        // Without checking mtime: only inclusion/exclusion matters here.
+        const analysis = this.analyzeSyncNeeds(false);
+        const adding = new Set(analysis.toAdd.map((file) => file.path));
+        const last = new Map([...this.lastPolled, ...this.queue].map((change) => [change.path, change]));
+        for (const file of this.vault.getMarkdownFiles()) {
+            if (last.get(file.path)?.reason !== "deleted" || adding.has(file.path)) continue;
+            if (this.isFileIncluded(file)) analysis.toAdd.push({ path: file.path, mtime: file.stat.mtime });
+        }
+        analysis.counts.added = analysis.toAdd.length;
+        return analysis;
     }
 
     /**
@@ -544,13 +590,14 @@ export class NoteChangeQueue {
      * @returns Promise that resolves to an object with counts of changes
      */
     async applyExclusionPatterns(): Promise<{ removed: number; added: number }> {
-        // Analyze sync needs without checking mtime (we only care about inclusion/exclusion)
-        const analysis = this.analyzeSyncNeeds(false);
-        
-        // Create changes from analysis
+        this.settleTypedRules();
+        const analysis = this.analyzeRulesToApply();
         const changes = createSyncChanges(analysis);
-        
-        // Add all changes to queue for processing
+
+        // Each note is queued once. A waiting rename stays: it carries the rows.
+        const paths = new Set(changes.map((change) => change.path));
+        this.queue = this.queue.filter((change) =>
+            !paths.has(change.path) || change.reason === "renamed" || change.forceReindex);
         this.enqueue(changes);
         this.appliedRules = this.currentRules();
         
@@ -565,9 +612,7 @@ export class NoteChangeQueue {
      * @returns Object with counts of files that would be removed and added
      */
     previewExclusionApplication(): { removed: number; added: number } {
-        // Analyze sync needs without checking mtime (we only care about inclusion/exclusion)
-        const analysis = this.analyzeSyncNeeds(false);
-        
+        const analysis = this.analyzeRulesToApply();
         return { removed: analysis.counts.removed, added: analysis.counts.added };
     }
 
