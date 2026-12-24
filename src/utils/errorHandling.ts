@@ -548,7 +548,13 @@ export const noteFailureNotices = new NoteFailureNotices();
 /**
  * Show the failure notice for a note that failed to index (see
  * NoteFailureNotices for how failures across notes share one Notice).
+ * `retried`: indexing tries the note again by itself after a pause
+ * (NoteIndexingLoop), so there is nothing for the user to try.
  */
-export function showNoteErrorNotice(notePath: string, error: unknown): void {
-    noteFailureNotices.show(notePath, describeIndexFailure(error));
+export function showNoteErrorNotice(notePath: string, error: unknown, retried = false): void {
+    const reason = describeIndexFailure(error);
+    noteFailureNotices.show(
+        notePath,
+        retried ? reason.replace("Wait a moment and try again.", "Trying again in a moment.") : reason
+    );
 }

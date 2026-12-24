@@ -185,7 +185,7 @@ export class NoteIndexingService {
         // failure across many notes is one Notice; the durable record is the
         // Errored list once attempts reach MAX_ATTEMPTS.)
         if (attempts === 1) {
-            showNoteErrorNotice(change.path, error);
+            showNoteErrorNotice(change.path, error, true);
         }
 
         if (attempts < MAX_ATTEMPTS) {

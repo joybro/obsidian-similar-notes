@@ -125,8 +125,10 @@ async function startAfter(prepare: {
         erroredNoteStore: errored,
         settingTab: { setNoteChunkRepository: async () => {} },
     });
+    const rebuild = vi.spyOn(queue, "enqueueAllNotes");
     await plugin.init("m", true, false);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // init() does not wait for a rebuild's queueing, which awaits IndexedDB.
+    await Promise.all(rebuild.mock.results.map((result) => result.value));
     return {
         found: (await db.findSimilarChunks([1, 0], 10)).map(({ chunk }) => chunk.path),
         queued: queue.pollFileChanges(10).map(({ path, reason }) => `${reason} ${path}`),

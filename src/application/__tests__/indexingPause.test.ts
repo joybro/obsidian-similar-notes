@@ -1,5 +1,6 @@
 import { NoteChangeQueue, type NoteChange } from "@/infrastructure/noteChangeQueue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { showNoteErrorNotice } from "@/utils/errorHandling";
 import { NoteIndexingService } from "../NoteIndexingService";
 
 vi.mock("@/utils/errorHandling", async (importOriginal) => ({
@@ -101,6 +102,7 @@ describe("indexing pauses while the model server refuses or fails", () => {
         await vi.advanceTimersByTimeAsync(180_000);
         expect([...errored.keys()]).toEqual([]);
         expect(indexed).toEqual(["n0.md"]);
+        expect(showNoteErrorNotice).toHaveBeenLastCalledWith("n0.md", expect.any(Error), true);
     });
 
     it("waits 10 seconds after the first failed pass and a minute while nothing works", async () => {

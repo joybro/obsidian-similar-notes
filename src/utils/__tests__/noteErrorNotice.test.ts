@@ -47,6 +47,16 @@ describe("showNoteErrorNotice", () => {
         ]);
     });
 
+    test("says indexing tries again by itself, but not for a failure nothing retries", () => {
+        const error = new Error("Failed to generate embedding: 503. busy");
+        showNoteErrorNotice("a.md", error, true);
+        showNoteErrorNotice("a.md", error);
+        expect(notices.map((n) => n.text)).toEqual([
+            "Similar Notes: Failed to process 'a.md': the model server had an error (503). Trying again in a moment.",
+            "Similar Notes: Failed to process 'a.md': the model server had an error (503). Wait a moment and try again.",
+        ]);
+    });
+
     test("the same failure on four notes is one Notice that counts them", () => {
         for (const path of ["a.md", "b.md", "folder/c.md", "d.md"]) {
             showNoteErrorNotice(path, RAW_400);

@@ -132,7 +132,12 @@ count requests per minute.
 - A server that was not reached does not pause the loop: those notes are
   queued again by themselves (next section). Other failures (a rejected key, a
   missing model, a 400) do not either, since waiting does not fix them.
-- Pinned by `indexingPause.test.ts`.
+- The failure Notice of a note being indexed says "Trying again in a moment."
+  where the same reason elsewhere (a search, the model load, the panel's note)
+  says "Wait a moment and try again."
+- Pinned by `indexingPause.test.ts`; read in the real app (30 notes, 45 seconds
+  of 503 or 429 during the first indexing): none errored, against 30 and 26
+  before.
 
 ### Retry triggers (does it only retry on the button?)
 
