@@ -29,6 +29,24 @@ describe("parseTrigger (spec item 1: trigger parsing)", () => {
         expect(parseTrigger("@@hi", "@@")).toEqual({ query: "hi", startCh: 0 });
     });
 
+    it.each(["；；", ";；", "；;"])("matches %s, the ; key with a Japanese or Chinese input method on", (typed) => {
+        expect(parseTrigger(`見る${typed}しま；うま`, ";;")).toEqual({ query: "しま；うま", startCh: 2 });
+    });
+
+    it("uses the last of a half-width and a full-width trigger", () => {
+        expect(parseTrigger(";;a ；；b", ";;")).toEqual({ query: "b", startCh: 4 });
+        expect(parseTrigger("；；a ;;b", ";;")).toEqual({ query: "b", startCh: 4 });
+    });
+
+    it("leaves a single full-width semicolon in prose alone", () => {
+        expect(parseTrigger("我来了；他走了", ";;")).toBeNull();
+        expect(parseTrigger("我来了；他走了", ";")).toBeNull();
+    });
+
+    it("still matches a trigger that was set to full-width characters", () => {
+        expect(parseTrigger("x；；y", "；；")).toEqual({ query: "y", startCh: 1 });
+    });
+
     it("returns null for an empty trigger (feature disabled)", () => {
         expect(parseTrigger("anything", "")).toBeNull();
     });

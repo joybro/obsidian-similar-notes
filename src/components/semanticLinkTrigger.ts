@@ -20,7 +20,15 @@ export function parseTrigger(
 ): TriggerMatch | null {
     if (!trigger || trigger.startsWith("[")) return null;
 
-    const idx = lineUpToCursor.lastIndexOf(trigger);
+    // With a Japanese or Chinese input method on, the ";" key types "；". On
+    // its own that is ordinary punctuation, so a one-character trigger has to
+    // be typed as it is. One character for one: offsets stay the same.
+    const halfWidth =
+        trigger.length > 1 ? lineUpToCursor.replace(/；/g, ";") : lineUpToCursor;
+    const idx = Math.max(
+        lineUpToCursor.lastIndexOf(trigger),
+        halfWidth.lastIndexOf(trigger)
+    );
     if (idx === -1) return null;
 
     return {
