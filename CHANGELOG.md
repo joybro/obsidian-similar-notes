@@ -16,6 +16,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+-   **The panel follows a new note you name before writing**: after the open note was renamed, the panel no longer updated while you wrote. A new note that you named first and then wrote in kept "Write a few lines and similar notes will appear here." until you opened it again. The panel now keeps up with the note after a rename.
+
 -   **Reindex all works after the model failed to load at start**: when the model could not be loaded at start (for example Ollama was not running yet), starting the provider and running "Reindex all notes" showed "Reindexing all notes..." and then nothing: no notes were indexed and the panel kept saying it couldn't load the model. Reindex all now loads the model again and rebuilds the index. If the model still cannot be loaded, "Reindexing started" no longer appears.
 
 -   **The similar notes panel shows at the bottom of notes in the reading view**: the panel disappeared when you switched a note to the reading view, and a note opened in the reading view had no panel at all. It now shows at the bottom of the note in both the reading view and the editing view.

@@ -112,7 +112,15 @@ Backlinks core plugin is off or "Backlinks in document" is off (the element
 stays, empty or hidden), so the panel shows in those vaults too. A view with no backlinks
 element at all gets no bottom panel; the sidebar is unchanged.
 
-## 6. Verification
+## 6. The panel follows renames and deletions
+
+- The open note is remembered as a file, not as a path. Obsidian sends no
+  `file-open` when the open note is renamed, it only changes the path of the
+  same `TFile`. Compared by path, every result found after the rename looked
+  like one for a note already left, and the panel stopped following what was
+  written until the note was opened again.
+
+## 7. Verification
 
 - `src/adapter/ollama/__tests__/OllamaClient.test.ts` covers the
   `requestUrl` calls and the error paths.
@@ -126,3 +134,6 @@ element at all gets no bottom panel; the sidebar is unchanged.
   finding the backlinks in either place and following them across mode
   switches. By hand: open a note in the reading view and switch it between
   modes; the panel shows above "Linked mentions" in both.
+- Section 6: `src/application/__tests__/renamedOpenNote.test.ts`. By hand:
+  create a note, rename it while it is open, write a sentence and wait for
+  results.
