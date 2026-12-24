@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+-   **The "linked" tag follows your links in every pane**: with notes side by side, when you typed a link and moved to the other pane, the row of the linked note in the first pane kept its Link button until you went back, and pressing it added the same link again. A link removed there kept its "linked" tag. The tag now follows in every pane as soon as the note is saved, and in the open note it no longer waits until the note has been indexed again.
+
 -   **The panel in the other pane keeps up too**: with notes side by side, the panel of the pane you were not in kept the row of a note you had deleted, and clicking it created an empty note with that name; a renamed note kept its old name there. When you opened the note you were in in the other pane as well, that pane's panel kept the list of the note it had shown before. The panels in all panes now follow renames and deletions, and a pane that gets another note no longer keeps the old note's list.
 
 -   **Coming back to a note shows similar notes written since**: the panel kept the list it had found when you first opened a note, until you edited that note or restarted Obsidian. A similar note written in the meantime was missing from it, and so was the effect of an edit when you left the note and came back before the edit was indexed. The panel now looks again when the index has changed.
