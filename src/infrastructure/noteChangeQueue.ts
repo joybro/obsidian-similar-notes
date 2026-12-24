@@ -57,6 +57,14 @@ export class NoteChangeQueue {
     private readonly heldWhileExcluded = new Set<string>();
     /** The rules as of the last startup sync, Apply rules or Reindex. */
     private appliedRules: ExclusionRules = { excludeFolderPatterns: [], excludeFrontmatterRules: [] };
+    /**
+     * Notes whose text was taken with content patterns that were only typed, by
+     * the patterns used. On the way to `.*draft.*` the pattern `.` empties every
+     * note, which would then count as indexed without a row.
+     */
+    private readonly heldByTypedPatterns = new Map<string, string>();
+    /** The content patterns as of the last startup sync or Reindex. */
+    private appliedPatterns = "[]";
     private releaseTimer?: number;
     private settingsSubscription?: Subscription;
 
@@ -91,6 +99,10 @@ export class NoteChangeQueue {
         return { excludeFolderPatterns, excludeFrontmatterRules: excludeFrontmatterRules ?? [] };
     }
 
+    private currentPatterns(): string {
+        return JSON.stringify(this.settingsService.get().excludeRegexPatterns);
+    }
+
     /**
      * Initializes the file change queue by comparing the vault with the previous state
      * and adding changed files to the queue
@@ -103,6 +115,7 @@ export class NoteChangeQueue {
         this.queue = [];
         this.enqueue(createSyncChanges(analysis));
         this.appliedRules = this.currentRules();
+        this.appliedPatterns = this.currentPatterns();
         
         log.info("queue size", this.queue.length);
         log.info(`Sync analysis: ${analysis.counts.added} to add, ${analysis.counts.removed} to remove, ${analysis.counts.updated} to update`);
@@ -130,13 +143,22 @@ export class NoteChangeQueue {
         this.settingsSubscription = this.settingsService
             .getNewSettingsObservable()
             .subscribe((changed) => {
-                if (changed.excludeFolderPatterns || changed.excludeFrontmatterRules) this.scheduleRelease();
+                if (changed.excludeFolderPatterns || changed.excludeFrontmatterRules || changed.excludeRegexPatterns) {
+                    this.scheduleRelease();
+                }
             });
     }
 
     /** Remembers a note whose queued change was dropped by an exclusion rule. */
     holdExcluded(path: string): void {
         this.heldWhileExcluded.add(path);
+    }
+
+    /** Remembers a note whose text is being taken with the current content patterns. */
+    holdFiltered(path: string): void {
+        const patterns = this.currentPatterns();
+        if (patterns === this.appliedPatterns) this.heldByTypedPatterns.delete(path);
+        else this.heldByTypedPatterns.set(path, patterns);
     }
 
     /** Waits out the typing, as for an edit, so half-typed rules release nothing. */
@@ -147,7 +169,7 @@ export class NoteChangeQueue {
     }
 
     private releaseHeld(): void {
-        const released: TFile[] = [];
+        const release = new Set<TFile>();
         for (const path of [...this.heldWhileExcluded]) {
             const file = this.vault.getAbstractFileByPath(path);
             if (file instanceof TFile && !this.isFileIncluded(file)) continue;
@@ -155,8 +177,17 @@ export class NoteChangeQueue {
             // A rule that was applied is undone by Apply rules only, as the
             // settings say; a note still in the index keeps up with its text.
             if (file instanceof TFile && (this.mTimeStore.getMTime(path) !== undefined
-                || this.isFileIncluded(file, this.appliedRules))) released.push(file);
+                || this.isFileIncluded(file, this.appliedRules))) release.add(file);
         }
+        const patterns = this.currentPatterns();
+        for (const [path, used] of [...this.heldByTypedPatterns]) {
+            const file = this.vault.getAbstractFileByPath(path);
+            // An excluded note stays held, for when that rule goes away.
+            if (used === patterns || (file instanceof TFile && !this.isFileIncluded(file))) continue;
+            this.heldByTypedPatterns.delete(path);
+            if (file instanceof TFile) release.add(file);
+        }
+        const released = [...release];
         const superseded = this.takeQueuedChanges(released.map((file) => file.path));
         this.enqueue(released.flatMap((file) => [...sourceDeletions(superseded, file.path), {
             path: file.path,
@@ -297,6 +328,8 @@ export class NoteChangeQueue {
     async enqueueAllNotes(): Promise<void> {
         this.heldWhileExcluded.clear();
         this.appliedRules = this.currentRules();
+        this.heldByTypedPatterns.clear();
+        this.appliedPatterns = this.currentPatterns();
         // Get all files that should be indexed according to current rules
         const allFiles = this.vault.getMarkdownFiles();
         const filteredFiles = allFiles.filter((file) =>

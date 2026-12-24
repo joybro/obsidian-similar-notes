@@ -47,7 +47,8 @@ describe("indexing pauses while the model server refuses or fails", () => {
             },
         };
         queue = new NoteChangeQueue(
-            {} as never, {} as never, mtimes as never, {} as never, store as never
+            {} as never, {} as never, mtimes as never,
+            { get: () => ({ excludeRegexPatterns: [] }) } as never, store as never
         );
         service = new NoteIndexingService(
             { findByPath: async (path: string) => ({ path, title: path, content: `text of ${path}` }) } as never,

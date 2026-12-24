@@ -96,6 +96,15 @@ excluded by the rules last put in force (startup sync, Apply rules, Reindex). A
 note those rules excluded is not queued when a rule goes away: Apply rules adds
 it back, unless it is still in the index, which then must not keep its old text.
 
+**Content patterns follow the same idea.** A half-typed one can match all text
+(`.` on the way to `.*draft.*`), and a note indexed then has no rows. A note
+whose text is taken while the content patterns differ from those last put in
+force (startup sync, Reindex) is held with the patterns used. When the settings
+have stayed the same for the indexing delay, each held note taken with other
+patterns than the current ones is queued again, unless the rules exclude it.
+Notes indexed before the typing are left alone: the setting says Reindex
+applies a pattern to all notes.
+
 The same processing-time check also applies the current **path patterns**
 (`excludeFolderPatterns`), with the same removal end-state. The event-time
 path filter alone is not enough: a change that was already queued (or waiting

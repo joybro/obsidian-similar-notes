@@ -206,7 +206,7 @@ export class IndexSettingsSection {
             { name: "Include frontmatter in indexing and search", render: (setting) => {
                 setting
                     .setName("Include frontmatter in indexing and search")
-                    .setDesc("If enabled, the frontmatter of each note will be included in the similarity index and search.")
+                    .setDesc("If enabled, the frontmatter of each note will be included in the similarity index and search. Note: Only applies to newly modified notes. Use Reindex to apply to all notes.")
                     .addToggle((toggle) => {
                         toggle.setValue(settings.includeFrontmatter).onChange(async (value) => {
                             await settingsService.update({ includeFrontmatter: value });

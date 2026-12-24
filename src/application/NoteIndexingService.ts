@@ -364,6 +364,8 @@ export class NoteIndexingService {
         // Apply RegExp exclusion patterns before chunking. Shared with the
         // settings-tab tester so the preview matches what is hashed/embedded.
         const settings = this.settingsService.get();
+        // The patterns may be half typed: see NoteChangeQueue.holdFiltered.
+        this.noteChangeQueue.holdFiltered(path);
         const filteredContent = applyExclusionPatterns(
             note.content ?? "",
             settings.excludeRegexPatterns || []

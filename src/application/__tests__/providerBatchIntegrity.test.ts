@@ -95,6 +95,7 @@ async function makeIndexer(vectorSize: number) {
     const queue = {
         getReadyChanges$: () => EMPTY,
         getFileChangeCount: () => 0,
+        holdFiltered: () => {},
         getIndexableTextHash: () => undefined,
         clearIndexableTextHash: () => Promise.resolve(),
         markNoteChangeProcessed: (c: NoteChange) => {

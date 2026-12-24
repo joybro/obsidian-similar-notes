@@ -66,6 +66,7 @@ function setup(contents: Record<string, string>) {
         {
             getReadyChanges$: () => EMPTY,
             getFileChangeCount: () => 0,
+            holdFiltered: () => {},
             getIndexableTextHash: (path: string) => hashes.get(path),
             clearIndexableTextHash: async (path: string) => void hashes.delete(path),
             markNoteChangeProcessed: async (change: NoteChange, hash?: string) => {

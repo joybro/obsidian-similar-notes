@@ -40,6 +40,7 @@ function makeService() {
         getIndexableTextHash: vi.fn().mockReturnValue(undefined),
         clearIndexableTextHash: vi.fn().mockResolvedValue(undefined),
         holdExcluded: vi.fn(),
+        holdFiltered: vi.fn(),
         markNoteChangeProcessed: vi.fn().mockResolvedValue(undefined),
     };
     const erroredStore = {
