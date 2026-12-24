@@ -2,7 +2,7 @@ import { getNoteDisplayText } from "@/utils/displayUtils";
 import { propertyTitle } from "@/utils/propertyTitle";
 import type { App } from "obsidian";
 import { Modal, Notice, Platform, TFile } from "obsidian";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { SimilarNote } from "@/domain/model/SimilarNote";
 import type { TextSearchService } from "@/domain/service/TextSearchService";
@@ -62,7 +62,8 @@ interface SearchResultItemProps {
     file: TFile | null;
     isSelected: boolean;
     noteDisplayMode: "title" | "path" | "smart";
-    allFiles: TFile[];
+    /** The titles of all rows, for smart display names. */
+    shownTitles: string[];
     /** Row title: the title property's value, else the indexed title. */
     title: string;
     onSelect: () => void;
@@ -75,7 +76,7 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({
     file,
     isSelected,
     noteDisplayMode,
-    allFiles,
+    shownTitles,
     title,
     onSelect,
     onOpen,
@@ -99,7 +100,7 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({
     };
 
     const displayText = file
-        ? getNoteDisplayText(file, title, { noteDisplayMode }, allFiles)
+        ? getNoteDisplayText(file, title, { noteDisplayMode }, shownTitles)
         : title;
 
     return (
@@ -214,18 +215,20 @@ function useSemanticSearch(textSearchService: TextSearchService) {
     return { query, setQuery, results, selectedIndex, setSelectedIndex, isSearching, searchedQuery, tokenWarning };
 }
 
-// The result notes that still exist as files (for smart display names).
-function useResultFiles(app: App, results: SimilarNote[]): TFile[] {
-    const resultFiles = useMemo(() => {
-        return results.map((note) => {
-            const file = app.vault.getAbstractFileByPath(note.path);
-            return file instanceof TFile ? file : null;
-        });
-    }, [results, app.vault]);
+interface ResultRow {
+    note: SimilarNote;
+    /** Null when the note no longer exists as a file. */
+    file: TFile | null;
+    title: string;
+}
 
-    return useMemo(() => {
-        return resultFiles.filter((f): f is TFile => f !== null);
-    }, [resultFiles]);
+// The results with the file and title each row shows.
+function resultRows(app: App, results: SimilarNote[], titleProperty: string): ResultRow[] {
+    return results.map((note) => {
+        const found = app.vault.getAbstractFileByPath(note.path);
+        const file = found instanceof TFile ? found : null;
+        return { note, file, title: rowTitle(app, file, note.title, titleProperty) };
+    });
 }
 
 // Result actions of the search modal: open, insert a link, create a note.
@@ -321,7 +324,8 @@ const SemanticSearchContent: React.FC<SemanticSearchContentProps> = ({
         inputRef.current?.focus();
     }, []);
 
-    const allFiles = useResultFiles(app, results);
+    const rows = resultRows(app, results, titleProperty);
+    const shownTitles = rows.map((row) => row.title);
 
     const { openNote, insertLink, createNote } = useSearchActions(app, results, query, onClose);
 
@@ -367,24 +371,20 @@ const SemanticSearchContent: React.FC<SemanticSearchContentProps> = ({
                     searchedQuery={searchedQuery}
                     resultCount={results.length}
                 />
-                {results.map((note, index) => {
-                    const found = app.vault.getAbstractFileByPath(note.path);
-                    const file = found instanceof TFile ? found : null;
-                    return (
-                        <SearchResultItem
-                            key={note.path}
-                            note={note}
-                            file={file}
-                            isSelected={index === selectedIndex}
-                            noteDisplayMode={noteDisplayMode}
-                            allFiles={allFiles}
-                            title={rowTitle(app, file, note.title, titleProperty)}
-                            onSelect={() => setSelectedIndex(index)}
-                            onOpen={(newTab) => openNote(index, newTab)}
-                            onInsertLink={() => insertLink(index)}
-                        />
-                    );
-                })}
+                {rows.map(({ note, file, title }, index) => (
+                    <SearchResultItem
+                        key={note.path}
+                        note={note}
+                        file={file}
+                        isSelected={index === selectedIndex}
+                        noteDisplayMode={noteDisplayMode}
+                        shownTitles={shownTitles}
+                        title={title}
+                        onSelect={() => setSelectedIndex(index)}
+                        onOpen={(newTab) => openNote(index, newTab)}
+                        onInsertLink={() => insertLink(index)}
+                    />
+                ))}
             </div>
 
             <SearchInstructions />

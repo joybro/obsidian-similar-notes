@@ -30,6 +30,13 @@ show the file name: "Title only", and "Smart" when it does not switch to the
 path. "Full path" still shows the path. The hover tooltip keeps the path, so
 the file stays identifiable.
 
+"Smart" switches a row to its path when another row of the same list has the
+same resolved text, so two rows never read the same. It compares what the rows
+show, not the file names: two files named `a.md` and `b.md` with the same
+`title:` both show their path, and two files named `index.md` with different
+titles show those titles. With an empty `titleProperty` the resolved text is
+the file name, so this is the file-name comparison Smart always made.
+
 ## 4. Where it applies
 
 - The similar notes panel (sidebar and bottom of note).

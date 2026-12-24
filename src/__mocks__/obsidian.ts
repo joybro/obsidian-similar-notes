@@ -84,7 +84,8 @@ export class TFile {
 
     constructor(path: string) {
         this.path = path;
-        const parts = path.split(".");
+        // Like Obsidian: the file name without its folder and extension.
+        const parts = (path.split("/").pop() ?? path).split(".");
         this.extension = parts.pop() || "";
         this.basename = parts.join(".");
     }

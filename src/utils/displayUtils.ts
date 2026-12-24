@@ -1,26 +1,24 @@
 import type { TFile } from "obsidian";
 
 /**
- * Get the display text for a note based on the current settings
+ * Get the display text for a note based on the current settings.
+ * `title` is what the row shows when it does not show the path; `shownTitles`
+ * holds that text for every row of the list, this one included
+ * (title-property spec §3).
  */
 export function getNoteDisplayText(
     file: TFile,
     title: string,
     options: { noteDisplayMode: "title" | "path" | "smart" },
-    allFiles?: TFile[]
+    shownTitles: string[]
 ): string {
     switch (options.noteDisplayMode) {
         case "path":
             return file.path;
         case "smart":
-            // Show path only when there are duplicate note names (basenames)
-            if (allFiles) {
-                const duplicateTitles = allFiles.filter(
-                    (f) => f !== file && f.basename === file.basename
-                );
-                if (duplicateTitles.length > 0) {
-                    return file.path.replace(/\.md$/, "");
-                }
+            // Show the path only when another row would read the same
+            if (shownTitles.filter((shown) => shown === title).length > 1) {
+                return file.path.replace(/\.md$/, "");
             }
             return title;
         case "title":

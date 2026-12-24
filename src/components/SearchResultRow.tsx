@@ -154,7 +154,7 @@ const ResultTitle = ({
             note.file,
             note.title,
             { noteDisplayMode },
-            allSimilarNotes.map((entry) => entry.file)
+            allSimilarNotes.map((entry) => entry.title)
         )}
     </div>
 );

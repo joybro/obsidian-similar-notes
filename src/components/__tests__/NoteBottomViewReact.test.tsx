@@ -113,6 +113,39 @@ describe("SimilarNotesViewReact", () => {
         expect(await screen.findByText("0.85")).toBeInTheDocument();
     });
 
+    test("Smart shows the paths of rows with the same title", async () => {
+        const entry = (path: string, title: string): SimilarNote => ({
+            file: createMockTFile(path),
+            title,
+            preview: "",
+            similarity: 0.9,
+        });
+        bottomViewModelSubject$.next({
+            currentFile,
+            similarNoteEntries: [
+                entry("z/1.md", "Weekly review"),
+                entry("z/2.md", "Weekly review"),
+                entry("a/index.md", "Garden"),
+                entry("b/index.md", "Kitchen"),
+            ],
+            noteDisplayMode: "smart",
+            showLinkButton: false,
+        });
+        const { container } = render(
+            <NoteBottomViewReact
+                workspace={mockWorkspace as unknown as Workspace}
+                leaf={mockLeaf}
+                bottomViewModelSubject$={bottomViewModelSubject$}
+                vaultName="test-vault"
+            />
+        );
+
+        await screen.findByText("Garden");
+        expect(
+            Array.from(container.querySelectorAll(".search-result .tree-item-inner")).map((el) => el.textContent)
+        ).toEqual(["z/1", "z/2", "Garden", "Kitchen"]);
+    });
+
     test("hides content when collapsed", async () => {
         render(
             <NoteBottomViewReact

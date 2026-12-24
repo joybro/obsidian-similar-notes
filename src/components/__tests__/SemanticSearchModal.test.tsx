@@ -344,3 +344,68 @@ describe("SemanticSearchModal title property (title-property spec §4)", () => {
         expect(await rowTitles("title")).toEqual(["Readable title", "plain"]);
     });
 });
+
+describe("SemanticSearchModal Smart display mode (title-property spec §3)", () => {
+    Element.prototype.scrollIntoView = vi.fn();
+
+    afterEach(() => {
+        vi.useRealTimers();
+        document.body.replaceChildren();
+    });
+
+    const smartRows = async (titles: Record<string, string>, titleProperty: string) => {
+        vi.useFakeTimers();
+        const paths = Object.keys(titles);
+        // Obsidian returns the same TFile for a path every time.
+        const files = new Map(paths.map((p) => [p, new TFile(p)]));
+        const app = {
+            vault: { getAbstractFileByPath: (p: string) => files.get(p) ?? null },
+            metadataCache: {
+                getFileCache: (f: TFile) => ({ frontmatter: { title: titles[f.path] } }),
+            },
+        } as unknown as App;
+        const findSimilarNotesFromText = vi.fn(async () => ({
+            similarNotes: paths.map(
+                (p) =>
+                    new SimilarNote(p.split("/").pop()!.replace(/\.md$/, ""), p, 0.9, "a", "q")
+            ),
+            tokenCount: 0,
+            maxTokens: 0,
+            isOverLimit: false,
+        }));
+        const modal = new SemanticSearchModal(
+            app,
+            { findSimilarNotesFromText } as unknown as TextSearchService,
+            "smart",
+            { titleProperty }
+        );
+        withObsidianHelpers(modal.modalEl);
+        withObsidianHelpers(modal.contentEl);
+        document.body.appendChild(modal.modalEl);
+        act(() => modal.onOpen());
+        act(() => {
+            fireEvent.change(modal.modalEl.querySelector("input")!, { target: { value: "city" } });
+        });
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(300);
+        });
+        return Array.from(modal.modalEl.querySelectorAll(".suggestion-title")).map(
+            (el) => el.textContent
+        );
+    };
+
+    test("notes with the same property value show their paths", async () => {
+        expect(
+            await smartRows(
+                { "z/1.md": "Weekly review", "z/2.md": "Weekly review", "z/3.md": "Other" },
+                "title"
+            )
+        ).toEqual(["z/1", "z/2", "Other"]);
+    });
+
+    test("without a property, notes with the same file name show their paths", async () => {
+        expect(
+            await smartRows({ "a/index.md": "A", "b/index.md": "B", "d/c.md": "A" }, "")
+        ).toEqual(["a/index", "b/index", "c"]);
+    });
+});
