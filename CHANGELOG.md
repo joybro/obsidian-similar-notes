@@ -10,6 +10,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+-   **"Copy environment info" leaves out secrets in the server address**: a user name, password or key written into the server URL (`https://me:password@host/v1?key=...`) was copied as it is into text meant for a public bug report. Only the address itself is copied now.
+
 -   **Every inserted link follows "Use [[Wikilinks]]"**: with that Obsidian setting off, the Link button wrote a Markdown link, but dragging a result into a note, picking a link suggestion (`;;`) and Alt+Enter in semantic search still wrote `[[Note]]`. All of them now write `[Note](Note.md)`. With wikilinks on, nothing changes.
 
 -   **Display and exclusion settings show in every open panel at once**: with notes side by side, the panel of the pane you were not in kept its old list after you changed the number of results, the minimum similarity, the display mode, the title property, the Link button or the excluded paths, until you went to that pane. In the note you were in, more sidebar results and newly excluded notes also waited until you opened the note again, and the source chunk could take longer still. All panels now follow as you change the setting.

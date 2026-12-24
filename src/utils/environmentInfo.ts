@@ -109,18 +109,41 @@ function getServerUrl(settings: SimilarNotesSettings): string | null {
     }
 }
 
+/**
+ * The address as it may appear in a public bug report: no user name, password,
+ * query or fragment, since a key can sit in any of them. An address that needs
+ * nothing removed stays as typed. An "@" that does not end a login the URL
+ * parser found may belong to a password with a "/", "?" or "#" in it: where
+ * such a password ends is a guess, so nothing of the address is shown.
+ */
+export function shareableUrl(url: string): string {
+    let parsed: URL | null = null;
+    try {
+        parsed = new URL(url);
+    } catch {
+        // Handled below with the other addresses that are not http(s).
+    }
+    const isHttp = parsed !== null && /^https?:$/.test(parsed.protocol);
+    const hasLogin = isHttp && Boolean(parsed?.username || parsed?.password);
+    if (url.includes("@") && !hasLogin) return "(not shown: it may hold a password)";
+    const withoutLogin = hasLogin ? url.replace(/^(\s*https?:[\\/]*)[^\\/?#]*@/i, "$1") : url;
+    const shown = withoutLogin.replace(/[?#][\s\S]*$/, "");
+    return shown === url ? url : `${shown} (login or query removed)`;
+}
+
 export function collectEnvironmentInfo(
     obsidianVersion: string,
     pluginVersion: string,
     settings: SimilarNotesSettings
 ): EnvironmentInfo {
+    const serverUrl = getServerUrl(settings);
     return {
         platform: getPlatformString(),
         obsidianVersion,
         pluginVersion,
         modelProvider: settings.modelProvider,
         modelId: getModelDisplayName(settings),
-        serverUrl: getServerUrl(settings),
+        serverUrl: serverUrl === null ? null : shareableUrl(serverUrl),
         webGPU: settings.useGPU,
         system: collectSystemInfo(),
         chunkSettings: {

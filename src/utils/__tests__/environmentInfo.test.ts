@@ -137,3 +137,39 @@ describe("formatEnvironmentInfoAsMarkdown: server URL line", () => {
         expect(md).not.toContain("**Server URL**");
     });
 });
+
+describe("the server address in a bug report holds no secret", () => {
+    const line = (settings: Partial<SimilarNotesSettings>) =>
+        formatEnvironmentInfoAsMarkdown(collectEnvironmentInfo("1.12.7", "1.6.0", makeSettings(settings)))
+            .split("\n")
+            .find((l) => l.startsWith("- **Server URL**: "))
+            ?.slice("- **Server URL**: ".length);
+
+    test.each([
+        ["https://me:hunter2@host/v1?key=abc", "https://host/v1 (login or query removed)"],
+        ["https://hunter2@host:8443/v1", "https://host:8443/v1 (login or query removed)"],
+        ["https://me:hunter@2@host/v1", "https://host/v1 (login or query removed)"],
+        ["https://host/v1?key=hunter2", "https://host/v1 (login or query removed)"],
+        ["https://host/v1#hunter2", "https://host/v1 (login or query removed)"],
+        ["host:1234/v1?key=hunter2", "host:1234/v1 (login or query removed)"],
+        ["192.168.0.9:1234/v1#hunter2", "192.168.0.9:1234/v1 (login or query removed)"],
+    ])("%s", (url, shown) => {
+        expect(line({ modelProvider: "openai", openaiUrl: url })).toBe(shown);
+        expect(line({ modelProvider: "ollama", ollamaUrl: url })).toBe(shown);
+    });
+
+    // No scheme, or a password with a character that ends the host part.
+    test.each(["me:hunter2@host/v1", "ftp://me:hunter2@host/v1", "https://me:hun/ter2@host/v1", "https://me:hun?ter2@host/v1", "https://me:hun#ter2@host/v1", "https://hun:123#ter2@host/v1"])(
+        "%s is not shown",
+        (url) => {
+            const shown = line({ modelProvider: "openai", openaiUrl: url });
+            expect(shown).toContain("not shown");
+            expect(shown).not.toMatch(/hun|ter2/);
+        }
+    );
+
+    test.each(["https://api.openai.com/v1", "http://localhost:11434", "http://localhost:11434/", "HTTP://Host/v1", "localhost:11434"])(
+        "%s stays as typed",
+        (url) => expect(line({ modelProvider: "ollama", ollamaUrl: url })).toBe(url)
+    );
+});
