@@ -10,8 +10,6 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
--   **An excluded note is not sent to a cloud provider before Obsidian has read its properties**: with a rule under "Frontmatter properties" and OpenAI or Gemini, the text of an excluded note could still be sent when the plugin reached the note before Obsidian had read its properties, for example just after the note was created or synced. Until then the plugin took it for a note without properties. The plugin now also reads the properties from the note's text before it sends anything. For the same reason, the properties of other notes could end up in the index with "Include frontmatter in indexing and search" off; they no longer do.
-
 -   **Display and exclusion settings show in every open panel at once**: with notes side by side, the panel of the pane you were not in kept its old list after you changed the number of results, the minimum similarity, the display mode, the title property, the Link button or the excluded paths, until you went to that pane. In the note you were in, more sidebar results and newly excluded notes also waited until you opened the note again, and the source chunk could take longer still. All panels now follow as you change the setting.
 
 -   **Typing Japanese or Chinese in semantic search no longer opens a note**: the Enter that confirms the text you are composing also opened the highlighted result and closed the search, and the arrow keys moved the highlight while you were choosing a candidate. These keys now only go to the input method; press Enter once more to open the result.
@@ -143,6 +141,12 @@ All notable changes to this project will be documented in this file.
 -   **Ollama batches stay within the request size limit for notes with tables or code**: a batch of sections was measured by its text alone, so sections with many quotes, backslashes or line breaks (tables, code) made a request larger than the 8 KB limit the plugin keeps to. Batches are now measured as the request that is sent.
 
 -   **Gemini token counting no longer calls a retired model**: the model used to count tokens (`gemini-2.0-flash-lite`) was retired, so every count first sent a request that could only fail, many times per note, before falling back to a local estimate. After the first "not found" answer the plugin now estimates directly.
+
+## [1.10.2] - 2026-12-24
+
+### Fixed
+
+-   **An excluded note is not sent to a cloud provider before Obsidian has read its properties**: with a rule under "Frontmatter properties" and OpenAI or Gemini, the text of an excluded note could still be sent when the plugin reached the note before Obsidian had read its properties, for example just after the note was created or synced. Until then the plugin took it for a note without properties. The plugin now also reads the properties from the note's text before it sends anything. For the same reason, the properties of other notes could end up in the index with "Include frontmatter in indexing and search" off; they no longer do.
 
 ## [1.10.0] - 2026-12-19
 
