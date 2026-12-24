@@ -32,6 +32,9 @@ function managerFor(leaves: WorkspaceLeaf[]) {
     } as unknown as App;
     const coordinator = {
         getNoteBottomViewModelObservable: () => NEVER,
+        rowChanges$: NEVER,
+        listsOutdated$: NEVER,
+        listForPane: async () => null,
     } as unknown as SimilarNoteCoordinator;
     const showAtBottom$ = new Subject<boolean>();
     const manager = new NoteBottomViewManager(app, coordinator, true, showAtBottom$);
