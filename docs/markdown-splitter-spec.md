@@ -17,9 +17,11 @@ Algorithm (unchanged from the library):
 2. Split before each occurrence, so each piece keeps its separator at its
    start. Drop empty pieces.
 3. Pieces shorter than `chunkSize` (measured with the length function, which is
-   the embedding model's token count) are packed into chunks of at most
-   `chunkSize`, carrying up to `chunkOverlap` of the previous chunk's tail into
-   the next. Each chunk is trimmed; blank chunks are dropped.
+   the provider's `countTokens`: the model's tokenizer for the built-in model,
+   an estimate for Ollama, OpenAI and Gemini, see `semantic-chunk-size-spec.md`)
+   are packed into chunks of at most `chunkSize`, carrying up to `chunkOverlap`
+   of the previous chunk's tail into the next. Each chunk is trimmed; blank
+   chunks are dropped.
 4. A piece of `chunkSize` or more is split again with the remaining separators.
 
 ## Why a local port

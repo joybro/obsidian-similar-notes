@@ -175,8 +175,6 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
     }
 
     async countTokens(text: string): Promise<number> {
-        // Use Gemini's countTokens API for accurate token counting
-        // Falls back to estimation if API is unavailable
         return this.geminiClient.countTokens(text);
     }
 

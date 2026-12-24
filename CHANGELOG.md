@@ -106,6 +106,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Results with the same title can be told apart**: with **Title property** set, two notes whose property has the same title looked the same in the panel and in semantic search, even with "Note display mode" on "Smart (path when duplicates exist)". In that mode both now show their path. Two notes with the same file name but different titles now show their titles instead of their paths.
 
+-   **With Gemini, counting tokens sends no request**: after each start, the plugin still sent the first text it had to count (a piece of a note, or what you searched for) to Google's retired counting model, which only answers "not found". Token counts are now always estimated on your device. How notes are split does not change, so no reindex is needed.
+
 ## [1.11.0] - 2026-12-22
 
 ### Added

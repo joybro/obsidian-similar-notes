@@ -132,10 +132,21 @@ expressed in each provider's own `countTokens` unit, which differs:
   ≈ 1 KB ≈ ~250 real tokens for English. Smaller than 512 *real* tokens, but
   comfortably inside the sweet spot and empirically the point where the on-topic
   signal surfaces (table above).
-- Transformers/OpenAI/Gemini use a real tokenizer, so 512 units ≈ 512 real tokens.
+- The built-in model counts with its own tokenizer, so 512 units = 512 real tokens.
+- OpenAI and Gemini count with an estimate from the text's length, without a
+  request: when more than 80% of the characters are ASCII, 4 characters are one
+  unit (512 units ≈ 2,000 characters); otherwise 1 character is one unit (512
+  units ≈ 500 characters, so also for an English note with many non-ASCII
+  characters). The real count can be higher or lower. Gemini's own count needs a
+  request per count to a model that Google can retire, as happened to
+  `gemini-2.0-flash-lite` on 2026-06-01.
 
-A single constant in mixed units is a deliberate simplicity trade: both ends land
-in the good retrieval range, so per-provider tuning is not worth the complexity.
+A single constant in mixed units is a deliberate simplicity trade: the units
+differ, but none makes chunks as coarse as the old 2048, so per-provider tuning
+is not worth the complexity.
+
+Changing how a provider counts moves its chunk boundaries, so notes indexed
+before and after would be split differently until a full reindex.
 
 ### Cost
 
