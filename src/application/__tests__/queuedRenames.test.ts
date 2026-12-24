@@ -93,7 +93,7 @@ async function makeWorld() {
     } };
     const splitter = { split: async (note: Note) => [new NoteChunk(note.path, note.title, note.content, 0, 1, [])] };
     const app = { vault, metadataCache: cache, workspace: { getActiveFile: () => null } };
-    const service = new NoteIndexingService(notes as never, repo as never, queue, splitter as never, embedding as never, {} as never, settings as never, app as never, errorStore as never);
+    const service = new NoteIndexingService(notes as never, repo as never, queue, splitter as never, embedding as never, { dropCachedLists: () => undefined } as never, settings as never, app as never, errorStore as never);
     await queue.initialize();
     const rename = (path: string) => {
         const oldPath = file.path;

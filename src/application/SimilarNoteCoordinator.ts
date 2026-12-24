@@ -215,6 +215,15 @@ export class SimilarNoteCoordinator {
         });
     }
 
+    /**
+     * The index changed: lists found before it are not served again, so a
+     * note the user comes back to is searched on the index as it is now. The
+     * list on the page stays; the indexing service refreshes the open note's.
+     */
+    dropCachedLists() {
+        this.cache.clear();
+    }
+
     private pendingOtherThan(path: string): number {
         return Math.max(0, this.pendingIndexCount - this.queuedCountFor(path));
     }

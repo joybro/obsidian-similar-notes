@@ -131,7 +131,7 @@ Backlinks core plugin is off or "Backlinks in document" is off (the element
 stays, empty or hidden), so the panel shows in those vaults too. A view with no backlinks
 element at all gets no bottom panel; the sidebar is unchanged.
 
-## 6. The panel follows renames and deletions
+## 6. The panel follows the vault and the index
 
 Users act on what the panel shows: they delete a duplicate or rename a note
 they found there. The lists used to be renewed only when the open note itself
@@ -145,7 +145,16 @@ note, and a renamed note kept its old name.
   the queue of notes to index has emptied, the panel searches once more, so
   the next best note takes the free place. Deleting many notes runs that
   search once.
-- A cached list is read against the vault as it is now: titles are resolved
+- The panel keeps the lists of the last 20 notes, so going back and forth
+  between notes does not search again. A kept list is only good for the index
+  it was found on: when the indexed text of any note has changed, all kept
+  lists are dropped. They used to be kept until the note itself was edited,
+  so a similar note written since was missing on return, an edit that was
+  indexed after leaving and coming back never reached the list, and "Reindex
+  all notes" with another model left the lists of the old one. The search on
+  return reads stored vectors; only a note without any (excluded, or not
+  indexed yet) is embedded again.
+- A kept list is read against the vault as it is now: titles are resolved
   again, and a list that lost a note to a deletion is searched again.
 - The open note is remembered as a file, not as a path. Obsidian sends no
   `file-open` when the open note is renamed, it only changes the path of the
@@ -167,7 +176,7 @@ note, and a renamed note kept its old name.
   finding the backlinks in either place and following them across mode
   switches. By hand: open a note in the reading view and switch it between
   modes; the panel shows above "Linked mentions" in both.
-- Section 6: `src/application/__tests__/panelFollowsVault.test.ts` and
-  `renamedOpenNote.test.ts` beside it. By hand:
+- Section 6: `src/application/__tests__/panelFollowsVault.test.ts`,
+  `renamedOpenNote.test.ts` and `panelFreshLists.test.ts` beside it. By hand:
   with a note open, rename and delete notes listed in its panel; then create
   a note, rename it while it is open, write a sentence and wait for results.

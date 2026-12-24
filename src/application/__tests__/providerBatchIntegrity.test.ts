@@ -142,6 +142,7 @@ async function makeIndexer(vectorSize: number) {
         embeddingService,
         {
             emitNoteBottomViewModelFromPath: vi.fn(),
+            dropCachedLists: vi.fn(),
             refreshCachedNoteMetadataFromPath: vi.fn(),
         } as never,
         { get: () => settings } as never,

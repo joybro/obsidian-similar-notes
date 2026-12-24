@@ -101,7 +101,7 @@ The exclusion behavior also has these consequences:
   still treated as cloud (the URL is not inspected). The "Path patterns"
   setting description states this, including "after you apply the rules".
 - The results cache (`SimilarNoteCoordinator`, keyed on the source note's
-  mtime) does not decide exclusion. Every read and every refresh drops targets
+  mtime and dropped when the index changes) does not decide exclusion. Every read and every refresh drops targets
   that are excluded *now* (path patterns or frontmatter rules), and an
   excluded source under a cloud provider bypasses the cache, so an exclusion
   applied after results were cached takes effect on the next open without

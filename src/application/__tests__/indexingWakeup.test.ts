@@ -52,7 +52,7 @@ function fixture(parallel = false) {
         },
     };
     const service = new NoteIndexingService(repository as never, chunks as never, queue, {} as never,
-        { supportsParallelProcessing: () => parallel } as never, {} as never, settings as never,
+        { supportsParallelProcessing: () => parallel } as never, { dropCachedLists: () => undefined } as never, settings as never,
         { workspace: { getActiveFile: () => null } } as never, errors as never);
     cleanups.push(() => { service.stopLoop(); queue.cleanup(); });
     return {

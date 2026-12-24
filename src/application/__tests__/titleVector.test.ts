@@ -142,6 +142,7 @@ function makeWorld(files: Record<string, string>) {
         embeddingService as never,
         {
             emitNoteBottomViewModelFromPath: vi.fn(),
+            dropCachedLists: vi.fn(),
             refreshCachedNoteMetadataFromPath: vi.fn(async () => true),
         } as never,
         {

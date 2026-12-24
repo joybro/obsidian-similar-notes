@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+-   **Coming back to a note shows similar notes written since**: the panel kept the list it had found when you first opened a note, until you edited that note or restarted Obsidian. A similar note written in the meantime was missing from it, and so was the effect of an edit when you left the note and came back before the edit was indexed. The panel now looks again when the index has changed.
+
 -   **The panel follows a new note you name before writing**: after the open note was renamed, the panel no longer updated while you wrote. A new note that you named first and then wrote in kept "Write a few lines and similar notes will appear here." until you opened it again. The panel now keeps up with the note after a rename.
 
 -   **Deleted and renamed notes leave the panel's list**: when you deleted a note that the panel listed, its row stayed, also after you opened another note and came back, and clicking it created an empty note with that name. A renamed note kept its old name in the list. The list now follows at once, and after a deletion the next best note takes the free place.

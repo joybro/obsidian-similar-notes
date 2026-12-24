@@ -61,6 +61,7 @@ function makeService() {
     };
     const similarNoteCoordinator = {
         emitNoteBottomViewModelFromPath: vi.fn(),
+        dropCachedLists: vi.fn(),
         refreshCachedNoteMetadataFromPath: vi.fn().mockResolvedValue(true),
     };
     const settingsService = {

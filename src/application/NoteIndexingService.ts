@@ -464,7 +464,12 @@ export class NoteIndexingService {
         this.refreshActiveNote(path);
     }
 
+    /**
+     * After the chunks of `path` changed. Lists found before may lack it now;
+     * a deletion needs no such call, the panel drops missing notes itself.
+     */
     private refreshActiveNote(path: string): void {
+        this.similarNoteCoordinator.dropCachedLists();
         const activeFile = this.app.workspace.getActiveFile();
         if (!activeFile || activeFile.path !== path) {
             return;

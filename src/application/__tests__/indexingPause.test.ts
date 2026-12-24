@@ -63,7 +63,7 @@ describe("indexing pauses while the model server refuses or fails", () => {
                     return texts.map(() => [1]);
                 },
             } as never,
-            {} as never,
+            { dropCachedLists: () => undefined } as never,
             { get: () => ({}) } as never,
             { workspace: { getActiveFile: () => null }, vault: { getFileByPath: () => null } } as never,
             store as never

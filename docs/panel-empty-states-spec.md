@@ -171,7 +171,8 @@ and when results arrive they are shown with the current setting.
 
 `SimilarNoteCoordinator` does not cache a search failure or a failed embedding (reopening retries,
 as the text says), a skipped excluded-note search, or an empty search while
-notes are queued.
+notes are queued. Kept lists are dropped when the index changes
+(`docs/obsidian-host-integration-spec.md` §6).
 
 ## Switching notes while a search runs
 

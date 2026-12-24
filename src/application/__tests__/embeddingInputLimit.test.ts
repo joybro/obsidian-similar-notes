@@ -53,6 +53,7 @@ function makeWorld(path: string, content: string) {
         embeddingService as never,
         {
             emitNoteBottomViewModelFromPath: vi.fn(),
+            dropCachedLists: vi.fn(),
             refreshCachedNoteMetadataFromPath: vi.fn(async () => true),
         } as never,
         {
