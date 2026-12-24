@@ -26,6 +26,24 @@ When the button is pressed, it reads the provider selected and the values entere
 
 After `Continue` is pressed and before saving, the model information (parameter count, vector size) is looked up. The built-in model asks Hugging Face, Ollama asks the server URL being applied this time, and OpenAI and Gemini look it up in a table of known models without sending a request. If the lookup fails (server unreachable, no such model) or there is no answer, saving is not blocked: the settings are saved without model information and the model is reloaded. A wrong server URL, API key or model shows up in that model load, and the person sees the notice "Similar Notes: Failed to load <provider> model: <reason>". If the API key is empty for the OpenAI default URL or for Gemini, no request is sent and it stops in a state that says the key is missing.
 
+## The API key belongs to its server
+
+The OpenAI / Compatible section has one URL field and one key field, and a key
+given to one service must not reach another because only the URL was changed
+(most local servers are plain http, so it would also be readable on the network).
+
+- When the URL points to another server than the saved one (scheme, host or
+  port differs, or the address cannot be read) and nothing was typed in the key
+  field, the key field empties and its description says the saved key is not
+  sent to this server and that applying removes it. `Test` and `Apply Changes`
+  then send no key.
+- A key typed in this visit is used whatever the URL is, before or after it.
+- When the URL points to the saved server again, the saved key is back in the
+  field. Another path on the same server keeps the key.
+- Applying saves what the field shows, so the old key is gone: going back to the
+  old server later asks for it again. One key per server is not kept.
+- Tests: `src/components/__tests__/openaiKeyScope.test.ts`.
+
 ## Confirmation dialog
 
 When indexing for the first time into an empty index or reindexing with the same model, the confirmation dialog shows the provider name.

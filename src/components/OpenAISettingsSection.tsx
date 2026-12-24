@@ -1,5 +1,6 @@
 import { OpenAIClient } from "@/adapter/openai";
 import type { SimilarNotesSettings } from "@/application/SettingsService";
+import { DEFAULT_OPENAI_URL } from "@/domain/service/missingApiKey";
 import { isCustomOpenAIModel, OPENAI_MODELS } from "@/domain/service/openaiModels";
 import { Notice } from "obsidian";
 import type { SettingRow } from "./settingDefinitions";
@@ -20,9 +21,13 @@ interface OpenAISettingsSectionProps {
     onRender: () => void;
     // Getter functions to get latest temp values (to avoid closure issues)
     getTempValues?: () => { url?: string; apiKey?: string; model?: string };
+    /** The saved key is held back: the URL points to another server. */
+    isKeyWithheld?: () => boolean;
 }
 
-const DEFAULT_OPENAI_URL = "https://api.openai.com/v1";
+const KEY_DESC = "Your OpenAI API key (required for OpenAI, optional for local servers)";
+const WITHHELD_KEY_DESC =
+    "Your saved key belongs to another server, so it is not sent to this one, and applying removes it. Enter a key if this server needs one.";
 
 export function getOpenAISettingBuilders(props: OpenAISettingsSectionProps): SettingRow[] {
     const {
@@ -31,8 +36,6 @@ export function getOpenAISettingBuilders(props: OpenAISettingsSectionProps): Set
         tempOpenaiApiKey,
         tempOpenaiModel,
         tempOpenaiMaxTokens,
-        onOpenaiUrlChange,
-        onOpenaiApiKeyChange,
         onOpenaiModelChange,
         onOpenaiMaxTokensChange,
         onRender,
@@ -45,34 +48,7 @@ export function getOpenAISettingBuilders(props: OpenAISettingsSectionProps): Set
     const isCustomModel = isCustomOpenAIModel(openaiModel);
 
     const builders: SettingRow[] = [
-        // Server URL
-        { name: "Server URL", render: (setting) => {
-            setting
-                .setName("Server URL")
-                .setDesc("URL of your OpenAI-compatible server (default: https://api.openai.com/v1)")
-                .addText((text) => {
-                    text.setPlaceholder(DEFAULT_OPENAI_URL)
-                        .setValue(openaiUrl)
-                        .onChange((value) => {
-                            onOpenaiUrlChange(value);
-                        });
-                });
-        } },
-        // API Key
-        { name: "API key", render: (setting) => {
-            setting
-                .setName("API key")
-                .setDesc("Your OpenAI API key (required for OpenAI, optional for local servers)")
-                .addText((text) => {
-                    text.setPlaceholder("sk-...")
-                        .setValue(openaiApiKey)
-                        .onChange((value) => {
-                            onOpenaiApiKeyChange(value);
-                        });
-                    // Make it a password field
-                    text.inputEl.type = "password";
-                });
-        } },
+        ...openaiServerRows(props, openaiUrl, openaiApiKey),
         // Model dropdown
         { name: "Model", render: (setting) => {
             setting
@@ -117,6 +93,59 @@ export function getOpenAISettingBuilders(props: OpenAISettingsSectionProps): Set
     builders.push(openaiTestConnectionRow(settings, getTempValues));
 
     return builders;
+}
+
+// Server URL and API key. The key row follows the URL as it is typed: a saved
+// key is held back from another server (openaiKeyScope).
+function openaiServerRows(
+    { settings, onOpenaiUrlChange, onOpenaiApiKeyChange, isKeyWithheld }: OpenAISettingsSectionProps,
+    openaiUrl: string,
+    openaiApiKey: string
+): SettingRow[] {
+    let showKey = () => {};
+
+    return [
+        // Server URL
+        { name: "Server URL", render: (setting) => {
+            setting
+                .setName("Server URL")
+                .setDesc("URL of your OpenAI-compatible server (default: https://api.openai.com/v1)")
+                .addText((text) => {
+                    text.setPlaceholder(DEFAULT_OPENAI_URL)
+                        .setValue(openaiUrl)
+                        .onChange((value) => {
+                            onOpenaiUrlChange(value);
+                            showKey();
+                        });
+                });
+        } },
+        // API Key
+        { name: "API key", render: (setting) => {
+            setting
+                .setName("API key")
+                .setDesc(isKeyWithheld?.() ? WITHHELD_KEY_DESC : KEY_DESC)
+                .addText((text) => {
+                    let withheld = isKeyWithheld?.() ?? false;
+                    text.setPlaceholder("sk-...")
+                        .setValue(openaiApiKey)
+                        .onChange((value) => {
+                            onOpenaiApiKeyChange(value);
+                            // From here on the field holds the user's own text.
+                            withheld = false;
+                            setting.setDesc(KEY_DESC);
+                        });
+                    // Make it a password field
+                    text.inputEl.type = "password";
+                    showKey = () => {
+                        const now = isKeyWithheld?.() ?? false;
+                        if (now === withheld) return;
+                        withheld = now;
+                        text.setValue(now ? "" : settings.openaiApiKey ?? "");
+                        setting.setDesc(now ? WITHHELD_KEY_DESC : KEY_DESC);
+                    };
+                });
+        } },
+    ];
 }
 
 // Custom model ID and its max tokens, shown only for a model outside the list.

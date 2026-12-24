@@ -1,9 +1,7 @@
-import type { SettingsService } from "@/application/SettingsService";
-import type { SimilarNotesSettings } from "@/application/SettingsService";
+import type { SettingsService, SimilarNotesSettings } from "@/application/SettingsService";
 import type { EmbeddingService } from "@/domain/service/EmbeddingService";
 import { isCustomOpenAIModel } from "@/domain/service/openaiModels";
-import { Platform } from "obsidian";
-import type { App, ButtonComponent, Setting } from "obsidian";
+import { Platform, type App, type ButtonComponent, type Setting } from "obsidian";
 import type MainPlugin from "../main";
 import {
     applyButtonDescription,
@@ -14,6 +12,7 @@ import { getGeminiSettingBuilders } from "./GeminiSettingsSection";
 import { applyModelChanges } from "./modelChangesApplier";
 import { buildCurrentModelDescription } from "./modelDescriptionBuilder";
 import { getOllamaSettingBuilders } from "./OllamaSettingsSection";
+import { isSavedKeyWithheld } from "./openaiKeyScope";
 import { getOpenAISettingBuilders } from "./OpenAISettingsSection";
 import type { SettingRow, SettingRowGroup } from "./settingDefinitions";
 import { UsageStatsSection } from "./UsageStatsSection";
@@ -47,6 +46,7 @@ export class ModelSettingsSection {
     private tempUseGPU?: boolean;
     private tempOpenaiUrl?: string;
     private tempOpenaiApiKey?: string;
+    private openaiKeyEdited = false;
     private tempOpenaiModel?: string;
     private tempOpenaiMaxTokens?: number | null;
     /** The saved settings the temporary state was last synced from. */
@@ -328,6 +328,11 @@ export class ModelSettingsSection {
         return ollama;
     }
 
+    /** The key for the server in the URL field: "" when the saved one is another server's. */
+    private openaiKeyToUse = (settings: SimilarNotesSettings) => (this.isKeyWithheld(settings) ? "" : this.tempOpenaiApiKey);
+    private isKeyWithheld = (settings: SimilarNotesSettings) =>
+        isSavedKeyWithheld(settings, this.tempOpenaiUrl, this.openaiKeyEdited);
+
     private getOpenAIRows(
         settings: SimilarNotesSettings,
         onRender: () => void
@@ -335,7 +340,7 @@ export class ModelSettingsSection {
         return getOpenAISettingBuilders({
             settings,
             tempOpenaiUrl: this.tempOpenaiUrl,
-            tempOpenaiApiKey: this.tempOpenaiApiKey,
+            tempOpenaiApiKey: this.openaiKeyToUse(settings),
             tempOpenaiModel: this.tempOpenaiModel,
             tempOpenaiMaxTokens: this.tempOpenaiMaxTokens,
             onOpenaiUrlChange: (value: string) => {
@@ -344,6 +349,7 @@ export class ModelSettingsSection {
             },
             onOpenaiApiKeyChange: (value: string) => {
                 this.tempOpenaiApiKey = value;
+                this.openaiKeyEdited = true;
                 this.updateApplyButtonState(settings);
             },
             onOpenaiModelChange: (value: string) => {
@@ -356,10 +362,9 @@ export class ModelSettingsSection {
             },
             onRender,
             getTempValues: () => ({
-                url: this.tempOpenaiUrl,
-                apiKey: this.tempOpenaiApiKey,
-                model: this.tempOpenaiModel,
+                url: this.tempOpenaiUrl, apiKey: this.openaiKeyToUse(settings), model: this.tempOpenaiModel,
             }),
+            isKeyWithheld: () => this.isKeyWithheld(settings),
         });
     }
 
@@ -382,7 +387,7 @@ export class ModelSettingsSection {
                     tempOllamaModel: this.tempOllamaModel,
                     tempUseGPU: this.tempUseGPU,
                     tempOpenaiUrl: this.tempOpenaiUrl,
-                    tempOpenaiApiKey: this.tempOpenaiApiKey,
+                    tempOpenaiApiKey: this.openaiKeyToUse(settings),
                     tempOpenaiModel: this.tempOpenaiModel,
                     tempOpenaiMaxTokens: this.tempOpenaiMaxTokens,
                     tempGeminiApiKey: this.tempGeminiApiKey,
@@ -470,6 +475,7 @@ export class ModelSettingsSection {
         this.tempUseGPU = undefined;
         this.tempOpenaiUrl = undefined;
         this.tempOpenaiApiKey = undefined;
+        this.openaiKeyEdited = false;
         this.tempOpenaiModel = undefined;
         this.tempOpenaiMaxTokens = undefined;
         this.tempGeminiApiKey = undefined;
