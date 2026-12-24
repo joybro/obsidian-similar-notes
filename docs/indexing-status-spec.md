@@ -267,8 +267,10 @@ after a folder is newly excluded or a file is deleted.)
 - While the tab is open the counts and the list follow the stores, at most four
   times a second. One refresh goes over every note of the vault, and thousands
   of notes can enter or leave the errored list one by one in a moment (the
-  server stops during the first indexing, or answers again, §3), so a refresh
-  per change would keep the window from responding.
+  server stops during the first indexing, or answers again, §3). A refresh per
+  change never blocked the window (3,000 notes on a desktop, no delay over 30 ms),
+  but it slowed the queue it was reporting on: emptying the errored list took
+  about 9 seconds, against 2 with the limit.
 
 ### 4.7 UI — `StatusBarView.ts`
 
