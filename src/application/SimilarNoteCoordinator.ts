@@ -15,7 +15,7 @@ import { BehaviorSubject, type Observable } from "rxjs";
 import type { SettingsService } from "./SettingsService";
 import log from "loglevel";
 import { logRejection } from "@/utils/logRejection";
-import { SimilarNoteCache, toSimilarNoteEntries, panelEmptyReason } from "./similarNoteResults";
+import { SimilarNoteCache, mayEmbedOnOpen, toSimilarNoteEntries, panelEmptyReason } from "./similarNoteResults";
 
 interface SimilarNotesWithStatus {
     notes: SimilarNoteEntry[];
@@ -426,15 +426,8 @@ export class SimilarNoteCoordinator {
         file: TFile
     ): Promise<SimilarNotesWithStatus> {
         const settings = this.settingsService.get();
-        // Excluded notes have no indexed chunks, so opening one would embed
-        // its text on the fly. With a cloud provider that sends it off the
-        // device, which the user opted out of by excluding it
-        // (frontmatter-exclusion spec §2.1). Local providers keep the panel.
-        const isCloudProvider =
-            settings.modelProvider === "openai" ||
-            settings.modelProvider === "gemini";
-        const allowAdHocEmbedding = !(
-            isCloudProvider && this.isExcluded(file.path)
+        const allowAdHocEmbedding = await mayEmbedOnOpen(
+            file, settings, this.isExcluded, this.noteRepository
         );
 
         // The cache is keyed on the source's mtime only, so an exclusion

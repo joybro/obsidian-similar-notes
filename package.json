@@ -1,6 +1,6 @@
 {
     "name": "obsidian-similar-notes",
-    "version": "1.10.0",
+    "version": "1.10.2",
     "description": "Recommends similar notes to the currently viewed note using semantic embeddings",
     "main": "main.js",
     "scripts": {
@@ -48,7 +48,8 @@
         "tslib": "2.4.0",
         "typescript": "~5.9",
         "typescript-eslint": "^8.73.0",
-        "vitest": "^3.0.8"
+        "vitest": "^3.0.8",
+        "yaml": "^2.9.1"
     },
     "dependencies": {
         "@huggingface/transformers": "^3.6.0",

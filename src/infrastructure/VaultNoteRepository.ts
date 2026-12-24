@@ -1,5 +1,6 @@
 import { Note } from "@/domain/model/Note";
 import type { NoteRepository } from "@/domain/repository/NoteRepository";
+import { splitFrontmatter } from "@/utils/frontmatterText";
 import type { App, TFile } from "obsidian";
 
 export class VaultNoteRepository implements NoteRepository {
@@ -41,7 +42,9 @@ export class VaultNoteRepository implements NoteRepository {
         const raw = await this.app.vault.cachedRead(file);
         const cache = this.app.metadataCache.getFileCache(file);
 
-        if (!cache?.frontmatterPosition) return raw;
+        // Not parsed by the app yet: find the block in the text.
+        if (!cache) return splitFrontmatter(raw).body;
+        if (!cache.frontmatterPosition) return raw;
 
         const { end } = cache.frontmatterPosition;
         const lines = raw.split("\n");
