@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 
 -   **`；；` works like `;;`**: with a Japanese or Chinese input method on, the `;` key types a full-width `；`, and link suggestions opened only after you switched the input method off. The full-width form now opens them too.
 
+-   **Results open where an Obsidian link would**: clicking a result with Cmd/Ctrl+Alt now opens the note in a pane beside the current one, and with Cmd/Ctrl+Alt+Shift in a new window; both opened a new tab before. A middle click, which did nothing, opens a new tab. The same keys work with a click or Enter in semantic search, where Cmd/Ctrl+Alt used to insert a link; Alt alone still does.
+
 ### Fixed
 
 -   **Your OpenAI key is not sent to another server**: with a saved key, changing only the Server URL (for example to a local server) and pressing Test or Apply Changes sent that key to the new server. The key field now empties when the URL points to another server, and says which server the saved key is for. Enter a key there if the new server needs one; the saved key returns when you put the old address back.

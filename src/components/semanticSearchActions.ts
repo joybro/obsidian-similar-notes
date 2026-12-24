@@ -1,7 +1,8 @@
-import type { App } from "obsidian";
+import type { App, PaneType } from "obsidian";
 import { Notice, TFile } from "obsidian";
 import { logRejection } from "@/utils/logRejection";
 import { getTargetMarkdownView } from "@/utils/viewUtils";
+import { paneFor } from "./openPane";
 
 // Characters illegal in OS file names plus Obsidian link-sensitive characters.
 const ILLEGAL_FILENAME_CHARS = /[\\/:*?"<>|#^[\]]/g;
@@ -101,10 +102,20 @@ export interface SearchKeyEvent {
 export interface SearchKeyContext {
     resultCount: number;
     moveSelection: (delta: number) => void;
-    open: (newTab: boolean) => void;
+    open: (pane: PaneType | boolean) => void;
     insertLink: () => void;
     createNote: () => void;
     close: () => void;
+}
+
+/** Alt alone inserts a link; with Cmd/Ctrl it belongs to "open to the side" and "open in a window". */
+export function openOrInsert(
+    e: Omit<SearchKeyEvent, "key" | "preventDefault">,
+    { open, insertLink }: Pick<SearchKeyContext, "open" | "insertLink">
+): void {
+    const pane = paneFor(e);
+    if (e.altKey && pane !== "split" && pane !== "window") insertLink();
+    else open(pane);
 }
 
 export function handleSemanticSearchKey(e: SearchKeyEvent, ctx: SearchKeyContext): void {
@@ -119,17 +130,11 @@ export function handleSemanticSearchKey(e: SearchKeyEvent, ctx: SearchKeyContext
             break;
         case "Enter":
             e.preventDefault();
-            if (e.shiftKey) {
+            if (e.shiftKey && paneFor(e) !== "window") {
                 ctx.createNote();
                 break;
             }
-            if (ctx.resultCount > 0) {
-                if (e.altKey) {
-                    ctx.insertLink();
-                } else {
-                    ctx.open(e.metaKey || e.ctrlKey);
-                }
-            }
+            if (ctx.resultCount > 0) openOrInsert(e, ctx);
             break;
         case "Escape":
             e.preventDefault();

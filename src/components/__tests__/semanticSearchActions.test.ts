@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 
-vi.mock("obsidian", () => ({
+vi.mock("obsidian", async (importOriginal) => ({
+    Keymap: (await importOriginal<typeof import("obsidian")>()).Keymap,
     MarkdownView: class MarkdownView {},
     Notice: vi.fn(),
     TFile: class TFile {
@@ -280,11 +281,15 @@ describe("handleSemanticSearchKey (spec item 1)", () => {
 
         handleSemanticSearchKey(keyEvent("Enter", { metaKey: true }), ctx);
         expect(ctx.open).toHaveBeenLastCalledWith(true);
+
+        handleSemanticSearchKey(keyEvent("Enter", { ctrlKey: true }), ctx);
+        expect(ctx.open).toHaveBeenLastCalledWith("tab");
     });
 
     it("does not open or insert when there are no results", () => {
         const ctx = makeCtx({ resultCount: 0 });
         handleSemanticSearchKey(keyEvent("Enter", { altKey: true }), ctx);
+        handleSemanticSearchKey(keyEvent("Enter", { ctrlKey: true, altKey: true }), ctx);
         handleSemanticSearchKey(keyEvent("Enter"), ctx);
         expect(ctx.insertLink).not.toHaveBeenCalled();
         expect(ctx.open).not.toHaveBeenCalled();

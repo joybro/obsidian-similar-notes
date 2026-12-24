@@ -24,7 +24,7 @@ const baseName = (path: string) => path.split("/").pop()!.replace(/\.md$/, "");
 function fakeApp() {
     const vault = new FakeVault();
     for (const path of PATHS) vault.add(path);
-    const opened: { path: string; newTab: boolean }[] = [];
+    const opened: { path: string; pane: string | boolean }[] = [];
     const editor = { text: "", replaceSelection: (s: string) => (editor.text += s) };
     const view = { editor, file: new TFile("draft.md"), getMode: () => "source" };
     const app = {
@@ -33,8 +33,8 @@ function fakeApp() {
         fileManager: { generateMarkdownLink: (f: TFile) => `[[${baseName(f.path)}]]` },
         workspace: {
             getActiveViewOfType: () => view,
-            openLinkText: async (path: string, _source: string, newTab: boolean) => {
-                opened.push({ path, newTab });
+            openLinkText: async (path: string, _source: string, pane: string | boolean) => {
+                opened.push({ path, pane });
             },
         },
     } as unknown as App;
@@ -108,16 +108,47 @@ describe("SemanticSearchModal: the row acted on is the note that opens", () => {
         act(() => {
             fireEvent.click(modal.row(title));
         });
-        expect(modal.opened.map((o) => [baseName(o.path), o.newTab])).toEqual([[title, false]]);
+        expect(modal.opened.map((o) => [baseName(o.path), o.pane])).toEqual([[title, false]]);
         expect(modal.isClosed()).toBe(true);
     });
 
-    test.each([{ metaKey: true }, { ctrlKey: true }])("clicking a row with %o opens it in a new tab", async (modifier) => {
+    // The mock's platform is Linux: Ctrl is Obsidian's modifier, Cmd (meta) the extra one.
+    const PANES = [
+        [{ ctrlKey: true }, "tab"],
+        [{ metaKey: true }, true],
+        [{ ctrlKey: true, altKey: true }, "split"],
+        [{ ctrlKey: true, altKey: true, shiftKey: true }, "window"],
+    ] as const;
+
+    test.each(PANES)("clicking a row with %o opens it in: %s", async (modifiers, pane) => {
         const modal = await searchedModal();
         act(() => {
-            fireEvent.click(modal.row("Beta"), modifier);
+            fireEvent.click(modal.row("Beta"), modifiers);
         });
-        expect(modal.opened).toEqual([{ path: "work/Beta.md", newTab: true }]);
+        expect(modal.opened).toEqual([{ path: "work/Beta.md", pane }]);
+        expect(modal.editor.text).toBe("");
+        expect(modal.isClosed()).toBe(true);
+    });
+
+    test.each(PANES)("Enter with %o opens the highlighted row in: %s", async (modifiers, pane) => {
+        const modal = await searchedModal();
+        modal.press("ArrowDown");
+        modal.press("Enter", modifiers);
+        expect(modal.opened).toEqual([{ path: "work/Beta.md", pane }]);
+        expect(modal.editor.text).toBe("");
+        expect(modal.vault.getAbstractFileByPath("city.md")).toBeNull();
+    });
+
+    test("a middle click opens the row in a new tab, a right click opens nothing", async () => {
+        const modal = await searchedModal();
+        const auxClick = (button: number) =>
+            act(() => {
+                fireEvent(modal.row("Beta"), new MouseEvent("auxclick", { bubbles: true, button }));
+            });
+        auxClick(2);
+        expect(modal.opened).toEqual([]);
+        auxClick(1);
+        expect(modal.opened).toEqual([{ path: "work/Beta.md", pane: "tab" }]);
     });
 
     test("Alt+click inserts a link to the clicked row and keeps the modal open", async () => {
@@ -145,7 +176,7 @@ describe("SemanticSearchModal: the row acted on is the note that opens", () => {
         modal.press("ArrowUp");
         expect(modal.highlighted()).toEqual(["Beta"]);
         modal.press("Enter");
-        expect(modal.opened).toEqual([{ path: "work/Beta.md", newTab: false }]);
+        expect(modal.opened).toEqual([{ path: "work/Beta.md", pane: false }]);
     });
 
     test("Alt+Enter inserts a link to the highlighted row", async () => {
@@ -162,7 +193,7 @@ describe("SemanticSearchModal: the row acted on is the note that opens", () => {
         });
         expect(modal.highlighted()).toEqual(["Gamma"]);
         modal.press("Enter");
-        expect(modal.opened).toEqual([{ path: "home/Gamma.md", newTab: false }]);
+        expect(modal.opened).toEqual([{ path: "home/Gamma.md", pane: false }]);
     });
 
     test("a new search puts the highlight back on the first row", async () => {
@@ -185,7 +216,7 @@ describe("SemanticSearchModal: the row acted on is the note that opens", () => {
         expect(modal.opened).toEqual([]);
         expect(modal.isClosed()).toBe(false);
         modal.press("Enter");
-        expect(modal.opened).toEqual([{ path: "work/Alpha.md", newTab: false }]);
+        expect(modal.opened).toEqual([{ path: "work/Alpha.md", pane: false }]);
     });
 
     test("a deleted note leaves the results, and the highlight stays on its note", async () => {
@@ -197,7 +228,7 @@ describe("SemanticSearchModal: the row acted on is the note that opens", () => {
         modal.change(() => modal.vault.remove("work/Beta.md"));
         expect(modal.highlighted()).toEqual(["Gamma"]);
         modal.press("Enter");
-        expect(modal.opened).toEqual([{ path: "home/Gamma.md", newTab: false }]);
+        expect(modal.opened).toEqual([{ path: "home/Gamma.md", pane: false }]);
     });
 
     test("deleting below the highlight keeps it, deleting the highlighted last row moves it up", async () => {
@@ -223,7 +254,7 @@ describe("SemanticSearchModal: the row acted on is the note that opens", () => {
         act(() => {
             fireEvent.click(modal.row("New name"));
         });
-        expect(modal.opened).toEqual([{ path: "work/New name.md", newTab: false }]);
+        expect(modal.opened).toEqual([{ path: "work/New name.md", pane: false }]);
     });
 
     test("a note the index still has under an old path is not a result", async () => {
@@ -252,7 +283,7 @@ describe("SemanticSearchModal: the row acted on is the note that opens", () => {
         expect(modal.titles()).toEqual(["Gamma"]);
         expect(modal.highlighted()).toEqual(["Gamma"]);
         modal.press("Enter");
-        expect(modal.opened).toEqual([{ path: "home/Gamma.md", newTab: false }]);
+        expect(modal.opened).toEqual([{ path: "home/Gamma.md", pane: false }]);
     });
 
     test("the last notes deleted together leave the highlight on a row", async () => {
@@ -274,7 +305,7 @@ describe("SemanticSearchModal: the row acted on is the note that opens", () => {
         act(() => {
             fireEvent.click(modal.row(title));
         });
-        expect(modal.opened).toEqual([{ path: `job/${title}.md`, newTab: false }]);
+        expect(modal.opened).toEqual([{ path: `job/${title}.md`, pane: false }]);
     });
 
     test("changes to another note do nothing, and closing stops listening", async () => {

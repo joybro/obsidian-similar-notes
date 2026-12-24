@@ -143,6 +143,17 @@ export class Menu {
     }
 }
 
+// Where a click opens a note, as the public API documents it
+export class Keymap {
+    static isModEvent(evt?: MouseEvent | null): "tab" | "split" | "window" | false {
+        if (!evt) return false;
+        if (evt.button === 1) return "tab";
+        if (!(Platform.isMacOS ? evt.metaKey : evt.ctrlKey)) return false;
+        if (!evt.altKey) return "tab";
+        return evt.shiftKey ? "window" : "split";
+    }
+}
+
 // Mock Notice class
 export class Notice {
     constructor(_message: string, _duration?: number) {

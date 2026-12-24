@@ -1,12 +1,13 @@
-import type { HoverParent, TFile, Workspace } from "obsidian";
+import type { HoverParent, PaneType, TFile, Workspace } from "obsidian";
 import { Menu } from "obsidian";
 import { useRef } from "react";
 import { logRejection } from "@/utils/logRejection";
 import { triggerHoverLink } from "./hoverLinkPreview";
+import { paneFor } from "./openPane";
 import type { ResultRowHandlers } from "./SearchResultRow";
 
-const openNote = (workspace: Workspace, file: TFile, newTab = false) => {
-    logRejection(workspace.openLinkText(file.path, "", newTab), "open note");
+const openNote = (workspace: Workspace, file: TFile, pane: PaneType | boolean) => {
+    logRejection(workspace.openLinkText(file.path, "", pane), "open note");
 };
 
 /**
@@ -60,7 +61,7 @@ export const useResultRowHandlers = (
     return {
         onNoteClick: (e, file) => {
             e.preventDefault();
-            openNote(workspace, file, e.ctrlKey || e.metaKey);
+            openNote(workspace, file, paneFor(e.nativeEvent));
         },
         onNoteHover: (e, file) => {
             triggerHoverLink(

@@ -2,6 +2,7 @@ import { getNoteDisplayText } from "@/utils/displayUtils";
 import type { TFile } from "obsidian";
 import { useLayoutEffect, useState } from "react";
 import { AddLinkButton } from "./noteLinkAction";
+import { middleClickProps } from "./openPane";
 
 export interface SimilarNoteEntry {
     file: TFile;
@@ -224,6 +225,7 @@ export const SearchResult = ({
                 draggable="true"
                 onDragStart={(e) => startNoteDrag(e, note.file)}
                 onClick={(e) => handlers.onNoteClick(e, note.file)}
+                {...middleClickProps((e) => handlers.onNoteClick(e, note.file))}
                 onMouseOver={(e) => handlers.onNoteHover(e, note.file)}
                 onKeyDown={undefined}
                 onContextMenu={(e) => handlers.onContextMenu(e, note.file)}

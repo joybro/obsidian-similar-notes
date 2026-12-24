@@ -1,6 +1,6 @@
 import { getNoteDisplayText } from "@/utils/displayUtils";
 import { propertyTitle } from "@/utils/propertyTitle";
-import type { App } from "obsidian";
+import type { App, PaneType } from "obsidian";
 import { Modal, Notice, Platform, TFile } from "obsidian";
 import { useCallback, useEffect, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -10,7 +10,9 @@ import {
     createNoteFromQuery,
     handleSemanticSearchKey,
     insertLinkForNote,
+    openOrInsert,
 } from "./semanticSearchActions";
+import { middleClickProps } from "./openPane";
 import { logRejection } from "@/utils/logRejection";
 import { MIN_SEARCH_LENGTH, useSemanticSearch } from "./useSemanticSearch";
 
@@ -64,7 +66,7 @@ interface SearchResultItemProps {
     /** Row title: the title property's value, else the indexed title. */
     title: string;
     onSelect: () => void;
-    onOpen: (newTab: boolean) => void;
+    onOpen: (pane: PaneType | boolean) => void;
     onInsertLink: () => void;
 }
 
@@ -89,11 +91,7 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({
 
     const handleClick = (e: React.MouseEvent) => {
         e.preventDefault();
-        if (e.altKey) {
-            onInsertLink();
-        } else {
-            onOpen(e.metaKey || e.ctrlKey);
-        }
+        openOrInsert(e.nativeEvent, { open: onOpen, insertLink: onInsertLink });
     };
 
     const displayText = file
@@ -105,6 +103,7 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({
             ref={itemRef}
             className={`suggestion-item mod-complex ${isSelected ? "is-selected" : ""}`}
             onClick={handleClick}
+            {...middleClickProps(handleClick)}
             onMouseEnter={onSelect}
         >
             <div className="suggestion-content">
@@ -155,11 +154,11 @@ function useSearchActions(
     onClose: () => void
 ) {
     const openNote = useCallback(
-        (index: number, newTab: boolean) => {
+        (index: number, pane: PaneType | boolean) => {
             const note = results[index];
             if (!note) return;
 
-            logRejection(app.workspace.openLinkText(note.path, "", newTab), "open note");
+            logRejection(app.workspace.openLinkText(note.path, "", pane), "open note");
             onClose();
         },
         [results, app.workspace, onClose]
@@ -251,11 +250,11 @@ const SemanticSearchContent: React.FC<SemanticSearchContentProps> = ({
             // composed (Japanese, Chinese), the arrows pick a candidate. WebKit
             // ends the composition before the keydown, which leaves only 229.
             if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-            handleSemanticSearchKey(e, {
+            handleSemanticSearchKey(e.nativeEvent, {
                 resultCount: results.length,
                 moveSelection: (delta) =>
                     setSelectedIndex((prev) => clampSelection(prev + delta, results.length)),
-                open: (newTab) => openNote(selectedIndex, newTab),
+                open: (pane) => openNote(selectedIndex, pane),
                 insertLink: () => insertLink(selectedIndex),
                 createNote: () => {
                     void createNote();
@@ -301,7 +300,7 @@ const SemanticSearchContent: React.FC<SemanticSearchContentProps> = ({
                         shownTitles={shownTitles}
                         title={title}
                         onSelect={() => setSelectedIndex(index)}
-                        onOpen={(newTab) => openNote(index, newTab)}
+                        onOpen={(pane) => openNote(index, pane)}
                         onInsertLink={() => insertLink(index)}
                     />
                 ))}

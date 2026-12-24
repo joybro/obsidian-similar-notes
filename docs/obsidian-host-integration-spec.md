@@ -226,7 +226,27 @@ result, a picked link suggestion and Alt+Enter in semantic search.
 - What a dragged result carries stays `[[full path]]`: it is only read back by
   the drop handler (section 3), and is what another app gets.
 
-## 9. Verification
+## 9. Results open where an Obsidian link would
+
+A click on a result, and Enter in semantic search, open the note in the place
+Obsidian's own links use for the same keys (`Keymap.isModEvent`). `Mod` is Cmd
+on macOS and Ctrl elsewhere.
+
+| | Opens in |
+|---|---|
+| click, Enter | the current tab |
+| Mod, middle click | a new tab |
+| Mod+Alt | a new pane beside it |
+| Mod+Alt+Shift | a new window |
+
+- Before, every combination with Cmd or Ctrl opened a new tab, a middle click
+  did nothing, and in semantic search Mod+Alt inserted a link.
+- Cmd or Ctrl that is not the platform's own `Mod` keeps opening a new tab, as
+  it always has here.
+- In semantic search Alt alone still inserts a link and Shift+Enter still
+  creates a note.
+
+## 10. Verification
 
 - `src/adapter/ollama/__tests__/OllamaClient.test.ts` covers the
   `requestUrl` calls and the error paths.
@@ -248,3 +268,5 @@ result, a picked link suggestion and Alt+Enter in semantic search.
   two notes side by side, change each setting and compare both panels.
 - Section 8: `src/editor/__tests__/insertedLinkFormat.test.ts`. By hand: turn
   "Use [[Wikilinks]]" off, then insert a link in each of the four ways.
+- Section 9: `resultRowHandlers.test.ts`, `SearchResultRow.test.tsx` and
+  `SemanticSearchModal.rowActions.test.tsx` in `src/components/__tests__/`.

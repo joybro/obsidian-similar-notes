@@ -1,6 +1,7 @@
 import { renderHook } from "@testing-library/react";
-import { Menu, type App, type TFile } from "obsidian";
+import { Menu, Platform, type App, type TFile } from "obsidian";
 import { describe, expect, it, vi } from "vitest";
+import { paneFor } from "../openPane";
 import { obsidianOpenUrl, useResultRowHandlers } from "../resultRowHandlers";
 
 // What "Copy Obsidian URL" puts on the clipboard. Whatever reads the link
@@ -76,5 +77,36 @@ describe("result row menu: Copy Obsidian URL", () => {
             "obsidian://open?vault=Work%20%26%20Life&file=R%26D%2Fa%20b.md"
         );
         spy.mockRestore();
+    });
+});
+
+// Obsidian's own links are the measure (obsidian-host-integration spec §9).
+describe("result row click: where the note opens", () => {
+    it.each([
+        ["a plain click", {}, false],
+        ["Ctrl", { ctrlKey: true }, "tab"],
+        ["Cmd, not this platform's modifier", { metaKey: true }, true],
+        ["Ctrl+Alt", { ctrlKey: true, altKey: true }, "split"],
+        ["Ctrl+Alt+Shift", { ctrlKey: true, altKey: true, shiftKey: true }, "window"],
+        ["Alt alone", { altKey: true }, false],
+        ["the middle button", { button: 1 }, "tab"],
+    ])("%s", (_what, init, pane) => {
+        const openLinkText = vi.fn().mockResolvedValue(undefined);
+        const { result } = renderHook(() => useResultRowHandlers({ openLinkText } as never, "vault"));
+        result.current.onNoteClick(
+            { preventDefault() {}, nativeEvent: new MouseEvent("click", init) } as never,
+            { path: "R&D/a b.md" } as TFile
+        );
+        expect(openLinkText.mock.calls).toEqual([["R&D/a b.md", "", pane]]);
+    });
+
+    it("on macOS Cmd is the modifier and Ctrl keeps opening a new tab", () => {
+        Platform.isMacOS = true;
+        try {
+            expect(paneFor(new MouseEvent("click", { metaKey: true, altKey: true }))).toBe("split");
+            expect(paneFor(new MouseEvent("click", { ctrlKey: true, altKey: true }))).toBe(true);
+        } finally {
+            Platform.isMacOS = false;
+        }
     });
 });
