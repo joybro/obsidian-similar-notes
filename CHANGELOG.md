@@ -22,12 +22,6 @@ All notable changes to this project will be documented in this file.
 
 -   **A new note with a renamed note's old name is indexed**: if you renamed a note, made a new one with the old name and then edited, renamed or deleted the first while both were waiting to be indexed, the new note was left out of the index until you edited it or restarted Obsidian. The same happened when the server refused the renamed note's first request, for example for a rate limit, and the new note's text then showed up in the results under the renamed note.
 
--   **Link suggestions no longer send an excluded note's text to a cloud API**: with OpenAI or Gemini, what you wrote after `;;` in an excluded note was sent each time you paused, although the settings promise that an excluded note's text is never sent. Link suggestions now don't open in excluded notes while a cloud API is in use. With a local model they work as before.
-
--   **Property rules match whatever the case of the property name**: a note with `Tags: noindex` or `Private: true` was not excluded by the rules `tags: noindex` and `private`, so it was indexed and, with a cloud API, sent. Such notes are now excluded. Those already in the index leave it when you press Apply rules or restart Obsidian.
-
--   **Properties stay out of the index when they were just added**: with "Include frontmatter" off, a note indexed before Obsidian had read its latest properties, for example during a large sync, could be indexed with them. When its properties had just been removed, its first lines could be missing from the index instead.
-
 -   **Your OpenAI key is not sent to another server**: with a saved key, changing only the Server URL (for example to a local server) and pressing Test or Apply Changes sent that key to the new server. The key field now empties when the URL points to another server, and says which server the saved key is for. Enter a key there if the new server needs one; the saved key returns when you put the old address back before you apply. Typing a letter in the key field and deleting it does not change that.
 
 -   **"Copy environment info" leaves out secrets in the server address**: a user name, password or key written into the server URL (`https://me:password@host/v1?key=...`) was copied as it is into text meant for a public bug report. These are left out now, and so is any part of the path that may be a key or an account name (`https://gateway.example/…/v1`).
@@ -45,8 +39,6 @@ All notable changes to this project will be documented in this file.
 -   **The panel in the other pane keeps up too**: with notes side by side, the panel of the pane you were not in kept the row of a note you had deleted, and clicking it created an empty note with that name; a renamed note kept its old name there. When you opened the note you were in in the other pane as well, that pane's panel kept the list of the note it had shown before. The panels in all panes now follow renames and deletions, and a pane that gets another note no longer keeps the old note's list.
 
 -   **Coming back to a note shows similar notes written since**: the panel kept the list it had found when you first opened a note, until you edited that note or restarted Obsidian. A similar note written in the meantime was missing from it, and so was the effect of an edit when you left the note and came back before the edit was indexed. When you come back, the panel now looks again if the index has changed.
-
--   **The panel follows a new note you name before writing**: after the open note was renamed, the panel no longer updated while you wrote. A new note that you named first and then wrote in kept "Write a few lines and similar notes will appear here." until you opened it again. The panel now keeps up with the note after a rename.
 
 -   **Deleted and renamed notes leave the panel's list**: when you deleted a note that the panel listed, its row stayed, also after you opened another note and came back, and clicking it created an empty note with that name. A renamed note kept its old name in the list. The list now follows at once, and after a deletion the next best note takes the free place.
 
@@ -108,7 +100,7 @@ All notable changes to this project will be documented in this file.
 
 -   **With Gemini, counting tokens sends no request**: after each start, the plugin still sent the first text it had to count (a piece of a note, or what you searched for) to Google's retired counting model, which only answers "not found". Token counts are now always estimated on your device. How notes are split does not change, so no reindex is needed.
 
-## [1.11.0] - 2026-12-22
+## [1.11.0] - 2026-12-26
 
 ### Added
 
@@ -119,6 +111,14 @@ All notable changes to this project will be documented in this file.
 -   **The built-in model runs on a newer Transformers.js**: the built-in embedding model now runs on Transformers.js 4.3.2 (was 3.8.1), which also clears the known security advisories in two of the plugin's dependencies (sharp is updated, tar is no longer used). Results should be the same as before. If the built-in model fails to load, or results look different from 1.10.0, please open an issue.
 
 ### Fixed
+
+-   **Link suggestions no longer send an excluded note's text to a cloud API**: with OpenAI or Gemini, what you wrote after `;;` in an excluded note was sent each time you paused, although the settings promise that an excluded note's text is never sent. Link suggestions now don't open in excluded notes while a cloud API is in use. With a local model they work as before.
+
+-   **Property rules match whatever the case of the property name**: a note with `Tags: noindex` or `Private: true` was not excluded by the rules `tags: noindex` and `private`, so it was indexed and, with a cloud API, sent. Such notes are now excluded. Those already in the index leave it when you press Apply rules or restart Obsidian.
+
+-   **Properties stay out of the index when they were just added**: with "Include frontmatter" off, a note indexed before Obsidian had read its latest properties, for example during a large sync, could be indexed with them. When its properties had just been removed, its first lines could be missing from the index instead.
+
+-   **The panel follows a new note you name before writing**: after the open note was renamed, the panel no longer updated while you wrote. A new note that you named first and then wrote in kept "Write a few lines and similar notes will appear here." until you opened it again. The panel now keeps up with the note after a rename.
 
 -   **Reindex all works after the model failed to load at start**: when the model could not be loaded at start (for example Ollama was not running yet), starting the provider and running "Reindex all notes" showed "Reindexing all notes..." and then nothing: no notes were indexed and the panel kept saying it couldn't load the model. Reindex all now loads the model again and rebuilds the index. If the model still cannot be loaded, "Reindexing started" no longer appears.
 
