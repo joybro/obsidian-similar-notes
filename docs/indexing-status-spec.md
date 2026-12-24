@@ -135,6 +135,10 @@ count requests per minute.
 - The failure Notice of a note being indexed says "Trying again in a moment."
   where the same reason elsewhere (a search, the model load, the panel's note)
   says "Wait a moment and try again."
+- That Notice shows once per outage: while notes keep failing for the same
+  reason no more than 150 seconds apart, no new one comes up. A used-up daily
+  limit would otherwise bring up a Notice every minute until every queued note
+  had failed three times.
 - Pinned by `indexingPause.test.ts`; read in the real app (30 notes, 45 seconds
   of 503 or 429 during the first indexing): none errored, against 30 and 26
   before.

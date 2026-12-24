@@ -478,8 +478,15 @@ export function describeIndexFailure(
         : "Check the model in Settings.";
 }
 
+// While a server keeps failing, indexing tries again every minute and a few
+// other notes fail each time: one outage, not a Notice a minute. Longer than
+// the longest pause (NoteIndexingLoop) with room for the requests themselves.
+const RETRIED_FAILURE_COOLDOWN = 150000;
+
 interface NoteFailureWindow {
     shownAt: number;
+    /** When a note last failed with this reason. */
+    seenAt: number;
     notice: Notice;
     /** Notes the visible Notice speaks for. */
     notes: Set<string>;
@@ -495,17 +502,21 @@ interface NoteFailureWindow {
  * reason while that Notice is still up, the Notice changes to a count
  * ("Couldn't index N notes") so it does not read as one note's problem. Notes
  * that fail after it closed are carried into the next Notice's count once the
- * cooldown ends. The panel line and status bar keep saying it meanwhile, and
+ * cooldown ends. A failure indexing waits out and tries again (`retried`) is
+ * shown once until it stops for a while. The panel line and status bar keep saying it meanwhile, and
  * the failed notes are counted as errored and can be retried.
  */
 class NoteFailureNotices {
     private windows = new Map<string, NoteFailureWindow>();
 
-    show(notePath: string, reason: string): void {
+    show(notePath: string, reason: string, retried = false): void {
         const now = Date.now();
         const current = this.windows.get(reason);
+        const sameOutage =
+            retried && !!current && now - current.seenAt <= RETRIED_FAILURE_COOLDOWN;
 
-        if (current && now - current.shownAt <= NOTE_FAILURE_COOLDOWN) {
+        if (current && (sameOutage || now - current.shownAt <= NOTE_FAILURE_COOLDOWN)) {
+            current.seenAt = now;
             if (current.notes.has(notePath)) return;
             if (now - current.shownAt < NOTE_FAILURE_NOTICE_DURATION) {
                 current.notes.add(notePath);
@@ -518,9 +529,11 @@ class NoteFailureNotices {
             return;
         }
 
-        const notes = new Set([...(current?.pending ?? []), notePath]);
+        // Notes of an earlier outage were tried again since: do not count them.
+        const notes = new Set([...(retried ? [] : (current?.pending ?? [])), notePath]);
         this.windows.set(reason, {
             shownAt: now,
+            seenAt: now,
             notice: new Notice(
                 noteFailureText(notes, reason),
                 NOTE_FAILURE_NOTICE_DURATION
@@ -555,6 +568,7 @@ export function showNoteErrorNotice(notePath: string, error: unknown, retried = 
     const reason = describeIndexFailure(error);
     noteFailureNotices.show(
         notePath,
-        retried ? reason.replace("Wait a moment and try again.", "Trying again in a moment.") : reason
+        retried ? reason.replace("Wait a moment and try again.", "Trying again in a moment.") : reason,
+        retried && (temporaryServerFailure(error) ?? limitReached(error)) !== null
     );
 }

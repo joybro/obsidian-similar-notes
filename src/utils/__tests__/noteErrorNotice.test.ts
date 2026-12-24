@@ -57,6 +57,29 @@ describe("showNoteErrorNotice", () => {
         ]);
     });
 
+    // While the server keeps failing, indexing tries a few more notes each
+    // minute (NoteIndexingLoop), for hours when a daily limit is used up.
+    test("an outage indexing waits out is one Notice, and a later one shows again", () => {
+        const error = new Error("Failed to generate embeddings: 429. RESOURCE_EXHAUSTED");
+        for (let minute = 0; minute < 60; minute++) {
+            showNoteErrorNotice(`n${minute}.md`, error, true);
+            vi.advanceTimersByTime(65_000);
+        }
+        expect(notices).toHaveLength(1);
+        vi.advanceTimersByTime(120_000);
+        showNoteErrorNotice("later.md", error, true);
+        expect(notices).toHaveLength(2);
+        expect(notices[1].text).toContain("'later.md'");
+    });
+
+    test.each([false, true])("(control) a failure waiting cannot fix still shows once a minute (from indexing: %s)", (retried) => {
+        for (let minute = 0; minute < 3; minute++) {
+            showNoteErrorNotice(`n${minute}.md`, RAW_400, retried);
+            vi.advanceTimersByTime(65_000);
+        }
+        expect(notices).toHaveLength(3);
+    });
+
     test("the same failure on four notes is one Notice that counts them", () => {
         for (const path of ["a.md", "b.md", "folder/c.md", "d.md"]) {
             showNoteErrorNotice(path, RAW_400);
