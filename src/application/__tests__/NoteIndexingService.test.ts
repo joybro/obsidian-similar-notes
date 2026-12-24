@@ -41,6 +41,7 @@ function makeService() {
         clearIndexableTextHash: vi.fn().mockResolvedValue(undefined),
         holdExcluded: vi.fn(),
         holdFiltered: vi.fn(),
+        contentPatterns: (): string[] => settingsService.get().excludeRegexPatterns ?? [],
         markNoteChangeProcessed: vi.fn().mockResolvedValue(undefined),
     };
     const erroredStore = {
@@ -231,6 +232,7 @@ describe("NoteIndexingService indexable-text hashing (#51)", () => {
             content: "hello world",
         });
         queue.getIndexableTextHash.mockReturnValue("hash:hello world");
+        noteChunkRepository.getByPath.mockResolvedValue([makeChunk().embeddedChunk]);
         app.workspace.getActiveFile.mockReturnValue({ path: "note.md" });
 
         await (service as unknown as ChangeProcessor).processChange(change);
@@ -311,6 +313,7 @@ describe("NoteIndexingService indexable-text hashing (#51)", () => {
             service,
             queue,
             noteRepository,
+            noteChunkRepository,
             noteChunkingService,
             embeddingService,
         } = makeService();
@@ -335,6 +338,7 @@ describe("NoteIndexingService indexable-text hashing (#51)", () => {
             reason: "modified",
             mtime: 1234,
         });
+        noteChunkRepository.getByPath.mockResolvedValue([makeChunk().embeddedChunk]);
         await (service as unknown as ChangeProcessor).processChange({
             path: "note.md",
             reason: "modified",
@@ -371,6 +375,7 @@ describe("NoteIndexingService indexable-text hashing (#51)", () => {
             path: "note.md",
             content: "keep\nsecret: changed",
         });
+        noteChunkRepository.getByPath.mockResolvedValue([makeChunk().embeddedChunk]);
         queue.getIndexableTextHash.mockReturnValue("hash:keep\n");
 
         await (service as unknown as ChangeProcessor).processChange(change);
@@ -413,6 +418,7 @@ describe("NoteIndexingService indexable-text hashing (#51)", () => {
                 service,
                 queue,
                 noteRepository,
+                noteChunkRepository,
                 noteChunkingService,
                 embeddingService,
                 settingsService,
@@ -432,6 +438,7 @@ describe("NoteIndexingService indexable-text hashing (#51)", () => {
                 path: "note.md",
                 content: currentContent,
             });
+            noteChunkRepository.getByPath.mockResolvedValue([makeChunk().embeddedChunk]);
             queue.getIndexableTextHash.mockReturnValue(storedHash);
             noteChunkingService.split.mockResolvedValue([chunk]);
             embeddingService.embedTexts.mockResolvedValue([[0.25], [0.5]]);
@@ -639,8 +646,18 @@ describe("NoteIndexingService indexable-text hashing (#51)", () => {
         expect(queue.markNoteChangeProcessed).not.toHaveBeenCalled();
     });
 
+    test("a note without text has no rows and is still skipped by its hash", async () => {
+        const { service, queue, noteRepository, noteChunkRepository } = makeService();
+        noteRepository.findByPath.mockResolvedValue({ path: "note.md", content: "" });
+        queue.getIndexableTextHash.mockReturnValue("hash:");
+        await (service as unknown as ChangeProcessor).processChange({ path: "note.md", reason: "modified", mtime: 1234 });
+        expect(noteChunkRepository.removeByPath).not.toHaveBeenCalled();
+        expect(queue.markNoteChangeProcessed).toHaveBeenCalled();
+    });
+
     test("skipping via a matching hash does not clear the stored hash", async () => {
-        const { service, queue, noteRepository } = makeService();
+        const { service, queue, noteRepository, noteChunkRepository } = makeService();
+        noteChunkRepository.getByPath.mockResolvedValue([makeChunk().embeddedChunk]);
 
         noteRepository.findByPath.mockResolvedValue({
             path: "note.md",

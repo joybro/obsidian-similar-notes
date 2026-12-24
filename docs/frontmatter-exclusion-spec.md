@@ -117,6 +117,15 @@ so that if the app closes first, the next startup sync reads the note again.
 Notes indexed before the typing are left alone: the setting says Reindex
 applies a pattern to all notes.
 
+**A content pattern keeps hiding its lines while it is being changed.** Cut
+short or emptied on the way to another one, `.*draft.*` would let the lines it
+hides reach a cloud provider. Until the typing is over, the patterns from
+before it (as last left by the user) apply first and the typed ones after them,
+to the text that is indexed and to the open note's own search. When the typing
+is over only the new ones apply, and the notes taken meanwhile are indexed again
+as above. A new pattern is not known before it is typed, so lines that only it
+will hide can still be sent until then.
+
 **Apply rules counts removals that are not done yet.** A note whose removal is
 waiting or in progress still has its metadata, so it looks indexed. When the
 rules let it in again (`**` applied by mistake, then taken back), Apply rules

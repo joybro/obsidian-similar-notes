@@ -570,12 +570,52 @@ describe("a renamed note whose first try fails", () => {
     });
 });
 
+describe("a renamed note whose title was refused, and a new note with the old name and the same text", () => {
+    // Both notes come from one template; `edited`: the new note got its text by an edit.
+    test.each([true, false])("both are indexed (edited: %s)", async (edited) => {
+        vi.useFakeTimers();
+        const w = await makeWorld();
+        const entry = w.files.get("A.md")!;
+        w.files.delete("A.md");
+        w.file.path = "F.md";
+        w.files.set("F.md", entry);
+        w.events.get("rename")!(w.file, "A.md");
+        const { embedTexts } = w.embedding;
+        w.embedding.embedTexts = async () => { throw new Error("Failed to generate embedding: 429. "); };
+        await Promise.all(w.queue.pollFileChanges(5).map(w.process));
+        w.embedding.embedTexts = embedTexts;
+        const made = makeFile("A.md", 5);
+        w.files.set("A.md", { file: made, content: w.body });
+        w.events.get("create")!(made);
+        if (edited) w.events.get("modify")!(made);
+        await vi.advanceTimersByTimeAsync(1000);
+        await w.drainParallel();
+        const bodies = w.repo.rows.filter((row) => row.chunkIndex >= 0);
+        expect(bodies.map((row) => [row.path, row.content]).sort()).toEqual([["A.md", w.body], ["F.md", w.body]]);
+        expect(w.repo.rows).toHaveLength(4);
+        expect(w.metadata.get("A.md")).toMatchObject({ mtime: 5 });
+    });
+
+    test("a rename that keeps failing gives up after three tries", async () => {
+        const w = await makeWorld();
+        w.queue.enqueue([{ path: "F.md", reason: "renamed", oldPath: "A.md", mtime: 2, attempts: 1 }]);
+        const [change] = w.queue.pollFileChanges(1);
+        w.queue.requeue({ ...change, attempts: 2 });
+        expect(w.queue.pollFileChanges(5).map(({ path, reason, attempts }) => ({ path, reason, attempts }))).toEqual([
+            { path: "A.md", reason: "deleted", attempts: undefined },
+            { path: "F.md", reason: "new", attempts: 2 },
+        ]);
+    });
+});
+
 describe("a model load that ends while a rule is typed", () => {
     // A load that found no index of its model: main.ts clears the note
     // metadata and queues every note.
-    async function loadEnds(half: Parameters<Awaited<ReturnType<typeof makeWorld>>["setRules"]>[0], opts: Parameters<typeof makeWorld>[0] = {}) {
+    async function loadEnds(half: Parameters<Awaited<ReturnType<typeof makeWorld>>["setRules"]>[0], opts: Parameters<typeof makeWorld>[0] = {}, sent: string[] = []) {
         vi.useFakeTimers();
         const w = await makeWorld(opts);
+        const { embedTexts } = w.embedding;
+        w.embedding.embedTexts = (texts) => { sent.push(...texts); return embedTexts(texts); };
         for (const path of ["B.md", "drafts/X.md"]) w.files.set(path, { file: makeFile(path, 2), content: `draft line\ntext of ${path}` });
         w.frontmatter.set("B.md", { tags: ["animal"] });
         w.frontmatter.set("drafts/X.md", { tags: ["noindex"] });
@@ -616,6 +656,52 @@ describe("a model load that ends while a rule is typed", () => {
         expect(text).toContain("text of B.md");
         expect(text).not.toContain("draft line");
         expect(w.metadata.get("B.md")).toMatchObject({ mtime: 2 });
+    });
+
+    // The pattern in force hides "draft line". A line it hides must not leave
+    // the device before the user is done changing it.
+    test.each([
+        ["cut short", [".*dra"]],
+        ["emptied, or not valid yet", []],
+        ["behind another one", ["zz", ".*draft.*"]],
+    ])("a content pattern in force that is being changed (%s) still hides its lines", async (_name, half) => {
+        vi.useFakeTimers();
+        const sent: string[] = [];
+        const w = await loadEnds({ excludeRegexPatterns: half }, { excludeRegexPatterns: [".*draft.*"] }, sent);
+        expect(sent.join("|")).toContain("text of B.md");
+        expect(sent.join("|")).not.toMatch(/ft line/);
+        // Left out on purpose now: the line is indexed.
+        await w.finish({ excludeRegexPatterns: [] });
+        expect(sent.join("|")).toContain("draft line\ntext of B.md");
+        expect(w.metadata.get("B.md")).toMatchObject({ mtime: 2 });
+    });
+
+    test("a pattern left in the field without Reindex hides its lines while it is changed again", async () => {
+        const w = await makeWorld();
+        w.setRules({ excludeRegexPatterns: ["secret"] });
+        expect(w.queue.contentPatterns()).toEqual(["secret"]);
+        w.queue.settleTypedRules();
+        w.setRules({ excludeRegexPatterns: ["sec"] });
+        expect(w.queue.contentPatterns()).toEqual(["secret", "sec"]);
+        w.setRules({ excludeRegexPatterns: ["secret", "x"] });
+        expect(w.queue.contentPatterns()).toEqual(["secret", "x"]);
+        w.setRules({ excludeRegexPatterns: ["sec"] });
+        w.queue.settleTypedRules();
+        expect(w.queue.contentPatterns()).toEqual(["sec"]);
+    });
+
+    test("going back to the pattern of the last Reindex gives back what the one in between hid", async () => {
+        const w = await makeWorld({ excludeRegexPatterns: ["zz"] });
+        w.setRules({ excludeRegexPatterns: ["original"] });
+        w.queue.settleTypedRules();
+        w.setRules({ excludeRegexPatterns: ["zz"] });
+        w.queue.enqueue([{ path: "A.md", reason: "modified", mtime: 2 }]);
+        await w.drainParallel();
+        const text = () => w.repo.rows.find((row) => row.chunkIndex === 0)?.content;
+        expect(text()).not.toBe(w.body);
+        w.queue.settleTypedRules();
+        await w.drainParallel();
+        expect(text()).toBe(w.body);
     });
 
     test("a note the half-typed rule left out is not sent further on in the typing", async () => {

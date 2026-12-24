@@ -180,7 +180,8 @@ export default class MainPlugin extends Plugin {
         // noteIndexingService is now initialized
         const countSub = this.similarNoteCoordinator.watchPendingIndexCount(
             this.noteIndexingService.getNoteChangeCount$(),
-            (path) => this.noteChangeQueue.getQueuedCountFor(path)
+            (path) => this.noteChangeQueue.getQueuedCountFor(path),
+            () => this.noteChangeQueue.contentPatterns()
         );
         this.register(() => countSub.unsubscribe());
         this.register(this.similarNoteCoordinator.watchVault());

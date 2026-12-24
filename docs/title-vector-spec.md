@@ -109,7 +109,9 @@ Helpers: `TITLE_CHUNK_INDEX`, `isTitleChunk`, `titleFromPath` and
   already (only the title was left to embed), and a new note may be indexed
   under the old name by the time of the retry, whose rows a second carry would
   take. The old path is removed ahead of everything queued, and the retry
-  indexes the note at its new path from the text. Coalescing a subsequent
+  indexes the note at its new path from the text. An edit of the new note
+  replaces that removal; its text is then indexed even when it equals the old
+  one, since the old path has no rows left (indexable-text-hash spec). Coalescing a subsequent
   rename with that retry also schedules removal of the intermediate path.
 - Indexable-text hash skip (indexable-text-hash spec): when the hash says the
   body is unchanged, the title row is left as is; the title cannot change

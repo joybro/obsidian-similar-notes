@@ -567,6 +567,17 @@ describe("SimilarNoteCoordinator", () => {
     });
 
     describe("sim1: regex exclusion applies to the ad-hoc query embedding", () => {
+        test("while a pattern is being changed, the search uses the patterns the index uses", async () => {
+            settings = makeSettings({ excludeRegexPatterns: ["^sec"] });
+            vi.mocked(noteRepository.findByFile).mockResolvedValue({
+                path: "open.md", title: "open", content: "keep\nsecret: x", links: [],
+            });
+            const coord = new SimilarNoteCoordinator(vault, noteRepository, similarNoteFinder, settingsService);
+            coord.watchPendingIndexCount(new BehaviorSubject(0), () => 0, () => ["^secret:.*$", "^sec"]);
+            await coord.onFileOpen(makeFile("open.md"));
+            expect(vi.mocked(similarNoteFinder.findSimilarNotesWithStatus).mock.calls[0][0].content).toBe("keep\n");
+        });
+
         test("content removed by excludeRegexPatterns never reaches the finder", async () => {
             settings = makeSettings({ excludeRegexPatterns: ["^secret:.*$"] });
             (noteRepository.findByFile as ReturnType<typeof vi.fn>).mockResolvedValue({

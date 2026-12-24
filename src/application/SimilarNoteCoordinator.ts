@@ -45,6 +45,10 @@ export class SimilarNoteCoordinator {
     // own queued edit never fills its own panel (it is not in its own
     // results), so only the others count toward the indexing line.
     private queuedCountFor: (path: string) => number = () => 0;
+    // The content patterns to use now, which while one is being typed are not
+    // just the saved ones (NoteChangeQueue.contentPatterns).
+    private contentPatterns: () => string[] | undefined = () =>
+        this.settingsService.get().excludeRegexPatterns;
     // Throttle for re-searching while the panel shows the indexing line.
     private lastIndexingSearchAt = 0;
     private indexingSearchInFlight = false;
@@ -116,8 +120,10 @@ export class SimilarNoteCoordinator {
      */
     watchPendingIndexCount(
         pendingIndexCount$: Observable<number>,
-        queuedCountFor?: (path: string) => number
+        queuedCountFor?: (path: string) => number,
+        contentPatterns?: () => string[]
     ) {
+        if (contentPatterns) this.contentPatterns = contentPatterns;
         if (queuedCountFor) {
             this.queuedCountFor = queuedCountFor;
         }
@@ -500,7 +506,7 @@ export class SimilarNoteCoordinator {
             file,
             !settings.includeFrontmatter
         );
-        const note = queryNote(rawNote, settings.excludeRegexPatterns);
+        const note = queryNote(rawNote, this.contentPatterns());
         const maxResultCount = Math.max(settings.sidebarResultCount, settings.bottomResultCount);
         // Judged before the search: a queue that empties while it runs
         // still leaves a list found on the incomplete index.

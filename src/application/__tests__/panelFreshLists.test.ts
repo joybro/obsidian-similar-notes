@@ -57,6 +57,7 @@ function setup(contents: Record<string, string>) {
     const chunks = {
         replaceByPath: async (path: string) => void indexed.set(path, keyOf(text.get(path)!)),
         removeByPath: async (path: string) => void indexed.delete(path),
+        getByPath: async (path: string) => (indexed.has(path) ? [{}] : []),
         count: async () => indexed.size,
     };
     const hashes = new Map<string, string>();
@@ -67,6 +68,7 @@ function setup(contents: Record<string, string>) {
             getReadyChanges$: () => EMPTY,
             getFileChangeCount: () => 0,
             holdFiltered: () => {},
+            contentPatterns: () => [],
             getIndexableTextHash: (path: string) => hashes.get(path),
             clearIndexableTextHash: async (path: string) => void hashes.delete(path),
             markNoteChangeProcessed: async (change: NoteChange, hash?: string) => {

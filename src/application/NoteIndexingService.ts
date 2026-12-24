@@ -363,12 +363,11 @@ export class NoteIndexingService {
 
         // Apply RegExp exclusion patterns before chunking. Shared with the
         // settings-tab tester so the preview matches what is hashed/embedded.
-        const settings = this.settingsService.get();
         // The patterns may be half typed: see NoteChangeQueue.holdFiltered.
         this.noteChangeQueue.holdFiltered(path);
         const filteredContent = applyExclusionPatterns(
             note.content ?? "",
-            settings.excludeRegexPatterns || []
+            this.noteChangeQueue.contentPatterns()
         );
 
         const indexableTextHash = await computeIndexableTextHash(
@@ -378,7 +377,14 @@ export class NoteIndexingService {
             path
         );
 
-        if (!forceReindex && storedHash === indexableTextHash) {
+        // The hash alone does not prove that the note is indexed: a rename that
+        // failed halfway moved the rows and left the hash at the old path, where
+        // a new note may hold the same text (indexable-text-hash spec).
+        if (
+            !forceReindex &&
+            storedHash === indexableTextHash &&
+            (!filteredContent || (await this.noteChunkRepository.getByPath(path)).length > 0)
+        ) {
             log.info(
                 `[NoteIndexingService] Indexable text unchanged for ${path}, skipping re-embedding`
             );

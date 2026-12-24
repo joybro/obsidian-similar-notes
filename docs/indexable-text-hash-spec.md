@@ -49,12 +49,14 @@ IndexedDB schema.
 
 ## Processing Rules
 
-- Stored hash exists, matches, and change is not forced: skip splitting,
+- Stored hash exists, matches, the note has rows (or no text to index), and
+  change is not forced: skip splitting,
   embedding, chunk replacement, and semantic-result recomputation. Persist the
   newer mtime with the unchanged hash. If the note is active, refresh cached
   link/display metadata without repeating vector search.
-- Stored hash is missing or different: run the existing split/embed/replace
-  flow. Persist the new mtime and hash only after chunk persistence succeeds.
+- Stored hash is missing or different, or the note has text but no rows (a
+  rename that failed halfway moved them away): run the existing
+  split/embed/replace flow. Persist the new mtime and hash only after chunk persistence succeeds.
 - Effective content is empty, or splitting produces no chunks: remove any stale
   chunks, perform no embedding, and persist the empty-content hash.
 - Explicit full reindex and errored-note retry are forced changes. They do not

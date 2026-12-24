@@ -9,6 +9,7 @@ import { Subject, type Observable, type Subscription } from "rxjs";
 import { TFile } from "obsidian";
 import type { EventRef, MetadataCache, TAbstractFile, Vault } from "obsidian";
 import { analyzeSyncNeeds, createSyncChanges, type SyncAnalysis } from "./noteSyncAnalysis";
+import { TypedContentPatterns } from "./typedContentPatterns";
 import { planRename, sourceDeletions } from "./noteRenamePlan";
 
 export type NoteChange = {
@@ -57,14 +58,9 @@ export class NoteChangeQueue {
     private readonly heldWhileExcluded = new Set<string>();
     /** The rules as of the last startup sync, Apply rules or Reindex. */
     private appliedRules: ExclusionRules = { excludeFolderPatterns: [], excludeFrontmatterRules: [] };
-    /**
-     * Notes whose text was taken with content patterns that were only typed, by
-     * the patterns used. On the way to `.*draft.*` the pattern `.` empties every
-     * note, which would then count as indexed without a row.
-     */
-    private readonly heldByTypedPatterns = new Map<string, string>();
-    /** The content patterns as of the last startup sync or Reindex. */
-    private appliedPatterns = "[]";
+    private readonly typedPatterns = new TypedContentPatterns(
+        () => this.settingsService.get().excludeRegexPatterns ?? []
+    );
     /** A rule or content pattern changed since settleTypedRules last ran. */
     private rulesTyped = false;
     /** The changes last handed out, which may still be in progress. */
@@ -102,8 +98,9 @@ export class NoteChangeQueue {
         return { excludeFolderPatterns, excludeFrontmatterRules: excludeFrontmatterRules ?? [] };
     }
 
-    private currentPatterns(): string {
-        return JSON.stringify(this.settingsService.get().excludeRegexPatterns);
+    /** The patterns that take text out of a note now, for the index and for the open note's own search. */
+    contentPatterns(): string[] {
+        return this.typedPatterns.inUse();
     }
 
     /**
@@ -118,7 +115,7 @@ export class NoteChangeQueue {
         this.queue = [];
         this.enqueue(createSyncChanges(analysis));
         this.appliedRules = this.currentRules();
-        this.appliedPatterns = this.currentPatterns();
+        this.typedPatterns.apply();
         
         log.info("queue size", this.queue.length);
         log.info(`Sync analysis: ${analysis.counts.added} to add, ${analysis.counts.removed} to remove, ${analysis.counts.updated} to update`);
@@ -157,11 +154,9 @@ export class NoteChangeQueue {
         this.heldWhileExcluded.add(path);
     }
 
-    /** Remembers a note whose text is being taken with the current content patterns. */
+    /** Remembers a note whose text is being taken with contentPatterns(). */
     holdFiltered(path: string): void {
-        const patterns = this.currentPatterns();
-        if (patterns === this.appliedPatterns) this.heldByTypedPatterns.delete(path);
-        else this.heldByTypedPatterns.set(path, patterns);
+        this.typedPatterns.hold(path);
     }
 
     /**
@@ -173,6 +168,7 @@ export class NoteChangeQueue {
     settleTypedRules(): void {
         if (!this.rulesTyped || !this.settingsSubscription) return;
         this.rulesTyped = false;
+        this.typedPatterns.settle();
         this.releaseHeld();
     }
 
@@ -187,14 +183,15 @@ export class NoteChangeQueue {
             if (file instanceof TFile && (this.mTimeStore.getMTime(path) !== undefined
                 || this.isFileIncluded(file, this.appliedRules))) release.add(file);
         }
-        const patterns = this.currentPatterns();
-        for (const [path, used] of [...this.heldByTypedPatterns]) {
-            const file = this.vault.getAbstractFileByPath(path);
-            // An excluded note stays held, for when that rule goes away.
-            if (used === patterns || (file instanceof TFile && !this.isFileIncluded(file))) continue;
-            this.heldByTypedPatterns.delete(path);
-            if (file instanceof TFile) release.add(file);
-        }
+        // An excluded note stays held, for when that rule goes away.
+        const fileAt = (path: string) => this.vault.getAbstractFileByPath(path);
+        this.typedPatterns
+            .release((path) => {
+                const file = fileAt(path);
+                return file instanceof TFile && !this.isFileIncluded(file);
+            })
+            .map(fileAt)
+            .forEach((file) => file instanceof TFile && release.add(file));
         const released = [...release];
         const superseded = this.takeQueuedChanges(released.map((file) => file.path));
         this.enqueueFirst(released.flatMap((file) =>
@@ -344,10 +341,10 @@ export class NoteChangeQueue {
      */
     async enqueueAllNotes(): Promise<void> {
         this.heldWhileExcluded.clear();
-        this.heldByTypedPatterns.clear();
+        this.typedPatterns.clearHeld();
         if (!this.rulesTyped) {
             this.appliedRules = this.currentRules();
-            this.appliedPatterns = this.currentPatterns();
+            this.typedPatterns.apply();
         }
         const filteredFiles = this.vault.getMarkdownFiles().filter((file) => {
             if (this.isFileIncluded(file) && this.isFileIncluded(file, this.appliedRules)) return true;
@@ -573,7 +570,7 @@ export class NoteChangeQueue {
             // Text taken with a pattern still being typed is not final. If the
             // app closes before settleTypedRules, the unmatched mtime makes the
             // next startup sync compare the text again.
-            const isProvisional = this.rulesTyped && this.heldByTypedPatterns.has(change.path);
+            const isProvisional = this.rulesTyped && this.typedPatterns.isHeld(change.path);
             await this.mTimeStore.setMetadata(
                 change.path,
                 isProvisional ? 0 : change.mtime,

@@ -33,6 +33,7 @@ function makeWorld(path: string, content: string) {
     };
     const queue = {
         holdFiltered: () => {},
+        contentPatterns: () => [],
         getIndexableTextHash: vi.fn(() => undefined),
         clearIndexableTextHash: vi.fn(async () => undefined),
         markNoteChangeProcessed: vi.fn(async () => undefined),

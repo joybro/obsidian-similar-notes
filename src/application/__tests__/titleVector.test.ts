@@ -123,6 +123,7 @@ function makeWorld(files: Record<string, string>) {
         enqueue: vi.fn((cs: NoteChange[]) => queued.push(...cs)),
         getFileChangeCount: vi.fn(() => queued.length),
         holdFiltered: () => {},
+        contentPatterns: () => [],
         getIndexableTextHash: vi.fn(() => undefined),
         clearIndexableTextHash: vi.fn(async () => undefined),
         markNoteChangeProcessed: vi.fn(async () => undefined),
