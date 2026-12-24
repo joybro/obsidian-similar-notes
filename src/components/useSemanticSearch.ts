@@ -13,38 +13,55 @@ const DEBOUNCE_MS = 300;
 const movedTo = (note: SimilarNote, path: string) =>
     new SimilarNote(titleFromPath(path), path, note.similarity, note.similarChunk, note.sourceChunk, note.isLinked);
 
+interface ResultList {
+    results: SimilarNote[];
+    selectedIndex: number;
+}
+
+function withoutRow({ results, selectedIndex: i }: ResultList, gone: number): ResultList {
+    // The highlight stays on its note, or goes to the one that takes the place.
+    const moveUp = i > gone || i === results.length - 1;
+    return { results: results.filter((_, row) => row !== gone), selectedIndex: moveUp ? i - 1 : i };
+}
+
 /**
- * The results on screen after a rename or deletion. Opening a row by a path
- * no note has any more makes Obsidian create an empty note there.
+ * The results on screen and the highlighted row, kept in step with the vault.
+ * Opening a row by a path no note has any more makes Obsidian create an empty
+ * note there. A deleted or renamed folder sends one event per note before
+ * anything is drawn again, so each change starts from the list the one before
+ * it left, not from the list on screen.
  */
-function useResultsFollowVault(
-    app: App,
-    results: SimilarNote[],
-    setResults: (results: SimilarNote[]) => void,
-    setSelectedIndex: React.Dispatch<React.SetStateAction<number>>
-) {
+function useResultList(app: App) {
+    const [list, setList] = useState<ResultList>({ results: [], selectedIndex: 0 });
     useEffect(
         () =>
-            onNoteMovedOrDeleted(app.vault, (path, oldPath, deleted) => {
-                const changed = results.findIndex((note) => note.path === oldPath);
-                if (changed < 0) return;
-                if (!deleted) {
-                    setResults(results.map((note, i) => (i === changed ? movedTo(note, path) : note)));
-                    return;
-                }
-                setResults(results.filter((_, i) => i !== changed));
-                // The highlight stays on its note, or goes to the one that takes the place.
-                setSelectedIndex((i) => (i > changed || i === results.length - 1 ? i - 1 : i));
-            }),
-        [app, results, setResults, setSelectedIndex]
+            onNoteMovedOrDeleted(app.vault, (path, oldPath, deleted) =>
+                setList((list) => {
+                    const changed = list.results.findIndex((note) => note.path === oldPath);
+                    if (changed < 0) return list;
+                    if (deleted) return withoutRow(list, changed);
+                    return { ...list, results: list.results.map((note, i) => (i === changed ? movedTo(note, path) : note)) };
+                })
+            ),
+        [app]
     );
+    // New results start with the highlight on the first row.
+    const setResults = useCallback((results: SimilarNote[]) => setList({ results, selectedIndex: 0 }), []);
+    const setSelectedIndex = useCallback(
+        (next: number | ((index: number) => number)) =>
+            setList((list) => ({
+                ...list,
+                selectedIndex: typeof next === "function" ? next(list.selectedIndex) : next,
+            })),
+        []
+    );
+    return { ...list, setResults, setSelectedIndex };
 }
 
 /** The search modal's query, its debounced search and the results on screen. */
 export function useSemanticSearch(app: App, textSearchService: TextSearchService) {
     const [query, setQuery] = useState("");
-    const [results, setResults] = useState<SimilarNote[]>([]);
-    const [selectedIndex, setSelectedIndex] = useState(0);
+    const { results, selectedIndex, setResults, setSelectedIndex } = useResultList(app);
     const [isSearching, setIsSearching] = useState(false);
     // The query whose search last finished without error. "No similar notes
     // found" is only true for that query; while a newer query waits for its debounced search,
@@ -91,7 +108,6 @@ export function useSemanticSearch(app: App, textSearchService: TextSearchService
                 setResults(searchResult.similarNotes.filter(
                     (note) => app.vault.getAbstractFileByPath(note.path) !== null
                 ));
-                setSelectedIndex(0);
                 setSearchedQuery(searchQuery);
                 failureNoticeShownRef.current = false;
             } catch (error) {
@@ -112,7 +128,7 @@ export function useSemanticSearch(app: App, textSearchService: TextSearchService
                 }
             }
         },
-        [app, textSearchService]
+        [app, textSearchService, setResults]
     );
 
     useEffect(() => {
@@ -122,8 +138,6 @@ export function useSemanticSearch(app: App, textSearchService: TextSearchService
             if (debounceRef.current) window.clearTimeout(debounceRef.current);
         };
     }, [query, performSearch]);
-
-    useResultsFollowVault(app, results, setResults, setSelectedIndex);
 
     return { query, setQuery, results, selectedIndex, setSelectedIndex, isSearching, searchedQuery, tokenWarning };
 }

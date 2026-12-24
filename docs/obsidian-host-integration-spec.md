@@ -169,7 +169,10 @@ note, and a renamed note kept its old name.
   note's list shows in every pane that has that note, and a pane with a note
   not searched yet keeps only the title until it is selected
   (`docs/panel-empty-states-spec.md`). In the active pane the previous rows
-  stay until the new note's results arrive, since a search is on its way.
+  stay until the new note's results arrive, since a search is on its way. When
+  the user goes to another pane before that, `active-leaf-change` makes the
+  panels look again too: the pane is left with the title only, not with the
+  rows of the note before.
 - The panel keeps the lists of the last 20 notes, so going back and forth
   between notes does not search again. A kept list is only good for the index
   it was found on: when the indexed text of any note has changed, all kept

@@ -2,7 +2,7 @@ import { act } from "react";
 import { MarkdownView, TFile } from "obsidian";
 import type { App, Vault, WorkspaceLeaf } from "obsidian";
 import { Subject } from "rxjs";
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
 import { SimilarNote } from "@/domain/model/SimilarNote";
 import type { NoteRepository } from "@/domain/repository/NoteRepository";
 import type { SimilarNoteFinder } from "@/domain/service/SimilarNoteFinder";
@@ -59,6 +59,8 @@ async function panes({ leftSearched = true } = {}) {
     const workspace = { getLeavesOfType: () => leaves, getActiveFile: () => active };
     const app = { workspace, vault: { getName: () => "vault" } } as unknown as App;
     const manager = new NoteBottomViewManager(app, coordinator, true, new Subject<boolean>());
+    // Rows animate on timers: a panel left mounted fires them after the test environment is gone.
+    onTestFinished(() => act(async () => manager.onUnload()));
     const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
     for (const pane of [0, 1]) {
         await act(async () => {

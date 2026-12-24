@@ -30,8 +30,8 @@ export class NoteBottomView extends Component {
         this.render();
     }
 
-    /** Obsidian changed the layout: this pane may show another note now. */
-    public onLayoutChange(): void {
+    /** This pane may show another note now, or may no longer be the active one. */
+    public lookAtNoteAgain(): void {
         this.render();
     }
 

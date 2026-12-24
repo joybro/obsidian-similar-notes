@@ -242,6 +242,43 @@ describe("SemanticSearchModal: the row acted on is the note that opens", () => {
         expect(modal.highlighted()).toEqual(["Gamma"]);
     });
 
+    // Obsidian sends the events of a folder's notes one after the other, before the list is drawn again.
+    test("a deleted folder takes all its notes out of the results", async () => {
+        const modal = await searchedModal();
+        modal.press("ArrowDown");
+        modal.press("ArrowDown");
+        modal.change(() => {
+            modal.vault.remove("work/Alpha.md");
+            modal.vault.remove("work/Beta.md");
+        });
+        expect(modal.titles()).toEqual(["Gamma"]);
+        expect(modal.highlighted()).toEqual(["Gamma"]);
+        modal.press("Enter");
+        expect(modal.opened).toEqual([{ path: "home/Gamma.md", newTab: false }]);
+    });
+
+    test("the last notes deleted together leave the highlight on a row", async () => {
+        const modal = await searchedModal();
+        modal.press("ArrowDown");
+        modal.press("ArrowDown");
+        modal.change(() => {
+            modal.vault.remove("home/Gamma.md");
+            modal.vault.remove("work/Beta.md");
+        });
+        expect(modal.titles()).toEqual(["Alpha"]);
+        expect(modal.highlighted()).toEqual(["Alpha"]);
+    });
+
+    test.each(["Alpha", "Beta"])("%s of a renamed folder opens under its new path", async (title) => {
+        const modal = await searchedModal();
+        modal.change(() => modal.vault.renameFolder({ "work/Alpha.md": "job/Alpha.md", "work/Beta.md": "job/Beta.md" }));
+        expect(modal.titles()).toEqual(["Alpha", "Beta", "Gamma"]);
+        act(() => {
+            fireEvent.click(modal.row(title));
+        });
+        expect(modal.opened).toEqual([{ path: `job/${title}.md`, newTab: false }]);
+    });
+
     test("changes to another note do nothing, and closing stops listening", async () => {
         const modal = await searchedModal();
         modal.press("ArrowDown");

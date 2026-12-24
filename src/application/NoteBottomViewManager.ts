@@ -1,6 +1,6 @@
 import { NoteBottomView } from "@/components/NoteBottomView";
 import log from "loglevel";
-import type { App, MarkdownView } from "obsidian";
+import type { App, MarkdownView, WorkspaceLeaf } from "obsidian";
 import type { Observable } from "rxjs";
 import { BaseViewManager } from "./BaseViewManager";
 import { BottomPanelAnchor, findEmbeddedBacklinks } from "./BottomPanelAnchor";
@@ -85,12 +85,26 @@ export class NoteBottomViewManager extends BaseViewManager<NoteBottomView> {
     }
 
     /**
+     * A pane left before its new note's results arrived still has the rows of
+     * the note before: going to another pane sends no layout-change, so the
+     * panels look at their note again here too.
+     */
+    async onActiveLeafChange(leaf: WorkspaceLeaf | null): Promise<void> {
+        await super.onActiveLeafChange(leaf);
+        this.lookAtNotesAgain();
+    }
+
+    /**
      * A note opened in a pane beside the active one, or the active note opened
      * in another pane, sends no file-open: the panels look at their note again.
      */
     async onLayoutChange(): Promise<void> {
         await super.onLayoutChange();
-        for (const view of this.getManagedViews().values()) view.onLayoutChange();
+        this.lookAtNotesAgain();
+    }
+
+    private lookAtNotesAgain(): void {
+        for (const view of this.getManagedViews().values()) view.lookAtNoteAgain();
     }
 
     private handleShowAtBottomChange(showAtBottom: boolean): void {

@@ -2,7 +2,7 @@ import { act } from "react";
 import { MarkdownView, TFile } from "obsidian";
 import type { App, Vault, WorkspaceLeaf } from "obsidian";
 import { NEVER, Subject } from "rxjs";
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
 import { SimilarNote } from "@/domain/model/SimilarNote";
 import type { NoteRepository } from "@/domain/repository/NoteRepository";
 import type { SimilarNoteFinder } from "@/domain/service/SimilarNoteFinder";
@@ -77,6 +77,8 @@ async function twoPanes() {
     const workspace = { getLeavesOfType: () => leaves, getActiveFile: () => active };
     const app = { workspace, vault: { getName: () => "vault" } } as unknown as App;
     const manager = new NoteBottomViewManager(app, coordinator, true, new Subject<boolean>());
+    // Rows animate on timers: a panel left mounted fires them after the test environment is gone.
+    onTestFinished(() => act(async () => manager.onUnload()));
     const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
     /** Obsidian sends file-open only when the active note is another one than before. */
     const focus = (pane: number) => act(async () => {
@@ -215,6 +217,23 @@ describe("the panel of a pane beside the active one", () => {
         expect(t.rows(1)).toEqual(RIGHT);
         await release();
         expect(t.rows(1)).toEqual(["c1 <c1.md>"]);
+    });
+
+    test("does not keep the last note's rows when the user leaves it before the new note's results arrive", async () => {
+        const t = await twoPanes();
+        await t.focus(0);
+        const release = t.holdSearches();
+        await t.openIn(0, "third.md", true);
+        expect(t.rows(0)).toEqual([A1, A2]);
+        // Going to another pane sends active-leaf-change and file-open, no layout-change.
+        await t.focus(1);
+        expect(t.rows(0)).toEqual([]);
+        expect(t.line(0)).toBeNull();
+        await release();
+        expect(t.rows(0)).toEqual([]);
+        expect(t.rows(1)).toEqual(RIGHT);
+        await t.focus(0);
+        expect(t.rows(0)).toEqual(["c1 <c1.md>"]);
     });
 
     test("stops following the vault when the panels are gone", async () => {
