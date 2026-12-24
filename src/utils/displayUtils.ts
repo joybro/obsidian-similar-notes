@@ -16,8 +16,9 @@ export function getNoteDisplayText(
         case "path":
             return file.path;
         case "smart":
-            // Show the path only when another row would read the same
-            if (shownTitles.filter((shown) => shown === title).length > 1) {
+            // Show the path only when another row would read the same. The same
+            // text can be stored in two Unicode forms (NFC, NFD).
+            if (shownTitles.filter((shown) => shown.normalize() === title.normalize()).length > 1) {
                 return file.path.replace(/\.md$/, "");
             }
             return title;

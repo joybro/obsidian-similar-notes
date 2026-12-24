@@ -41,6 +41,17 @@ describe("getNoteDisplayText (title-property spec §3)", () => {
         ).toEqual(["z/1", "Plans"]);
     });
 
+    test("Smart compares titles as they look, whatever Unicode form they are stored in", () => {
+        const title = "여행 é";
+        expect(title.normalize("NFD")).not.toBe(title.normalize("NFC"));
+        expect(
+            show("smart", [
+                ["z/1.md", title.normalize("NFC")],
+                ["z/2.md", title.normalize("NFD")],
+            ])
+        ).toEqual(["z/1", "z/2"]);
+    });
+
     test("Title only and Full path do not look at the other rows", () => {
         const rows: [string, string][] = [
             ["z/1.md", "Same"],

@@ -31,7 +31,8 @@ path. "Full path" still shows the path. The hover tooltip keeps the path, so
 the file stays identifiable.
 
 "Smart" switches a row to its path when another row of the same list has the
-same resolved text, so two rows never read the same. It compares what the rows
+same resolved text, so two rows never read the same. Text that differs only in
+its Unicode form (NFC, NFD) counts as the same. It compares what the rows
 show, not the file names: two files named `a.md` and `b.md` with the same
 `title:` both show their path, and two files named `index.md` with different
 titles show those titles. With an empty `titleProperty` the resolved text is
