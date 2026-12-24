@@ -41,7 +41,7 @@ function makeService() {
         clearIndexableTextHash: vi.fn().mockResolvedValue(undefined),
         holdExcluded: vi.fn(),
         holdFiltered: vi.fn(),
-        contentPatterns: (): string[] => settingsService.get().excludeRegexPatterns ?? [],
+        contentPatterns: (): string[][] => [settingsService.get().excludeRegexPatterns ?? []],
         markNoteChangeProcessed: vi.fn().mockResolvedValue(undefined),
     };
     const erroredStore = {

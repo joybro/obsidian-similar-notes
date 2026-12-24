@@ -573,7 +573,7 @@ describe("SimilarNoteCoordinator", () => {
                 path: "open.md", title: "open", content: "keep\nsecret: x", links: [],
             });
             const coord = new SimilarNoteCoordinator(vault, noteRepository, similarNoteFinder, settingsService);
-            coord.watchPendingIndexCount(new BehaviorSubject(0), () => 0, () => ["^secret:.*$", "^sec"]);
+            coord.watchPendingIndexCount(new BehaviorSubject(0), () => 0, () => [["^secret:.*$"], ["^sec"]]);
             await coord.onFileOpen(makeFile("open.md"));
             expect(vi.mocked(similarNoteFinder.findSimilarNotesWithStatus).mock.calls[0][0].content).toBe("keep\n");
         });

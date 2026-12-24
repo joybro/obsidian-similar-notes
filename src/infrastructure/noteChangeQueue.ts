@@ -98,8 +98,8 @@ export class NoteChangeQueue {
         return { excludeFolderPatterns, excludeFrontmatterRules: excludeFrontmatterRules ?? [] };
     }
 
-    /** The patterns that take text out of a note now, for the index and for the open note's own search. */
-    contentPatterns(): string[] {
+    /** The lists of patterns that take text out of a note now, for the index and for the open note's own search. */
+    contentPatterns(): string[][] {
         return this.typedPatterns.inUse();
     }
 

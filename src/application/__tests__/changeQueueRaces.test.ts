@@ -679,15 +679,15 @@ describe("a model load that ends while a rule is typed", () => {
     test("a pattern left in the field without Reindex hides its lines while it is changed again", async () => {
         const w = await makeWorld();
         w.setRules({ excludeRegexPatterns: ["secret"] });
-        expect(w.queue.contentPatterns()).toEqual(["secret"]);
+        expect(w.queue.contentPatterns()).toEqual([["secret"]]);
         w.queue.settleTypedRules();
         w.setRules({ excludeRegexPatterns: ["sec"] });
-        expect(w.queue.contentPatterns()).toEqual(["secret", "sec"]);
+        expect(w.queue.contentPatterns()).toEqual([["secret"], ["sec"]]);
         w.setRules({ excludeRegexPatterns: ["secret", "x"] });
-        expect(w.queue.contentPatterns()).toEqual(["secret", "x"]);
+        expect(w.queue.contentPatterns()).toEqual([["secret", "x"]]);
         w.setRules({ excludeRegexPatterns: ["sec"] });
         w.queue.settleTypedRules();
-        expect(w.queue.contentPatterns()).toEqual(["sec"]);
+        expect(w.queue.contentPatterns()).toEqual([["sec"]]);
     });
 
     test("going back to the pattern of the last Reindex gives back what the one in between hid", async () => {
@@ -811,6 +811,14 @@ describe("a content pattern typed while notes are being indexed", () => {
         expect(w.indexed()).toEqual(["A.md", "B.md", "C.md", "cats/D.md"]);
         expect(w.text("B.md")).toContain("text of B.md");
         expect(w.text("B.md")).not.toContain("secret");
+    });
+
+    test("a pattern being widened hides what the finished one will, before the field is left", async () => {
+        const w = await indexingWorld(["text of"]);
+        w.setRules({ excludeRegexPatterns: ["text of.*"] });
+        await w.drainParallel();
+        expect(w.text("B.md")).not.toContain("B.md");
+        expect(w.text("B.md")).toContain("secret");
     });
 
     test("a pause in the middle of the pattern does not settle it", async () => {

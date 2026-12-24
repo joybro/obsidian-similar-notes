@@ -16,7 +16,7 @@ import { limitReached, showNoteErrorNotice, temporaryServerFailure } from "@/uti
 import { shouldExcludeFile } from "@/utils/folderExclusion";
 import { shouldExcludeByFrontmatter } from "@/utils/frontmatterExclusion";
 import { isTextExcluded } from "@/utils/frontmatterText";
-import { applyExclusionPatterns } from "@/utils/indexableText";
+import { applyExclusionPatternLists } from "@/utils/indexableText";
 import { computeIndexableTextHash } from "@/utils/indexableTextHash";
 import log from "loglevel";
 import type { App } from "obsidian";
@@ -365,7 +365,7 @@ export class NoteIndexingService {
         // settings-tab tester so the preview matches what is hashed/embedded.
         // The patterns may be half typed: see NoteChangeQueue.holdFiltered.
         this.noteChangeQueue.holdFiltered(path);
-        const filteredContent = applyExclusionPatterns(
+        const filteredContent = applyExclusionPatternLists(
             note.content ?? "",
             this.noteChangeQueue.contentPatterns()
         );

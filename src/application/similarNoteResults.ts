@@ -7,7 +7,7 @@ import log from "loglevel";
 import type { TFile, Vault } from "obsidian";
 import { isCloudProvider } from "@/utils/cloudProvider";
 import { isTextExcluded } from "@/utils/frontmatterText";
-import { applyExclusionPatterns } from "@/utils/indexableText";
+import { applyExclusionPatternLists } from "@/utils/indexableText";
 import { serverFailureReason } from "./serverFailureReason";
 import type { SimilarNotesSettings } from "./SettingsService";
 
@@ -135,11 +135,11 @@ export const changesShownLists = (changed: Partial<SimilarNotesSettings>) =>
  * regex-excluded content first so the query side never embeds text the index
  * side would have removed (frontmatter-exclusion spec §2.1).
  */
-export function queryNote(rawNote: Note, excludeRegexPatterns: string[] | undefined): Note {
+export function queryNote(rawNote: Note, patternLists: string[][]): Note {
     return new Note(
         rawNote.path,
         rawNote.title,
-        applyExclusionPatterns(rawNote.content ?? "", excludeRegexPatterns || []),
+        applyExclusionPatternLists(rawNote.content ?? "", patternLists),
         rawNote.links
     );
 }

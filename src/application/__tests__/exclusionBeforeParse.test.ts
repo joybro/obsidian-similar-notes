@@ -68,7 +68,7 @@ function setUp(text: string, cache: Cache, options: { provider?: string; rules?:
         clearIndexableTextHash: async () => undefined,
         holdExcluded: vi.fn(),
         holdFiltered: vi.fn(),
-        contentPatterns: () => settings.excludeRegexPatterns,
+        contentPatterns: () => [settings.excludeRegexPatterns],
         markNoteChangeProcessed: vi.fn(async () => undefined),
         requeue: vi.fn(),
     };

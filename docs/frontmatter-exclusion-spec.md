@@ -119,12 +119,15 @@ applies a pattern to all notes.
 
 **A content pattern keeps hiding its lines while it is being changed.** Cut
 short or emptied on the way to another one, `.*draft.*` would let the lines it
-hides reach a cloud provider. Until the typing is over, the patterns from
-before it (as last left by the user) apply first and the typed ones after them,
-to the text that is indexed and to the open note's own search. When the typing
-is over only the new ones apply, and the notes taken meanwhile are indexed again
-as above. A new pattern is not known before it is typed, so lines that only it
-will hide can still be sent until then.
+hides reach a cloud provider. Until the typing is over, a character stays out
+of the text that is indexed, and of the open note's own search, if either the
+patterns from before the typing (as last left by the user) or the typed ones
+hide it. Each list is matched against the note's full text, not against what the
+other left: once `secret:` is taken out, the `secret:.*` it is being changed to
+matches nothing, and the rest of the line would be sent. When the typing is over
+only the new patterns apply, and the notes taken meanwhile are indexed again as
+above. A typed pattern hides text from the key that makes it match. Text that no
+earlier pattern hid can still be sent before that key.
 
 **Apply rules counts removals that are not done yet.** A note whose removal is
 waiting or in progress still has its metadata, so it looks indexed. When the

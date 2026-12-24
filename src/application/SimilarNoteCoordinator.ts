@@ -47,8 +47,9 @@ export class SimilarNoteCoordinator {
     private queuedCountFor: (path: string) => number = () => 0;
     // The content patterns to use now, which while one is being typed are not
     // just the saved ones (NoteChangeQueue.contentPatterns).
-    private contentPatterns: () => string[] | undefined = () =>
-        this.settingsService.get().excludeRegexPatterns;
+    private contentPatterns: () => string[][] = () => [
+        this.settingsService.get().excludeRegexPatterns ?? [],
+    ];
     // Throttle for re-searching while the panel shows the indexing line.
     private lastIndexingSearchAt = 0;
     private indexingSearchInFlight = false;
@@ -121,7 +122,7 @@ export class SimilarNoteCoordinator {
     watchPendingIndexCount(
         pendingIndexCount$: Observable<number>,
         queuedCountFor?: (path: string) => number,
-        contentPatterns?: () => string[]
+        contentPatterns?: () => string[][]
     ) {
         if (contentPatterns) this.contentPatterns = contentPatterns;
         if (queuedCountFor) {
