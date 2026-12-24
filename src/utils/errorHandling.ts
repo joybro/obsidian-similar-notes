@@ -94,9 +94,10 @@ export const GEMINI_ERROR_PATTERNS: ErrorPattern[] = [
     },
     {
         // Gemini's 404 body carries "status":"NOT_FOUND" (MODEL_NOT_FOUND
-        // contains it too). Not "models/": a timeout message carries the
-        // request URL, and a Gemini URL has the model path in it.
-        patterns: ["model not found", "NOT_FOUND"],
+        // contains it too). With the quotes: a web page at a mistyped address
+        // can say NOT_FOUND as well. Not "models/": a timeout message carries
+        // the request URL, and a Gemini URL has the model path in it.
+        patterns: ["model not found", '"NOT_FOUND"', "MODEL_NOT_FOUND"],
         message: "Model not found - check if the model ID is correct"
     }
 ];
@@ -110,6 +111,19 @@ export class ModelNotReadyError extends Error {
     constructor(readonly state: "downloading" | "loading" | "download-failed") {
         super(`Model not ready: ${state}`);
         this.name = "ModelNotReadyError";
+    }
+}
+
+/**
+ * A text search asked for after a model load that met a rate or usage limit.
+ * No search starts that load again (it would spend more of the limit), so
+ * waiting is not enough: `advice` is the panel's sentence, which names the way
+ * to load again.
+ */
+export class ModelLoadLimitedError extends Error {
+    constructor(readonly advice: string) {
+        super(advice);
+        this.name = "ModelLoadLimitedError";
     }
 }
 
@@ -201,6 +215,7 @@ export function describeSearchFailure(error: unknown): string | null {
         return `add your ${error.provider} API key in Settings.`;
     }
     if (error instanceof ModelNotReadyError) return NOT_READY[error.state];
+    if (error instanceof ModelLoadLimitedError) return error.advice;
     const message = error.message;
 
     const status = answeredStatus(error);
@@ -458,10 +473,13 @@ export function describeIndexFailure(
     const temporary = temporaryServerFailure(error);
     if (temporary) return temporary.text;
     const message = error instanceof Error ? error.message : String(error);
+    const status = error instanceof Error ? answeredStatus(error) : null;
     const allPatterns = [
         ...customPatterns,
-        ...GPU_ERROR_PATTERNS,
-        ...NETWORK_ERROR_PATTERNS,
+        // A server that answered was reached, and it ran nothing on this
+        // machine's GPU: these words in its answer (the HTML of a web page at a
+        // mistyped address has `fetch`) are not about the failure.
+        ...(status ? [] : [...GPU_ERROR_PATTERNS, ...NETWORK_ERROR_PATTERNS]),
         ...OLLAMA_ERROR_PATTERNS,
         ...GEMINI_ERROR_PATTERNS,
     ];
@@ -472,7 +490,6 @@ export function describeIndexFailure(
     }
     const cause = describeSearchFailure(error);
     if (cause) return cause;
-    const status = error instanceof Error ? answeredStatus(error) : null;
     return status
         ? `HTTP ${status}. Check the model in Settings.`
         : "Check the model in Settings.";

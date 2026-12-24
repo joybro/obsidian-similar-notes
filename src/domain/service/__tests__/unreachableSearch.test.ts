@@ -199,8 +199,8 @@ describe("a text search after a model load that reached no server", () => {
 // no model instead of the general "Check your model settings".
 describe("a text search after a model load the server refused", () => {
     test.each([
-        [429, "{}", "the provider's usage limit was reached. Check your plan and usage limits with the provider."],
-        [429, '{"error":{"code":"rate_limit_exceeded"}}', "the provider's rate limit was reached. Wait a moment and try again."],
+        [429, "{}", "OpenAI's usage limit was reached. Check the limits in your OpenAI account, then click the Similar Notes icon in the status bar and choose Retry."],
+        [429, '{"error":{"code":"rate_limit_exceeded"}}', "OpenAI's rate limit was reached. Wait a moment, then click the Similar Notes icon in the status bar and choose Retry."],
         [401, "{}", "the provider couldn't authenticate the request. Check your API key in settings."],
         [418, "{}", null],
     ])("%i %s: the load's cause, no new request; Retry brings the search back", async (status, text, cause) => {

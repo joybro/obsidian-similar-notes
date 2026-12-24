@@ -131,7 +131,7 @@ async function makeWorld(opts: {
         }
         throw new Error("Queue did not drain");
     };
-    return { file, files, events, metadata, repo, queue, process, drainParallel, errors, body, setRules, frontmatter };
+    return { file, files, events, metadata, repo, queue, process, drainParallel, errors, body, setRules, frontmatter, embedding };
 }
 
 afterEach(() => { vi.useRealTimers(); });
@@ -311,7 +311,10 @@ describe("a rule typed while notes are being indexed", () => {
         const w = await indexingWorld();
         w.setRules({ excludeFolderPatterns: ["cats/"] });
         await w.drainParallel();
-        if (how === "Reindex") await w.queue.enqueueAllNotes();
+        if (how === "Reindex") {
+            w.queue.settleTypedRules(); // the plugin's reindexNotes does
+            await w.queue.enqueueAllNotes();
+        }
         else await w.queue.applyExclusionPatterns();
         await w.drain();
         const cat = w.files.get("cats/D.md")!.file;
@@ -505,6 +508,168 @@ describe("a new note that takes the old name while the rename waits", () => {
     });
 });
 
+describe("a renamed note whose first try fails", () => {
+    // `created`: when the new note with the old name appears.
+    async function world(created: "before the try" | "after the try", fails: "title" | "carry") {
+        vi.useFakeTimers();
+        const w = await makeWorld();
+        const move = (path: string) => {
+            const oldPath = w.file.path;
+            const entry = w.files.get(oldPath)!;
+            w.files.delete(oldPath);
+            w.file.path = path;
+            w.files.set(path, entry);
+            w.events.get("rename")!(w.file, oldPath);
+        };
+        const create = () => {
+            const made = makeFile("A.md", 5);
+            w.files.set("A.md", { file: made, content: "a new note" });
+            w.events.get("create")!(made);
+        };
+        move("F.md");
+        if (created === "before the try") create();
+        const { embedTexts } = w.embedding;
+        const renamePath = w.repo.renamePath.bind(w.repo);
+        if (fails === "title") w.embedding.embedTexts = async () => { throw new Error("Failed to generate embedding: 429. "); };
+        else w.repo.renamePath = async () => { throw new Error("write failed"); };
+        await Promise.all(w.queue.pollFileChanges(5).map(w.process));
+        w.embedding.embedTexts = embedTexts;
+        w.repo.renamePath = renamePath;
+        if (created === "after the try") create();
+        const texts = () => Object.fromEntries(w.repo.rows.filter((row) => row.chunkIndex >= 0).map((row) => [row.path, row.content]));
+        const titles = () => Object.fromEntries(w.repo.rows.filter((row) => row.chunkIndex < 0).map((row) => [row.path, row.content]));
+        return { ...w, move, texts, titles };
+    }
+
+    describe.each(["title", "carry"] as const)("(the %s fails)", (fails) => {
+        test.each(["before the try", "after the try"] as const)("keeps its text and leaves the new note's alone, created %s", async (created) => {
+            const w = await world(created, fails);
+            await w.drainParallel();
+            expect(w.texts()).toEqual({ "A.md": "a new note", "F.md": w.body });
+            expect(w.titles()).toEqual({ "A.md": "A", "F.md": "F" });
+            expect(w.repo.rows).toHaveLength(4);
+            expect(new Map([...w.metadata].map(([path, { mtime }]) => [path, mtime]))).toEqual(new Map([["A.md", 5], ["F.md", 2]]));
+        });
+
+        test.each(["edited", "renamed again", "deleted"])("the new note stays when the renamed one is %s before the retry", async (how) => {
+            const w = await world("before the try", fails);
+            // Everything ahead of the retry is done: the new note is indexed.
+            while (!w.metadata.has("A.md") || w.metadata.get("A.md")!.mtime !== 5) {
+                await Promise.all(w.queue.pollFileChanges(1).map(w.process));
+            }
+            const expected: Record<string, string> = { "A.md": "a new note", "F.md": w.body };
+            if (how === "edited") w.events.get("modify")!(w.file);
+            else delete expected["F.md"];
+            if (how === "renamed again") { w.move("G.md"); expected["G.md"] = w.body; }
+            if (how === "deleted") { w.files.delete("F.md"); w.events.get("delete")!(w.file); }
+            await vi.advanceTimersByTimeAsync(1000);
+            await w.drainParallel();
+            expect(w.texts()).toEqual(expected);
+            expect([...w.metadata.keys()].sort()).toEqual(Object.keys(expected).sort());
+        });
+    });
+});
+
+describe("a model load that ends while a rule is typed", () => {
+    // A load that found no index of its model: main.ts clears the note
+    // metadata and queues every note.
+    async function loadEnds(half: Parameters<Awaited<ReturnType<typeof makeWorld>>["setRules"]>[0], opts: Parameters<typeof makeWorld>[0] = {}) {
+        vi.useFakeTimers();
+        const w = await makeWorld(opts);
+        for (const path of ["B.md", "drafts/X.md"]) w.files.set(path, { file: makeFile(path, 2), content: `draft line\ntext of ${path}` });
+        w.frontmatter.set("B.md", { tags: ["animal"] });
+        w.frontmatter.set("drafts/X.md", { tags: ["noindex"] });
+        w.queue.pollFileChanges(10);
+        w.setRules(half);
+        w.metadata.clear();
+        w.repo.rows = [];
+        await w.queue.enqueueAllNotes();
+        await w.drainParallel();
+        const indexed = () => [...new Set(w.repo.rows.map((row) => row.path))].sort();
+        const finish = async (rules: typeof half) => {
+            w.setRules(rules);
+            w.queue.settleTypedRules();
+            await w.drainParallel();
+        };
+        return { ...w, indexed, finish };
+    }
+
+    test.each([
+        ["a path pattern", { excludeFolderPatterns: ["**"] }, { excludeFolderPatterns: ["**/drafts/*"] }],
+        ["a frontmatter rule", { excludeFrontmatterRules: ["tags"] }, { excludeFrontmatterRules: ["tags: noindex"] }],
+    ])("%s: every note the finished rule lets in is indexed, and the rule counts as typed", async (_name, half, finished) => {
+        const w = await loadEnds(half);
+        expect(w.indexed()).not.toContain("B.md");
+        await w.finish(finished);
+        expect(w.indexed()).toEqual(["A.md", "B.md"]);
+        expect(w.queue.previewExclusionApplication()).toEqual({ removed: 0, added: 0 });
+        // Never applied, so taking it back needs no Apply rules either.
+        await w.finish({ excludeFolderPatterns: [], excludeFrontmatterRules: [] });
+        expect(w.indexed()).toEqual(["A.md", "B.md", "drafts/X.md"]);
+    });
+
+    test("a content pattern: every note gets the text the finished pattern leaves", async () => {
+        const w = await loadEnds({ excludeRegexPatterns: ["."] });
+        expect(w.metadata.get("B.md")).toMatchObject({ mtime: 0 });
+        await w.finish({ excludeRegexPatterns: [".*draft.*"] });
+        const text = w.repo.rows.filter((row) => row.path === "B.md" && row.chunkIndex >= 0).map((row) => row.content).join("|");
+        expect(text).toContain("text of B.md");
+        expect(text).not.toContain("draft line");
+        expect(w.metadata.get("B.md")).toMatchObject({ mtime: 2 });
+    });
+
+    test("a note the half-typed rule left out is not sent further on in the typing", async () => {
+        const w = await loadEnds({ excludeFrontmatterRules: ["tags"] });
+        w.metadata.clear();
+        w.repo.rows = [];
+        await w.queue.enqueueAllNotes();
+        w.setRules({ excludeFrontmatterRules: ["tags: no"] });
+        await w.drainParallel();
+        expect(w.indexed()).toEqual(["A.md"]);
+        await w.finish({ excludeFrontmatterRules: ["tags: noindex"] });
+        expect(w.indexed()).toEqual(["A.md", "B.md"]);
+    });
+
+    test("an applied rule being changed still keeps its notes out", async () => {
+        const w = await loadEnds({ excludeFrontmatterRules: ["tags: no"] }, { excludeFolderPatterns: ["drafts/"] });
+        w.setRules({ excludeFolderPatterns: ["d"] });
+        await w.queue.enqueueAllNotes();
+        await w.drainParallel();
+        expect(w.indexed()).toEqual(["A.md", "B.md"]);
+        await w.finish({ excludeFolderPatterns: [] });
+        expect(w.indexed()).toEqual(["A.md", "B.md"]);
+        await w.queue.applyExclusionPatterns();
+        await w.drainParallel();
+        expect(w.indexed()).toEqual(["A.md", "B.md", "drafts/X.md"]);
+    });
+});
+
+describe("Apply rules while a note waits", () => {
+    test.each([
+        ["renamed", { path: "F.md", reason: "renamed", oldPath: "A.md", mtime: 2 }],
+        ["reindexed", { path: "F.md", reason: "modified", mtime: 2, forceReindex: true }],
+    ] as const)("a note to be %s is queued once, so a half-typed rule sends nothing", async (_name, change) => {
+        const w = await makeWorld();
+        w.files.set("F.md", { file: makeFile("F.md", 2), content: w.body });
+        w.files.delete("A.md");
+        w.frontmatter.set("F.md", { tags: ["noindex"] });
+        const sent: string[] = [];
+        const { embedTexts } = w.embedding;
+        w.embedding.embedTexts = async (texts: string[]) => { sent.push(...texts); return embedTexts(texts); };
+        w.queue.enqueue([change]);
+        await w.queue.applyExclusionPatterns();
+        w.setRules({ excludeFrontmatterRules: ["tags"] });
+        await Promise.all(w.queue.pollFileChanges(1).map(w.process));
+        w.setRules({ excludeFrontmatterRules: ["tags: no"] });
+        await w.drainParallel();
+        w.setRules({ excludeFrontmatterRules: ["tags: noindex"] });
+        w.queue.settleTypedRules();
+        await w.drainParallel();
+        expect(sent).toEqual([]);
+        expect(w.repo.rows).toEqual([]);
+    });
+});
+
 describe("OramaWorker.removeByPath", () => {
     const row = (path: string, chunkIndex: number, v: number): NoteChunkDTO => ({
         path, title: path.replace(/\.md$/, ""), content: `${path} ${chunkIndex}`,
@@ -691,9 +856,8 @@ describe("a content pattern typed while notes are being indexed", () => {
         const w = await indexingWorld();
         w.setRules({ excludeRegexPatterns: ["secret"] });
         await w.drainParallel();
+        w.queue.settleTypedRules(); // the plugin's reindexNotes does
         await w.queue.enqueueAllNotes();
-        await vi.advanceTimersByTimeAsync(1000);
-        w.queue.settleTypedRules();
         await w.drainParallel();
         w.setRules({ excludeRegexPatterns: ["secret", "x"] });
         await vi.advanceTimersByTimeAsync(1000);

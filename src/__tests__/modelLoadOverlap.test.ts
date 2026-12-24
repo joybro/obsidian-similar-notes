@@ -101,6 +101,7 @@ function setup() {
             }),
         },
         noteChangeQueue: {
+            settleTypedRules: () => {},
             enqueueAllNotes: vi.fn(async () => calls.push("enqueueAll")),
         },
         indexedNotesMTimeStore: { getCurrentIndexedNoteCount: () => 1, clear: vi.fn(async () => calls.push("clearMTimes")) },

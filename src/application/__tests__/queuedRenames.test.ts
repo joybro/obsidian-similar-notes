@@ -126,7 +126,8 @@ describe("queued rename sequences", () => {
         w.embedding.embedTexts = async () => { throw new Error("temporary title embedding failure"); };
         const [change] = w.queue.pollFileChanges(1);
         await (w.service as unknown as { processChange: (change: NoteChange) => Promise<void> }).processChange(change);
-        expect(w.queue.getFileChangeCount()).toBe(1);
+        // The old path is cleared first, then the note is indexed from its text.
+        expect(w.queue.getFileChangeCount()).toBe(2);
         expect([...new Set(w.repo.rows.map((row) => row.path))]).toEqual(["B.md"]);
         expect([...w.metadata.keys()]).toEqual(["A.md"]);
         w.embedding.embedTexts = embedTexts;

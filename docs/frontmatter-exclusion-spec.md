@@ -92,7 +92,7 @@ every note, `tags` every tagged one. A change dropped meanwhile, by the path
 filter at event time or by the check at processing time, is held. When the
 typing is over, each held note that is no longer excluded is queued again. The
 typing is over when the cursor leaves the field, the settings tab is left, or
-Apply rules is pressed. A pause does not end it: at `tags: no`, on the way to
+Apply rules or Reindex is pressed. A pause does not end it: at `tags: no`, on the way to
 `tags: noindex`, a pause would send the very notes the rule is typed for to a
 cloud provider. Nor does another window taking the focus (looking up a folder
 name). Closing the app does no harm: the startup sync finds the held notes.
@@ -100,6 +100,12 @@ name). Closing the app does no harm: the startup sync finds the held notes.
 excluded by the rules last put in force (startup sync, Apply rules, Reindex). A
 note those rules excluded is not queued when a rule goes away: Apply rules adds
 it back, unless it is still in the index, which then must not keep its old text.
+
+**A model load that ends in the middle of the typing** queues every note when it
+finds no index for its model. It does not put the half-typed rule in force: it
+queues the notes that both the rules in force and the typed ones let in, and
+holds the rest. The content patterns in force stay as they were too, so the
+notes it indexes are held as below.
 
 **Content patterns follow the same idea.** A half-typed one can match all text
 (`.` on the way to `.*draft.*`), and a note indexed then has no rows. A note

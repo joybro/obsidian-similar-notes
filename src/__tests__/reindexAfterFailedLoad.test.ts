@@ -71,7 +71,7 @@ test("Reindex all after a failed model load loads the model and queues every not
         },
         noteChunkingService: { init: vi.fn(async () => {}) },
         noteChunkRepository: { init: vi.fn(async () => false) },
-        noteChangeQueue: { enqueueAllNotes: vi.fn(async () => calls.push("enqueueAll")) },
+        noteChangeQueue: { settleTypedRules: vi.fn(() => calls.push("settle")), enqueueAllNotes: vi.fn(async () => calls.push("enqueueAll")) },
         indexedNotesMTimeStore: { getCurrentIndexedNoteCount: () => 1, clear: vi.fn(async () => calls.push("clearMTimes")) },
         erroredNoteStore: { clear: vi.fn(async () => {}) },
         settingTab: { setNoteChunkRepository: vi.fn(async () => {}) },
@@ -97,5 +97,7 @@ test("Reindex all after a failed model load loads the model and queues every not
     expect(String(reindexError)).toBe("null");
     expect(started).toBe(true);
     expect(calls).toContain("enqueueAll");
+    expect(calls).toContain("settle");
+    expect(calls.indexOf("settle")).toBeLessThan(calls.indexOf("clearMTimes"));
     expect(calls[calls.length - 1]).toBe("startLoop");
 });

@@ -82,7 +82,11 @@ const LIMITS_AT = {
     Gemini: "Check the limits in Google AI Studio",
 } as const;
 
-function limitText({ limit, server, scope }: Extract<EmptyReason, { kind: "limit-reached" }>): string {
+/**
+ * The limit line. A search after a load that met the limit says it too
+ * (ModelLoadGate.fail), after "search failed: ".
+ */
+export function limitText({ limit, server, scope }: Extract<EmptyReason, { kind: "limit-reached" }>): string {
     const owner = server ? `${server}'s` : "The model server's";
     const usageStep = server ? LIMITS_AT[server] : "Check your limits with the provider";
     const step = limit === "rate" ? "Wait a moment" : usageStep;

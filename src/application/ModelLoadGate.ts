@@ -1,6 +1,6 @@
-import type { EmptyReason } from "@/components/emptyStateText";
+import { limitText, type EmptyReason } from "@/components/emptyStateText";
 import { MissingApiKeyError } from "@/domain/service/missingApiKey";
-import { isNetworkError, loadFailureNotices, ModelNotReadyError } from "@/utils/errorHandling";
+import { isNetworkError, loadFailureNotices, ModelLoadLimitedError, ModelNotReadyError } from "@/utils/errorHandling";
 import { logRejection } from "@/utils/logRejection";
 import { Subject, type Observable, type Subscription } from "rxjs";
 import { serverFailureReason } from "./serverFailureReason";
@@ -197,8 +197,9 @@ export class ModelLoadGate {
         }
         if (reason) {
             this.endWith(reason);
-            if (limited) {
+            if (reason.kind === "limit-reached") {
                 this.retry = null;
+                this.loadError = new ModelLoadLimitedError(limitText(reason));
                 return;
             }
             this.retry = retry;
@@ -276,7 +277,7 @@ export class ModelLoadGate {
      * again, as opening a note does, and waits for it. Any failed load that
      * is still held (also one no search starts again: a limit, a refused key)
      * throws its error, so the search Notice names the cause the panel line
-     * names. A load still running that no note open started (plugin start,
+     * names (for a limit, in the same words: it says how to load again). A load still running that no note open started (plugin start,
      * Apply, reindex) is not waited for, since it can be a long download: the
      * search fails at once and says so. Otherwise the search runs.
      */

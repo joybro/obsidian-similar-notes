@@ -11,6 +11,7 @@ const { capturedTitles, capturedNotices, capturedActions } = vi.hoisted(() => ({
 // StatusBarView pulls Menu/Notice/setIcon/setTooltip from obsidian. Provide just
 // enough of that surface for construction + dispose, and record menu item titles.
 vi.mock("obsidian", () => ({
+    Platform: { isMobile: false },
     Menu: class {
         addItem(cb?: (item: unknown) => void) {
             let title = "";

@@ -336,18 +336,24 @@ export class NoteChangeQueue {
     }
 
     /**
-     * Adds all files to the queue regardless of whether they've changed
+     * Adds all files to the queue regardless of whether they've changed.
+     *
+     * A model load can end in the middle of typing a rule. The half-typed rule
+     * is not put in force then: the last applied rules also keep out what they
+     * kept out, and every note left out is held for settleTypedRules.
      */
     async enqueueAllNotes(): Promise<void> {
         this.heldWhileExcluded.clear();
-        this.appliedRules = this.currentRules();
         this.heldByTypedPatterns.clear();
-        this.appliedPatterns = this.currentPatterns();
-        // Get all files that should be indexed according to current rules
-        const allFiles = this.vault.getMarkdownFiles();
-        const filteredFiles = allFiles.filter((file) =>
-            this.isFileIncluded(file)
-        );
+        if (!this.rulesTyped) {
+            this.appliedRules = this.currentRules();
+            this.appliedPatterns = this.currentPatterns();
+        }
+        const filteredFiles = this.vault.getMarkdownFiles().filter((file) => {
+            if (this.isFileIncluded(file) && this.isFileIncluded(file, this.appliedRules)) return true;
+            this.holdExcluded(file.path);
+            return false;
+        });
 
         // Create "modified" changes for all valid files (force reprocessing of everything)
         const newQueue: NoteChange[] = [];
@@ -444,9 +450,21 @@ export class NoteChangeQueue {
     /**
      * Re-adds a change to the back of the queue for another attempt.
      * Used by the indexing service to retry a failed change in-session.
+     *
+     * A failed rename may have moved its rows already (only the title was left
+     * to embed), and by the time of the retry a new note can have been indexed
+     * under the old name. Carrying again would take that note's rows, so the
+     * old path is cleared now, ahead of any new note, and the note is indexed
+     * from its text.
      */
     requeue(change: NoteChange): void {
-        this.enqueue([change]);
+        if (change.reason !== "renamed" || !change.oldPath) {
+            this.enqueue([change]);
+            return;
+        }
+        const { oldPath, ...rest } = change;
+        this.enqueueFirst([{ path: oldPath, reason: "deleted" }]);
+        this.enqueue([{ ...rest, reason: "new" }]);
     }
 
     /** Appends changes to the back of the queue. */
@@ -594,11 +612,13 @@ export class NoteChangeQueue {
         const analysis = this.analyzeRulesToApply();
         const changes = createSyncChanges(analysis);
 
-        // Each note is queued once. A waiting rename stays: it carries the rows.
+        // Each note is queued once. A waiting rename stays, since it carries the
+        // rows, and so does a forced reindex: both check the rules when their turn comes.
         const paths = new Set(changes.map((change) => change.path));
-        this.queue = this.queue.filter((change) =>
-            !paths.has(change.path) || change.reason === "renamed" || change.forceReindex);
-        this.enqueue(changes);
+        const stays = (change: NoteChange) => change.reason === "renamed" || change.forceReindex === true;
+        const staying = new Set(this.queue.filter(stays).map((change) => change.path));
+        this.queue = this.queue.filter((change) => !paths.has(change.path) || stays(change));
+        this.enqueue(changes.filter((change) => !staying.has(change.path)));
         this.appliedRules = this.currentRules();
         
         log.info(`Applied exclusion patterns: ${analysis.counts.removed} files queued for removal, ${analysis.counts.added} files queued for addition`);

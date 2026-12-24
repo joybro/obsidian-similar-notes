@@ -448,6 +448,8 @@ export default class MainPlugin extends Plugin {
     // Handle reindexing of notes. False when the model failed to load again
     // (provider still down): nothing was queued, so there is no reindex to report.
     async reindexNotes(): Promise<boolean> {
+        // Asking for a reindex ends the typing of a rule (a tap may keep the cursor in the field).
+        this.settleTypedRules();
         // It needs the loaded model; run during a load it would throw and end
         // the panel's waiting line early.
         await this.modelLoadGate.settled();

@@ -75,7 +75,9 @@ The retry's own "Failed to load" Notice follows the one-a-minute rule, so a
 search more than a minute after the last one shows both. After a load that
 failed for another reason (a limit, a refused key, a missing model) a search
 does not start it again, but its Notice names the load's cause too, when it is
-a known one, since that is why there is no model to search with. A search does not
+a known one, since that is why there is no model to search with. After a limit
+the Notice says the panel's `limit-reached` line, since waiting alone does not
+bring the search back: the model has to be loaded again. A search does not
 start a failed built-in download again and does not wait for a load the user
 started (start, Apply, reindex), which can be a long download: it fails at once
 and its Notice says which it is ("couldn't download the model. Check your

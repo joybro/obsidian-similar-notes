@@ -119,6 +119,7 @@ describe("an Ollama server that lists its models but fails the embedding", () =>
         ["no answer in time", async () => { throw timeout(); }, "the model server didn't answer in time. Wait a moment and try again.", { kind: "model-server-failed", cause: "timeout" }, true],
         ["refused", async () => { throw new Error("net::ERR_CONNECTION_REFUSED"); }, "couldn't reach the model server. If you use Ollama, check that it's running.", { kind: "model-unreachable", check: "ollama" }, true],
         ["model not installed", async () => ({ status: 404, text: JSON.stringify({ error: NOT_FOUND }), json: {} }), "Model not found - check if model is installed in Ollama", { kind: "model-load-failed" }, false],
+        ["404 from a web page", async () => ({ status: 404, text: '<img fetchPriority="high"> network webgpu NOT_FOUND', json: {} }), "the model or API address wasn't found. Check the model name and server URL in settings.", { kind: "model-load-failed" }, false],
         ["404 from something else", async () => ({ status: 404, text: "404 page not found", json: {} }), "the model or API address wasn't found. Check the model name and server URL in settings.", { kind: "model-load-failed" }, false],
     ] as const)("%s: the cause, not a missing model", async (_name, embed, sentence, held, reloads) => {
         answer(embed);
