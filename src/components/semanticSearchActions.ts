@@ -55,22 +55,23 @@ export async function createNoteFromQuery(app: App, query: string): Promise<bool
 }
 
 /**
- * Resolve a vault path to a `[[linktext]]` string using Obsidian's configured
- * link format (relative to `sourcePath`). Returns null when the path is not a file.
+ * The link to the note at `notePath` as Obsidian would write it in the note at
+ * `sourcePath`: a `[[wikilink]]` or a `[markdown](link.md)`, with the path form
+ * the user chose (obsidian-host-integration spec §8). Returns null when the
+ * path is not a file.
  */
-export function resolveWikilink(
+export function resolveNoteLink(
     app: App,
     notePath: string,
     sourcePath: string
 ): string | null {
     const file = app.vault.getAbstractFileByPath(notePath);
     if (!(file instanceof TFile)) return null;
-    const linktext = app.metadataCache.fileToLinktext(file, sourcePath);
-    return `[[${linktext}]]`;
+    return app.fileManager.generateMarkdownLink(file, sourcePath);
 }
 
 /**
- * Insert a wiki-link to the given note path at the target editor's cursor
+ * Insert a link to the given note path at the target editor's cursor
  * (see getTargetMarkdownView), followed by a single space so successive inserts
  * are space-separated. Returns false (caller surfaces a Notice) when there is
  * no markdown editor to insert into, including a note shown in reading view:
@@ -81,10 +82,10 @@ export function insertLinkForNote(app: App, notePath: string): boolean {
     if (!view?.editor || view.getMode() !== "source") return false;
 
     const sourcePath = view.file?.path ?? "";
-    const wikilink = resolveWikilink(app, notePath, sourcePath);
-    if (!wikilink) return false;
+    const link = resolveNoteLink(app, notePath, sourcePath);
+    if (!link) return false;
 
-    view.editor.replaceSelection(`${wikilink} `);
+    view.editor.replaceSelection(`${link} `);
     return true;
 }
 

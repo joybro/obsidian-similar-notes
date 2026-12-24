@@ -212,7 +212,21 @@ rules.
   search that fails leaves the pane's list as it was.
 - Other settings (usage counts, model information) do not touch the panels.
 
-## 8. Verification
+## 8. Links follow Obsidian's link settings
+
+Every link the plugin writes into a note is the one Obsidian itself would
+write there (`fileManager.generateMarkdownLink`): the Link button, a dragged
+result, a picked link suggestion and Alt+Enter in semantic search.
+
+- With "Use [[Wikilinks]]" off (Settings → Files and links), all four write
+  `[Note](Note.md)`. Before, only the Link button did, and the other three
+  wrote `[[Note]]`, so one plugin put two kinds of link in the same note.
+- With wikilinks on (Obsidian's default) nothing changes, for each choice of
+  "New link format".
+- What a dragged result carries stays `[[full path]]`: it is only read back by
+  the drop handler (section 3), and is what another app gets.
+
+## 9. Verification
 
 - `src/adapter/ollama/__tests__/OllamaClient.test.ts` covers the
   `requestUrl` calls and the error paths.
@@ -232,3 +246,5 @@ rules.
   a note, rename it while it is open, write a sentence and wait for results.
 - Section 7: `src/application/__tests__/panelSettings.test.ts`. By hand: with
   two notes side by side, change each setting and compare both panels.
+- Section 8: `src/editor/__tests__/insertedLinkFormat.test.ts`. By hand: turn
+  "Use [[Wikilinks]]" off, then insert a link in each of the four ways.

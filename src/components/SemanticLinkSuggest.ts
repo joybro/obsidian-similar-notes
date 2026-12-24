@@ -18,7 +18,7 @@ import type { SimilarNote } from "@/domain/model/SimilarNote";
 import type { TextSearchService } from "@/domain/service/TextSearchService";
 import { triggerHoverLink } from "./hoverLinkPreview";
 import { isInsideFencedCode, parseTrigger } from "./semanticLinkTrigger";
-import { resolveWikilink } from "./semanticSearchActions";
+import { resolveNoteLink } from "./semanticSearchActions";
 import { searchFailureNoticeText } from "@/utils/errorHandling";
 
 // 1 char is the smallest meaningful semantic query (0 chars = no query to rank
@@ -29,7 +29,7 @@ export const DEBOUNCE_MS = 300;
 
 /**
  * Editor suggester that opens on a standalone, configurable trigger (default
- * `;;`), runs a semantic search over the vault, and inserts a `[[wikilink]]` to
+ * `;;`), runs a semantic search over the vault, and inserts a link to
  * the selected note. Uses a non-`[[` trigger on purpose: Obsidian's built-in
  * link suggester is index 0 of `editorSuggest.suggests` and always wins on `[[`.
  */
@@ -210,10 +210,10 @@ export class SemanticLinkSuggest
         if (!context) return;
 
         const sourcePath = context.file?.path ?? "";
-        const wikilink = resolveWikilink(this.app, note.path, sourcePath);
-        if (!wikilink) return;
+        const link = resolveNoteLink(this.app, note.path, sourcePath);
+        if (!link) return;
 
-        const inserted = `${wikilink} `;
+        const inserted = `${link} `;
         context.editor.replaceRange(inserted, context.start, context.end);
         context.editor.setCursor({
             line: context.start.line,

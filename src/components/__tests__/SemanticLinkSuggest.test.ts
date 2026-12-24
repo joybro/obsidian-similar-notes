@@ -175,14 +175,14 @@ describe("SemanticLinkSuggest.getSuggestions (spec item 2)", () => {
 });
 
 describe("SemanticLinkSuggest.selectSuggestion (spec item: insert)", () => {
-    it("replaces the trigger range with the resolved wikilink + trailing space", () => {
+    it("replaces the trigger range with the resolved link + trailing space", () => {
         const replaceRange = vi.fn();
         const setCursor = vi.fn();
         const app = {
             vault: {
                 getAbstractFileByPath: (p: string) => new TFile(p),
             },
-            metadataCache: { fileToLinktext: () => "Frankenstein" },
+            fileManager: { generateMarkdownLink: () => "[[Frankenstein]]" },
         };
         const suggest = makeSuggest({ app });
         suggest.context = {

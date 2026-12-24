@@ -181,7 +181,7 @@ const ResultFlair = ({
 
 const startNoteDrag = (e: React.DragEvent, file: TFile) => {
     // Set full path (with .md) so the drop handler can resolve the file
-    // and compute the proper link text via fileToLinktext
+    // and write the link the way the user's link settings ask for
     const linkText = `[[${file.path}]]`;
     e.dataTransfer.setData("text/plain", linkText);
     e.dataTransfer.setData("text/html", `<a href="${file.path}">${linkText}</a>`);

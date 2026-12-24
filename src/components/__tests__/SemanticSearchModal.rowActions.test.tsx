@@ -29,10 +29,8 @@ function fakeApp() {
     const view = { editor, file: new TFile("draft.md"), getMode: () => "source" };
     const app = {
         vault,
-        metadataCache: {
-            getFileCache: () => ({}),
-            fileToLinktext: (f: TFile) => baseName(f.path),
-        },
+        metadataCache: { getFileCache: () => ({}) },
+        fileManager: { generateMarkdownLink: (f: TFile) => `[[${baseName(f.path)}]]` },
         workspace: {
             getActiveViewOfType: () => view,
             openLinkText: async (path: string, _source: string, newTab: boolean) => {

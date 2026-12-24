@@ -18,7 +18,7 @@ import {
     sanitizeFileName,
     createNoteFromQuery,
     insertLinkForNote,
-    resolveWikilink,
+    resolveNoteLink,
     handleSemanticSearchKey,
     type SearchKeyContext,
 } from "../semanticSearchActions";
@@ -169,7 +169,7 @@ function makeEditorApp(view: unknown, recentLeaf: unknown = null) {
             getMostRecentLeaf: vi.fn(() => recentLeaf),
         },
         vault: { getAbstractFileByPath: vi.fn((p: string) => new TFile(p)) },
-        metadataCache: { fileToLinktext: vi.fn(() => "Target") },
+        fileManager: { generateMarkdownLink: vi.fn(() => "[[Target]]") },
     } as never;
 }
 
@@ -301,21 +301,21 @@ describe("handleSemanticSearchKey (spec item 1)", () => {
     });
 });
 
-describe("resolveWikilink (spec item: shared linktext helper)", () => {
+describe("resolveNoteLink (spec item: shared link helper)", () => {
     function appFor(file: unknown) {
         return {
             vault: { getAbstractFileByPath: vi.fn(() => file) },
-            metadataCache: { fileToLinktext: vi.fn(() => "Target") },
+            fileManager: { generateMarkdownLink: vi.fn(() => "[[Target]]") },
         } as never;
     }
 
-    it("returns a [[linktext]] string for an existing file", () => {
-        expect(resolveWikilink(appFor(new TFile("Target.md")), "Target.md", "src.md")).toBe(
+    it("returns the link Obsidian writes for an existing file", () => {
+        expect(resolveNoteLink(appFor(new TFile("Target.md")), "Target.md", "src.md")).toBe(
             "[[Target]]"
         );
     });
 
     it("returns null when the path is not a TFile", () => {
-        expect(resolveWikilink(appFor(null), "missing.md", "src.md")).toBeNull();
+        expect(resolveNoteLink(appFor(null), "missing.md", "src.md")).toBeNull();
     });
 });

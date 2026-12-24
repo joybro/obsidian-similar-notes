@@ -44,7 +44,7 @@ the file name, so this is the file-name comparison Smart always made.
 - The semantic search modal.
 
 Out of scope: the semantic link suggestions (opened by the editor trigger,
-default `;;`, see `docs/ux-map.md` T3) and the `[[wikilink]]` text they insert
+default `;;`, see `docs/ux-map.md` T3) and the link text they insert
 keep using file names, since the link target is the file.
 The agent export (`docs/agent-export.md`) also keeps the file name in `title`:
 an agent pairs it with `path`, and a display setting must not change the

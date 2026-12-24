@@ -427,3 +427,8 @@ export function getFrontMatterInfo(content: string): FrontMatterInfo {
 export function parseYaml(yaml: string): unknown {
     return loadYaml(yaml);
 }
+
+export class EditorSuggest<T> {
+    context: T | null = null;
+    constructor(public app: unknown) {}
+}
