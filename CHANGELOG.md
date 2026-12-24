@@ -60,6 +60,8 @@ All notable changes to this project will be documented in this file.
 
 -   **An Ollama server that goes away after the model has loaded is named as the cause**: when the server's host name could no longer be resolved, for example because the computer it runs on was turned off, a semantic search said "search failed. Check your model settings and try again." and a changed note said "Check the model in Settings." Both now say "couldn't reach the model server. If you use Ollama, check that it's running."
 
+-   **Results with the same title can be told apart**: with **Title property** set, two notes with the same title looked the same in the panel and in semantic search, even with "Note display mode" on "Smart (path when duplicates exist)". Both now show their path. Two notes with the same file name but different titles now show their titles instead of their paths.
+
 ## [1.11.0] - 2026-12-22
 
 ### Added
