@@ -488,6 +488,8 @@ interface NoteFailureWindow {
     /** When a note last failed with this reason. */
     seenAt: number;
     notice: Notice;
+    /** Whether indexing tries these notes again by itself. */
+    retried: boolean;
     /** Notes the visible Notice speaks for. */
     notes: Set<string>;
     /** Notes that failed after the Notice closed, inside the cooldown. */
@@ -517,11 +519,12 @@ class NoteFailureNotices {
 
         if (current && (sameOutage || now - current.shownAt <= NOTE_FAILURE_COOLDOWN)) {
             current.seenAt = now;
-            if (current.notes.has(notePath)) return;
+            if (current.notes.has(notePath) && current.retried >= retried) return;
+            current.retried ||= retried;
             if (now - current.shownAt < NOTE_FAILURE_NOTICE_DURATION) {
                 current.notes.add(notePath);
                 current.notice.setMessage(
-                    noteFailureText(current.notes, reason)
+                    noteFailureText(current.notes, reason, current.retried)
                 );
             } else {
                 current.pending.add(notePath);
@@ -534,8 +537,9 @@ class NoteFailureNotices {
         this.windows.set(reason, {
             shownAt: now,
             seenAt: now,
+            retried,
             notice: new Notice(
-                noteFailureText(notes, reason),
+                noteFailureText(notes, reason, retried),
                 NOTE_FAILURE_NOTICE_DURATION
             ),
             notes,
@@ -548,7 +552,10 @@ class NoteFailureNotices {
     }
 }
 
-function noteFailureText(notes: Set<string>, reason: string): string {
+function noteFailureText(notes: Set<string>, cause: string, retried: boolean): string {
+    const reason = retried
+        ? cause.replace("Wait a moment and try again.", "Trying again in a moment.")
+        : cause;
     if (notes.size === 1) {
         const [notePath] = notes;
         return `${PLUGIN_NAME}: Failed to process '${extractNoteName(notePath)}': ${reason}`;
@@ -565,10 +572,9 @@ export const noteFailureNotices = new NoteFailureNotices();
  * (NoteIndexingLoop), so there is nothing for the user to try.
  */
 export function showNoteErrorNotice(notePath: string, error: unknown, retried = false): void {
-    const reason = describeIndexFailure(error);
     noteFailureNotices.show(
         notePath,
-        retried ? reason.replace("Wait a moment and try again.", "Trying again in a moment.") : reason,
+        describeIndexFailure(error),
         retried && (temporaryServerFailure(error) ?? limitReached(error)) !== null
     );
 }

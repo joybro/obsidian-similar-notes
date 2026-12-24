@@ -50,10 +50,33 @@ describe("showNoteErrorNotice", () => {
     test("says indexing tries again by itself, but not for a failure nothing retries", () => {
         const error = new Error("Failed to generate embedding: 503. busy");
         showNoteErrorNotice("a.md", error, true);
-        showNoteErrorNotice("a.md", error);
         expect(notices.map((n) => n.text)).toEqual([
             "Similar Notes: Failed to process 'a.md': the model server had an error (503). Trying again in a moment.",
+        ]);
+        noteFailureNotices.reset();
+        notices.length = 0;
+        showNoteErrorNotice("a.md", error);
+        expect(notices.map((n) => n.text)).toEqual([
             "Similar Notes: Failed to process 'a.md': the model server had an error (503). Wait a moment and try again.",
+        ]);
+    });
+
+    // The open note's own search fails first, then indexing meets the same failure.
+    test("the open note and indexing share one Notice for one server failure", () => {
+        const error = new Error("Failed to generate embedding: 503. busy");
+        showNoteErrorNotice("a.md", error);
+        showNoteErrorNotice("b.md", error, true);
+        expect(notices.map((n) => n.text)).toEqual([
+            "Similar Notes: Couldn't index 2 notes: the model server had an error (503). Trying again in a moment.",
+        ]);
+    });
+
+    test("indexing the open note itself changes the Notice to what happens next", () => {
+        const error = new Error("Failed to generate embedding: 503. busy");
+        showNoteErrorNotice("a.md", error);
+        showNoteErrorNotice("a.md", error, true);
+        expect(notices.map((n) => n.text)).toEqual([
+            "Similar Notes: Failed to process 'a.md': the model server had an error (503). Trying again in a moment.",
         ]);
     });
 
