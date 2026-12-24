@@ -1,6 +1,7 @@
 import type { MarkdownView, TFile, Workspace } from "obsidian";
 import { useEffect, useState } from "react";
 import type { Observable } from "rxjs";
+import type { RowRefresh } from "@/application/similarNoteResults";
 import { useAddNoteLink } from "./noteLinkAction";
 import {
     type SavedExpandMode,
@@ -43,6 +44,11 @@ interface NoteBottomViewProps {
     vaultName: string;
     leaf: MarkdownView;
     bottomViewModelSubject$: Observable<NoteBottomViewModel>;
+    /**
+     * Lower panels only: a pane beside the active one gets no view model of
+     * its own, but its rows must still follow renames and deletions.
+     */
+    rowChanges$?: Observable<RowRefresh>;
     viewType: ViewType;
     /**
      * Sidebar only: open the semantic search modal. `onDismissed` runs when
@@ -130,21 +136,30 @@ const SearchResultsContainer = ({
  * leaf's note cut to this view's result count, and the per-row expansion.
  */
 const useNoteViewModel = (
+    workspace: Workspace,
     leaf: MarkdownView,
     bottomViewModelSubject$: Observable<NoteBottomViewModel>,
     viewType: ViewType,
-    savedExpandMode: SavedExpandMode | undefined
+    savedExpandMode: SavedExpandMode | undefined,
+    rowChanges$: Observable<RowRefresh> | undefined
 ) => {
-    const [similarNotes, setSimilarNotes] = useState<SimilarNoteEntry[]>([]);
+    // Every row found, so that the next one takes the place of a deleted one.
+    const [foundNotes, setFoundNotes] = useState<SimilarNoteEntry[]>([]);
+    const [limit, setLimit] = useState(0);
+    const [sourceFile, setSourceFile] = useState<TFile | null>(null);
     // Other split panes are not searched until selected. Do not promise a
-    // search there until a model addressed to this note actually arrives.
-    const [hasNoteModel, setHasNoteModel] = useState(false);
+    // search there until a model addressed to this note actually arrives, and
+    // do not keep the rows of the note a pane beside the active one showed
+    // before: no search is coming to replace them.
+    const hasNoteModel =
+        sourceFile !== null &&
+        (sourceFile === leaf.file || workspace.getActiveFile() === leaf.file);
+    const similarNotes = foundNotes.slice(0, limit);
     // Until the first result for this view's note arrives nothing has been
     // searched, so the empty line says "looking", not "none found".
     const [emptyReason, setEmptyReason] = useState<EmptyReason | undefined>({
         kind: "loading",
     });
-    const [sourceFile, setSourceFile] = useState<TFile | null>(null);
     const [showLinkButton, setShowLinkButton] = useState(false);
     const [noteDisplayMode, setNoteDisplayMode] = useState<NoteDisplayMode>("title");
     const rows = useRowExpansion(
@@ -159,23 +174,25 @@ const useNoteViewModel = (
                 return;
             }
 
-            setHasNoteModel(true);
-            const limit = viewType === "sidebar"
-                ? model.sidebarResultCount
-                : model.bottomResultCount;
+            setLimit(viewType === "sidebar" ? model.sidebarResultCount : model.bottomResultCount);
             setSourceFile(model.currentFile);
             setShowLinkButton(model.showLinkButton);
             noteSourceNote(model.currentFile?.path ?? null);
-            setSimilarNotes(model.similarNoteEntries.slice(0, limit));
+            setFoundNotes(model.similarNoteEntries);
             setEmptyReason(model.emptyReason);
             setNoteDisplayMode(model.noteDisplayMode);
         });
         return () => sub.unsubscribe();
     }, [bottomViewModelSubject$, leaf.file, viewType, noteSourceNote]);
 
+    useEffect(() => {
+        const sub = rowChanges$?.subscribe((refresh) => setFoundNotes(refresh));
+        return () => sub?.unsubscribe();
+    }, [rowChanges$]);
+
     return {
         similarNotes,
-        setSimilarNotes,
+        setFoundNotes,
         hasNoteModel,
         emptyReason,
         sourceFile,
@@ -191,13 +208,16 @@ const NoteBottomViewReact: React.FC<NoteBottomViewProps> = ({
     vaultName,
     leaf,
     bottomViewModelSubject$,
+    rowChanges$,
     viewType,
     onOpenSemanticSearch,
     savedExpandMode,
 }) => {
     const [collapsed, setCollapsed] = useState(false);
-    const view = useNoteViewModel(leaf, bottomViewModelSubject$, viewType, savedExpandMode);
-    const { similarNotes, setSimilarNotes, showLinkButton, rows } = view;
+    const view = useNoteViewModel(
+        workspace, leaf, bottomViewModelSubject$, viewType, savedExpandMode, rowChanges$
+    );
+    const { similarNotes, setFoundNotes, showLinkButton, rows } = view;
     const rowHandlers = useResultRowHandlers(workspace, vaultName);
 
     const handleAddLink = useAddNoteLink({
@@ -205,7 +225,7 @@ const NoteBottomViewReact: React.FC<NoteBottomViewProps> = ({
         workspace,
         viewType,
         sourceFile: view.sourceFile,
-        markLinked: (target) => setSimilarNotes((notes) =>
+        markLinked: (target) => setFoundNotes((notes) =>
             notes.map((note) =>
                 note.file.path === target.path ? { ...note, isLinked: true } : note
             )

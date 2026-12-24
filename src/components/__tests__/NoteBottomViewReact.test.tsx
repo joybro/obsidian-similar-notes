@@ -97,6 +97,23 @@ describe("SimilarNotesViewReact", () => {
         expect(await screen.findByText("Similar Note 1")).toBeInTheDocument();
     });
 
+    test.each([["sidebar", 2], ["bottom", 1]] as const)("the %s shows as many rows as its own setting", async (viewType, count) => {
+        bottomViewModelSubject$.next({
+            ...bottomViewModelSubject$.value, sidebarResultCount: 2, bottomResultCount: 1,
+        });
+        const { container } = render(
+            <NoteBottomViewReact
+                workspace={mockWorkspace as unknown as Workspace}
+                leaf={mockLeaf}
+                bottomViewModelSubject$={bottomViewModelSubject$}
+                vaultName="test-vault"
+                viewType={viewType}
+            />
+        );
+        expect(await screen.findByText("Similar Note 1")).toBeInTheDocument();
+        expect(container.querySelectorAll(".search-result")).toHaveLength(count);
+    });
+
     test("renders similar notes when provided", async () => {
         render(
             <NoteBottomViewReact

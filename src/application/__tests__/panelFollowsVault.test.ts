@@ -6,55 +6,7 @@ import { BehaviorSubject, Subject } from "rxjs";
 import { describe, expect, test } from "vitest";
 import type { SettingsService, SimilarNotesSettings } from "../SettingsService";
 import { SimilarNoteCoordinator } from "../SimilarNoteCoordinator";
-
-type Listener = (file: TFile, oldPath?: string) => void;
-
-/**
- * A vault that behaves like Obsidian's for these events: a rename changes the
- * path of the same TFile, a deleted file is gone before "delete" is sent.
- */
-class FakeVault {
-    readonly files = new Map<string, TFile>();
-    readonly titles = new Map<TFile, string>();
-    private readonly listeners = new Map<object, [string, Listener]>();
-
-    add(path: string, mtime = 1): TFile {
-        const file = Object.assign(new TFile(path), { stat: { mtime, ctime: mtime, size: 1 } });
-        this.files.set(path, file);
-        return file;
-    }
-    getFileByPath(path: string): TFile | null {
-        return this.files.get(path) ?? null;
-    }
-    on(event: string, listener: Listener): object {
-        const ref = {};
-        this.listeners.set(ref, [event, listener]);
-        return ref;
-    }
-    offref(ref: object): void {
-        this.listeners.delete(ref);
-    }
-    get listenerCount(): number {
-        return this.listeners.size;
-    }
-    rename(oldPath: string, path: string): void {
-        const file = this.files.get(oldPath)!;
-        this.files.delete(oldPath);
-        Object.assign(file, new TFile(path));
-        this.files.set(path, file);
-        this.send("rename", file, oldPath);
-    }
-    remove(path: string): void {
-        const file = this.files.get(path)!;
-        this.files.delete(path);
-        this.send("delete", file);
-    }
-    private send(event: string, file: TFile, oldPath?: string): void {
-        for (const [name, listener] of this.listeners.values()) {
-            if (name === event) listener(file, oldPath);
-        }
-    }
-}
+import { FakeVault } from "./fixtures/fakeVault";
 
 const PATHS = ["open.md", "other.md", "alpha.md", "beta.md", "gamma.md"];
 
@@ -178,6 +130,18 @@ describe("the panel follows renames and deletions of its results", () => {
         await t.open("open.md");
         expect(t.rows()).toEqual(["new <sub/new.md>", BETA]);
         expect(t.searches()).toBe(2);
+    });
+
+    test("renaming a folder keeps the rows of notes whose own event has not come yet", async () => {
+        const t = setup();
+        await t.open("open.md");
+        const seen: string[][] = [];
+        t.coordinator.getNoteBottomViewModelObservable().subscribe(() => seen.push(t.rows()));
+        t.vault.renameFolder({ "alpha.md": "sub/alpha.md", "beta.md": "sub/beta.md" });
+        expect(seen.map((rows) => rows.length)).toEqual([2, 2, 2]);
+        expect(t.rows()).toEqual(["alpha <sub/alpha.md>", "beta <sub/beta.md>"]);
+        await t.indexed(() => t.index.splice(0, 2, "sub/alpha.md", "sub/beta.md"));
+        expect(t.searches()).toBe(1);
     });
 
     test("a title property edited since the search shows on return", async () => {

@@ -145,6 +145,23 @@ note, and a renamed note kept its old name.
   the queue of notes to index has emptied, the panel searches once more, so
   the next best note takes the free place. Deleting many notes runs that
   search once.
+- Only the row of the note an event is for is touched. Renaming a folder sends
+  one event per note, and a note whose own event has not come yet can be
+  missing from the vault under its new path; looking up every row dropped
+  those rows until the next search.
+- With panes side by side, only the active note is searched, but the lists of
+  the other panes are on the page too and their rows can be clicked. They
+  follow renames and deletions the same way, without a search: the next note
+  already found takes the free place. Before, the row of a deleted note stayed
+  there and clicking it created an empty note with that name.
+- A pane beside the active one does not keep the list of a note it has left.
+  Obsidian sends no `file-open` when such a pane gets another note (only
+  `layout-change`), nor when the active note is opened in another pane. On
+  `layout-change` each lower panel looks at its pane's note again: the active
+  note's list shows in every pane that has that note, and a pane with a note
+  not searched yet keeps only the title until it is selected
+  (`docs/panel-empty-states-spec.md`). In the active pane the previous rows
+  stay until the new note's results arrive, since a search is on its way.
 - The panel keeps the lists of the last 20 notes, so going back and forth
   between notes does not search again. A kept list is only good for the index
   it was found on: when the indexed text of any note has changed, all kept

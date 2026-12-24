@@ -6,13 +6,13 @@ import type {
 import type { NoteRepository } from "@/domain/repository/NoteRepository";
 import type { SimilarNoteFinder } from "@/domain/service/SimilarNoteFinder";
 import type { TFile, Vault } from "obsidian";
-import { BehaviorSubject, type Observable } from "rxjs";
+import { BehaviorSubject, Subject, type Observable } from "rxjs";
 import type { SettingsService } from "./SettingsService";
 import log from "loglevel";
 import { logRejection } from "@/utils/logRejection";
 import {
     SimilarNoteCache, currentEntries, isCacheable, onNoteMovedOrDeleted, panelDisplaySettings,
-    panelEmptyReason, queryNote, toSimilarNoteEntries, type SimilarNotesWithStatus,
+    panelEmptyReason, queryNote, rowRefresh, toSimilarNoteEntries, type RowRefresh, type SimilarNotesWithStatus,
 } from "./similarNoteResults";
 
 // While the panel shows "Indexing your vault", search again at most this
@@ -31,6 +31,8 @@ export class SimilarNoteCoordinator {
         sidebarResultCount: 10,   // Will be properly initialized in constructor
         bottomResultCount: 5,     // Will be properly initialized in constructor
     });
+    /** How to redo a list on the page after a rename or deletion: panes beside the active one get no view model. */
+    readonly rowChanges$ = new Subject<RowRefresh>();
     private cache = new SimilarNoteCache(); // file path -> results
     // Notes still waiting to be indexed (the status bar's "N to index").
     private pendingIndexCount = 0;
@@ -188,20 +190,20 @@ export class SimilarNoteCoordinator {
      * spec §5). Returns the function that stops listening.
      */
     watchVault(): () => void {
-        return onNoteMovedOrDeleted(this.vault, (path, oldPath) => {
+        return onNoteMovedOrDeleted(this.vault, (path, oldPath, deleted) => {
             this.cache.delete(oldPath);
-            this.updateShownRows(path);
+            const refresh = rowRefresh(path, deleted || this.isExcluded(path), this.titleOf);
+            this.updateShownRows(refresh);
+            this.rowChanges$.next(refresh);
         });
     }
 
     // The shown list after a note in it was renamed or deleted.
-    private updateShownRows(changedPath: string) {
+    private updateShownRows(refresh: RowRefresh) {
         const view = this.noteBottomViewModel$.value;
         const shown = view.similarNoteEntries;
-        if (!view.currentFile || !shown.some((entry) => entry.file.path === changedPath)) {
-            return;
-        }
-        const rows = this.withoutExcludedTargets(currentEntries(this.vault, shown, this.titleOf));
+        const rows = refresh(shown);
+        if (!view.currentFile || rows === shown) return;
         if (rows.length < shown.length) {
             // The next best note takes the free place: search again once the
             // index has caught up. Many deletions share that one search.

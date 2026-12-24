@@ -67,7 +67,8 @@ export class NoteBottomViewManager extends BaseViewManager<NoteBottomView> {
                 this.app.vault.getName(),
                 view,
                 embeddedBacklinks.parentElement,
-                this.similarNoteCoordinator.getNoteBottomViewModelObservable()
+                this.similarNoteCoordinator.getNoteBottomViewModelObservable(),
+                this.similarNoteCoordinator.rowChanges$
             );
 
             // Sit right before the backlinks, following them across mode switches
@@ -81,6 +82,15 @@ export class NoteBottomViewManager extends BaseViewManager<NoteBottomView> {
             // Return null instead of throwing to allow graceful degradation
             return null;
         }
+    }
+
+    /**
+     * A note opened in a pane beside the active one, or the active note opened
+     * in another pane, sends no file-open: the panels look at their note again.
+     */
+    async onLayoutChange(): Promise<void> {
+        await super.onLayoutChange();
+        for (const view of this.getManagedViews().values()) view.onLayoutChange();
     }
 
     private handleShowAtBottomChange(showAtBottom: boolean): void {

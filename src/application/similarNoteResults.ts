@@ -116,14 +116,38 @@ export function queryNote(rawNote: Note, excludeRegexPatterns: string[] | undefi
     );
 }
 
-/** Calls back with a renamed or deleted file's path and the path it had. Returns the function that stops it. */
+/** Redoes a list for a renamed or deleted note; the same array when the list does not have it. */
+export type RowRefresh = (rows: SimilarNoteEntry[]) => SimilarNoteEntry[];
+
+/**
+ * Only the row of the note the event is for. Renaming a folder sends one
+ * event per note, and until its own event comes a note may be missing from
+ * the vault under its new path: looking the other rows up dropped them.
+ */
+export function rowRefresh(
+    path: string,
+    gone: boolean,
+    titleOf: (file: TFile, fallback: string) => string
+): RowRefresh {
+    const redo = (row: SimilarNoteEntry) =>
+        gone ? [] : [{ ...row, title: titleOf(row.file, row.file.basename) }];
+    return (rows) =>
+        rows.some((row) => row.file.path === path)
+            ? rows.flatMap((row) => (row.file.path === path ? redo(row) : [row]))
+            : rows;
+}
+
+/**
+ * Calls back with a renamed or deleted file's path, the path it had and
+ * whether it was deleted. Returns the function that stops it.
+ */
 export function onNoteMovedOrDeleted(
     vault: Vault,
-    callback: (path: string, oldPath: string) => void
+    callback: (path: string, oldPath: string, deleted: boolean) => void
 ): () => void {
     const refs = [
-        vault.on("rename", (file, oldPath) => callback(file.path, oldPath)),
-        vault.on("delete", (file) => callback(file.path, file.path)),
+        vault.on("rename", (file, oldPath) => callback(file.path, oldPath, false)),
+        vault.on("delete", (file) => callback(file.path, file.path, true)),
     ];
     return () => refs.forEach((ref) => vault.offref(ref));
 }
