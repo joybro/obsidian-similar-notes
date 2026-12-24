@@ -775,17 +775,18 @@ describe("frontmatter exclusion at processing time (frontmatter-exclusion spec Â
             excludeFrontmatterRules: ["tags: noindex"],
         });
         const appMock = mocks.app as unknown as {
-            vault: { getFileByPath: ReturnType<typeof vi.fn> };
+            vault: { getFileByPath: ReturnType<typeof vi.fn>; cachedRead: () => Promise<string> };
             metadataCache: { getFileCache: ReturnType<typeof vi.fn> };
         };
         appMock.vault = {
             getFileByPath: vi.fn((path: string) => ({ path })),
+            cachedRead: async () => "text without properties",
         };
         appMock.metadataCache = {
             getFileCache: vi.fn((file: { path: string }) =>
                 excludedPaths.includes(file.path)
                     ? { frontmatter: { tags: ["noindex"] } }
-                    : null
+                    : {}
             ),
         };
     }

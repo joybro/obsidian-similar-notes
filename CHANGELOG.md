@@ -10,6 +10,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+-   **An excluded note is not sent to a cloud provider before Obsidian has read its properties**: with a rule under "Frontmatter properties" and OpenAI or Gemini, the text of an excluded note could still be sent when the plugin reached the note before Obsidian had read its properties, for example just after the note was created or synced. Until then the plugin took it for a note without properties. The plugin now also reads the properties from the note's text before it sends anything. For the same reason, the properties of other notes could end up in the index with "Include frontmatter in indexing and search" off; they no longer do.
+
 -   **Display and exclusion settings show in every open panel at once**: with notes side by side, the panel of the pane you were not in kept its old list after you changed the number of results, the minimum similarity, the display mode, the title property, the Link button or the excluded paths, until you went to that pane. In the note you were in, more sidebar results and newly excluded notes also waited until you opened the note again, and the source chunk could take longer still. All panels now follow as you change the setting.
 
 -   **Typing Japanese or Chinese in semantic search no longer opens a note**: the Enter that confirms the text you are composing also opened the highlighted result and closed the search, and the arrow keys moved the highlight while you were choosing a candidate. These keys now only go to the input method; press Enter once more to open the result.

@@ -1,9 +1,11 @@
 import type { EmptyReason, SimilarNoteEntry } from "@/components/NoteBottomViewReact";
 import { Note } from "@/domain/model/Note";
 import type { SimilarNote } from "@/domain/model/SimilarNote";
+import type { NoteRepository } from "@/domain/repository/NoteRepository";
 import type { SimilarNoteSearchStatus } from "@/domain/service/SimilarNoteFinder";
 import log from "loglevel";
 import type { TFile, Vault } from "obsidian";
+import { isTextExcluded } from "@/utils/frontmatterText";
 import { applyExclusionPatterns } from "@/utils/indexableText";
 import { serverFailureReason } from "./serverFailureReason";
 import type { SimilarNotesSettings } from "./SettingsService";
@@ -270,4 +272,26 @@ export function panelEmptyReason({
         return { kind: "indexing", remaining: pendingTotal };
     }
     return { kind: "none" };
+}
+
+/**
+ * Whether opening the note may embed its text on the fly. Excluded notes have
+ * no indexed chunks, so opening one would; with a cloud provider that sends
+ * the text off the device, which the user opted out of by excluding it
+ * (frontmatter-exclusion spec §2.1). Local providers keep the panel.
+ * `isExcluded` reads the metadata cache, which has no properties for a note
+ * the app has not parsed yet, so the text itself is checked as well.
+ */
+export async function mayEmbedOnOpen(
+    file: TFile,
+    settings: SimilarNotesSettings,
+    isExcluded: (path: string) => boolean,
+    notes: NoteRepository
+): Promise<boolean> {
+    if (settings.modelProvider !== "openai" && settings.modelProvider !== "gemini") return true;
+    if (isExcluded(file.path)) return false;
+    const rules = settings.excludeFrontmatterRules ?? [];
+    if (rules.length === 0) return true;
+    const { content } = await notes.findByFile(file, false);
+    return !isTextExcluded(content ?? "", rules);
 }
