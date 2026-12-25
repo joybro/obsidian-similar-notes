@@ -22,6 +22,16 @@ body.is-mobile .similar-notes-sidebar-toolbar .nav-action-button {
     justify-content: center;
 }
 
+/* On phones Obsidian pins a sidebar's buttons to the bottom of the drawer, where
+   its own floating bar covers ours and takes the taps. Keep them above the list. */
+body.is-phone .workspace-drawer .similar-notes-sidebar-toolbar .nav-buttons-container {
+    position: static;
+}
+
+body.is-mobile.is-phone.is-floating-nav .workspace-drawer .nav-header.similar-notes-sidebar-toolbar > .nav-buttons-container::after {
+    content: none;
+}
+
 .similar-notes-pane .tree-item-self {
     font-size: max(var(--font-ui-small), var(--font-smaller));
     align-items: center;

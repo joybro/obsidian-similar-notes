@@ -1,5 +1,5 @@
 import log from "loglevel";
-import { Notice, Plugin } from "obsidian";
+import { Notice, Plugin, type WorkspaceLeaf } from "obsidian";
 import type { LeafViewCoordinator } from "./application/LeafViewCoordinator";
 import type { NoteIndexingService } from "./application/NoteIndexingService";
 import { SettingsService } from "./application/SettingsService";
@@ -283,23 +283,15 @@ export default class MainPlugin extends Plugin {
             return;
         }
 
-        const existing = this.app.workspace.getLeavesOfType(
-            VIEW_TYPE_SIMILAR_NOTES_SIDEBAR
-        );
-
-        if (existing.length > 0) {
-            // If sidebar is already open, focus it
-            logRejection(this.app.workspace.revealLeaf(existing[0]), "reveal Similar Notes view");
-        } else {
-            // Open in right sidebar
-            const leaf = this.app.workspace.getRightLeaf(false);
-            if (leaf) {
-                await leaf.setViewState({
-                    type: VIEW_TYPE_SIMILAR_NOTES_SIDEBAR,
-                    active: true,
-                });
-            }
+        const { workspace } = this.app;
+        let leaf: WorkspaceLeaf | null = workspace.getLeavesOfType(VIEW_TYPE_SIMILAR_NOTES_SIDEBAR)[0] ?? null;
+        if (!leaf) {
+            leaf = workspace.getRightLeaf(false);
+            await leaf?.setViewState({ type: VIEW_TYPE_SIMILAR_NOTES_SIDEBAR, active: true });
         }
+        // setViewState leaves a collapsed sidebar closed, and on a phone it
+        // always starts collapsed: a new view has to be revealed too.
+        if (leaf) await workspace.revealLeaf(leaf);
     }
 
     onunload() {

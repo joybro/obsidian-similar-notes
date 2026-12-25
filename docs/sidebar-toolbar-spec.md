@@ -26,6 +26,11 @@ under a note gets no toolbar.
   `is-active` highlight; the icon and label say what the next click does.
 - Both buttons work with a mouse click, Enter and Space. On mobile
   (`body.is-mobile`) each has at least a 44px tap target.
+- On phones the row stays above the list too. Obsidian pins a drawer's
+  `nav-buttons-container` to the bottom, where its floating bar covers our
+  buttons and takes the taps (Android app 1.16.2), so `styles.css` undoes that.
+- The command and the ribbon icon open the right sidebar when it is closed, on
+  the first press as well: a new view is revealed, not only created.
 - Closing the search modal without opening a note (Esc, click outside) returns
   focus to the search button. Opening or creating a note leaves focus there.
 - Clicking the button makes the sidebar the active leaf, so "insert as link"
