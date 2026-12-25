@@ -149,7 +149,7 @@ count requests per minute.
 |---|---|---|
 | File edited while plugin running | `vault.on("modify")` → fresh NoteChange (attempts=0) enqueued + cleared from ErroredNoteStore | ✅ |
 | File edited while plugin off | On restart, `analyzeSyncNeeds` sees vault mtime ≠ ErroredNoteStore's recorded mtime → clears errored + re-queues | ✅ |
-| File unchanged, the model server was not reached (`isNoConnectionError`: refused, host name not resolved, offline) | The next time the server answers (a note, a panel search or a semantic search is embedded, or a model load works) or the browser's `online` event fires, those notes are queued again (`NoteChangeQueue.retryUnreachable`) | ✅ |
+| File unchanged, the model server was not reached (`isNoConnectionError`: refused, host name not resolved, offline; on iOS only with the system in English) | The next time the server answers (a note, a panel search or a semantic search is embedded, or a model load works) or the browser's `online` event fires, those notes are queued again (`NoteChangeQueue.retryUnreachable`) | ✅ |
 | File unchanged, any other cause fixed (model swap, a server that answered with an error, settings) | No signal that says it is fixed | ❌ → **"Retry errored" button** (or reindex all) |
 
 Rationale: *content changed → auto-retry* (trimming a too-big note is the main

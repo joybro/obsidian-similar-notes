@@ -8,9 +8,25 @@
 const NO_CONNECTION =
     /net::ERR_(?:CONNECTION_REFUSED|NAME_NOT_RESOLVED|INTERNET_DISCONNECTED|ADDRESS_UNREACHABLE|NETWORK_CHANGED|CONNECTION_TIMED_OUT)\b/;
 
+/**
+ * The same causes on a phone, where requestUrl rejects with "Request failed."
+ * and what the system said: the Java exception on Android, Apple's sentence on
+ * iOS. Taken from error reports of other plugins, not measured on a device.
+ * Apple's sentence follows the phone's language, so only English is known here.
+ * A connection that dropped midway is left out: it can fail the same way each
+ * time, and these errors are tried again whenever a server answers. The match
+ * starts at the beginning, so a server's answer that quotes such a sentence
+ * does not count.
+ */
+const NO_CONNECTION_ON_PHONE =
+    /^Request failed\. (?:(?:UnknownHost|Connect|NoRouteToHost)Exception\b|The Internet connection appears to be offline|A server with the specified hostname could not be found|Could not connect to the server)/i;
+
 /** True when the request failed before any server answered (see NO_CONNECTION). */
 export function isNoConnectionError(error: unknown): boolean {
-    return error instanceof Error && NO_CONNECTION.test(error.message);
+    return (
+        error instanceof Error &&
+        (NO_CONNECTION.test(error.message) || NO_CONNECTION_ON_PHONE.test(error.message))
+    );
 }
 
 /**
