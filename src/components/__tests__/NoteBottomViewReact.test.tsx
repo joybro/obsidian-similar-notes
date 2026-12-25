@@ -610,8 +610,8 @@ describe("SimilarNotesViewReact", () => {
 
     test.each(["sidebar", "bottom"] as const)("%s 결과 메뉴는 지원하는 열기 위치를 순서대로 제공한다", async (viewType) => {
         const { Menu, Platform } = await import("obsidian");
-        const splitDescriptor = Object.getOwnPropertyDescriptor(Platform, "canSplit");
-        const windowDescriptor = Object.getOwnPropertyDescriptor(Platform, "canPopoutWindow");
+        const hostFields = ["isPhone", "isDesktopApp", "isDesktop", "canSplit", "canPopoutWindow"] as const;
+        const hostDescriptors = hostFields.map((field) => Object.getOwnPropertyDescriptor(Platform, field));
         const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
         const items: { title: string; click?: () => void }[] = [];
         const addItem = vi.mocked(Menu.prototype.addItem).mockImplementation(function (this: unknown, cb) {
@@ -637,37 +637,47 @@ describe("SimilarNotesViewReact", () => {
                 />
             );
             const result = await screen.findByText("Similar Note 2");
-            for (const [canSplit, canPopoutWindow, expected] of [
-                [true, true, ["Open link", "Open in new tab", "Open to the right", "Open in new window", "Copy Obsidian URL"]],
-                [true, false, ["Open link", "Open in new tab", "Open to the right", "Copy Obsidian URL"]],
-                [false, false, ["Open link", "Open in new tab", "Copy Obsidian URL"]],
-            ] as const) {
-                Object.defineProperty(Platform, "canSplit", { value: canSplit, configurable: true });
-                Object.defineProperty(Platform, "canPopoutWindow", { value: canPopoutWindow, configurable: true });
+            const right = "Open to the right";
+            const newWindow = "Open in new window";
+            // Columns follow hostFields; undefined is an Obsidian version without the property.
+            for (const [host, supported] of [
+                [[false, true, true, true, true], [right, newWindow]],
+                [[false, true, true, true, false], [right]],
+                [[false, true, true, false, false], []],
+                [[true, false, false, false, true], [newWindow]],
+                [[true, false, false, true, false], [right]],
+                [[true, false, false, undefined, undefined], []],
+                [[false, false, false, undefined, undefined], [right]],
+                [[false, true, true, undefined, undefined], [right, newWindow]],
+                [[false, true, false, undefined, undefined], [right]],
+                [[false, false, true, undefined, undefined], [right]],
+            ] as [(boolean | undefined)[], string[]][]) {
+                hostFields.forEach((field, i) => Object.defineProperty(Platform, field, { value: host[i], configurable: true }));
                 items.length = 0;
                 fireEvent.contextMenu(result);
-                expect(items.map((item) => item.title)).toEqual(expected);
+                expect(items.map((item) => item.title)).toEqual(["Open link", "Open in new tab", ...supported, "Copy Obsidian URL"]);
                 expect(vi.mocked(Menu.prototype.showAtMouseEvent)).toHaveBeenCalled();
                 items.find((item) => item.title === "Open link")?.click?.();
                 expect(mockOpenLinkText).toHaveBeenLastCalledWith("similar2.md", "", false);
                 items.find((item) => item.title === "Open in new tab")?.click?.();
                 expect(mockOpenLinkText).toHaveBeenLastCalledWith("similar2.md", "", true);
-                if (canSplit) {
-                    items.find((item) => item.title === "Open to the right")?.click?.();
+                if (supported.includes(right)) {
+                    items.find((item) => item.title === right)?.click?.();
                     expect(mockOpenLinkText).toHaveBeenLastCalledWith("similar2.md", "", "split");
                 }
-                if (canPopoutWindow) {
-                    items.find((item) => item.title === "Open in new window")?.click?.();
+                if (supported.includes(newWindow)) {
+                    items.find((item) => item.title === newWindow)?.click?.();
                     expect(mockOpenLinkText).toHaveBeenLastCalledWith("similar2.md", "", "window");
                 }
                 items.find((item) => item.title === "Copy Obsidian URL")?.click?.();
                 expect(writeText).toHaveBeenCalledWith("obsidian://open?vault=test-vault&file=similar2.md");
             }
         } finally {
-            if (splitDescriptor) Object.defineProperty(Platform, "canSplit", splitDescriptor);
-            else Reflect.deleteProperty(Platform, "canSplit");
-            if (windowDescriptor) Object.defineProperty(Platform, "canPopoutWindow", windowDescriptor);
-            else Reflect.deleteProperty(Platform, "canPopoutWindow");
+            hostFields.forEach((field, i) => {
+                const descriptor = hostDescriptors[i];
+                if (descriptor) Object.defineProperty(Platform, field, descriptor);
+                else Reflect.deleteProperty(Platform, field);
+            });
             if (clipboardDescriptor) Object.defineProperty(navigator, "clipboard", clipboardDescriptor);
             else Reflect.deleteProperty(navigator, "clipboard");
             addItem.mockRestore();
