@@ -1,5 +1,4 @@
 import "fake-indexeddb/auto";
-import { Subject } from "rxjs";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { TFile } from "obsidian";
 import { Note } from "@/domain/model/Note";
@@ -9,6 +8,7 @@ import { NoteChangeQueue, type NoteChange } from "@/infrastructure/noteChangeQue
 import { computeIndexableTextHash } from "@/utils/indexableTextHash";
 import { OramaWorker } from "@/adapter/orama/OramaDatabase";
 import { NoteIndexingService } from "../NoteIndexingService";
+import { SettingsService } from "../SettingsService";
 
 vi.mock("@/utils/errorHandling", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/utils/errorHandling")>()),
@@ -96,15 +96,17 @@ async function makeWorld(opts: {
         clear: async () => { errors.clear(); },
     };
     const values = { excludeFolderPatterns: opts.excludeFolderPatterns ?? [], excludeFrontmatterRules: [] as string[], excludeRegexPatterns: opts.excludeRegexPatterns ?? [], includeFrontmatter: false, indexingDelaySeconds: 1 };
-    const settingsChanges = new Subject<Partial<typeof values>>();
-    const settings = { getNewSettingsObservable: () => settingsChanges, get: () => values };
-    const setRules = (changed: Partial<typeof values>) => {
-        Object.assign(values, changed);
-        settingsChanges.next(changed);
-    };
+    // What data.json holds, and the service that reads and writes it.
+    let saved = JSON.stringify(values);
+    const settings = new SettingsService({
+        loadData: async () => JSON.parse(saved) as unknown,
+        saveData: async (data: unknown) => { saved = JSON.stringify(data); },
+    } as never);
+    await settings.load();
+    const setRules = (changed: Partial<typeof values>) => { void settings.update(changed); };
     const frontmatter = new Map<string, Record<string, unknown>>();
     const cache = { getFileCache: (file: TFile) => ({ frontmatter: frontmatter.get(file.path) }) };
-    const queue = new NoteChangeQueue(vault as never, cache as never, store as never, settings as never, errorStore as never);
+    const queue = new NoteChangeQueue(vault as never, cache as never, store as never, settings, errorStore as never);
     const repo = new ChunkRepository();
     repo.rows = [new NoteChunk("A.md", "A", body, 0, 1, [1, 2, 3]), NoteChunk.titleChunk("A.md", "A", 1, [4])];
     const embedding = {
@@ -118,7 +120,7 @@ async function makeWorld(opts: {
     } };
     const splitter = { split: async (note: Note) => [new NoteChunk(note.path, note.title, note.content, 0, 1, [])] };
     const app = { vault, metadataCache: cache, workspace: { getActiveFile: () => null } };
-    const service = new NoteIndexingService(notes as never, repo as never, queue, splitter as never, embedding as never, { dropCachedLists: () => undefined } as never, settings as never, app as never, errorStore as never);
+    const service = new NoteIndexingService(notes as never, repo as never, queue, splitter as never, embedding as never, { dropCachedLists: () => undefined } as never, settings, app as never, errorStore as never);
     await queue.initialize();
     const process = (change: NoteChange) =>
         (service as unknown as { processChange: (change: NoteChange) => Promise<void> }).processChange(change);
@@ -131,7 +133,14 @@ async function makeWorld(opts: {
         }
         throw new Error("Queue did not drain");
     };
-    return { file, files, events, metadata, repo, queue, process, drainParallel, errors, body, setRules, frontmatter, embedding };
+    // The app is closed, without the field being left, and opened again.
+    const quit = async () => {
+        queue.cleanup();
+        await settings.load();
+        await queue.initialize();
+        await drainParallel();
+    };
+    return { file, files, events, metadata, repo, queue, process, drainParallel, errors, body, setRules, frontmatter, embedding, settings, quit };
 }
 
 afterEach(() => { vi.useRealTimers(); });
@@ -878,9 +887,7 @@ describe("a content pattern typed while notes are being indexed", () => {
         w.setRules({ excludeRegexPatterns: ["."] });
         await w.drainParallel();
         w.setRules({ excludeRegexPatterns: ["secret"] });
-        w.queue.cleanup();
-        await w.queue.initialize();
-        await w.drainParallel();
+        await w.quit();
         expect(w.text("B.md")).toContain("text of B.md");
         w.queue.cleanup();
         await w.queue.initialize();
@@ -957,5 +964,111 @@ describe("a content pattern typed while notes are being indexed", () => {
         await vi.advanceTimersByTimeAsync(1000);
         w.queue.settleTypedRules();
         expect(w.queue.getFileChangeCount()).toBe(0);
+    });
+});
+
+// Settings are saved at every key. What a finished rule keeps on the device
+// stays there while the rule is being changed.
+describe("a finished rule that is being changed", () => {
+    async function world(rules: Partial<Record<"excludeFolderPatterns" | "excludeFrontmatterRules" | "excludeRegexPatterns", string[]>>) {
+        vi.useFakeTimers();
+        const w = await makeWorld();
+        const sent: string[] = [];
+        const { embedTexts } = w.embedding;
+        w.embedding.embedTexts = async (texts) => { sent.push(...texts); return embedTexts(texts); };
+        const file = makeFile("Private/x.md", 2);
+        w.files.set(file.path, { file, content: "open words\nsecret: PIN 1234" });
+        w.frontmatter.set(file.path, { tags: ["noindex"] });
+        w.setRules(rules);
+        w.queue.settleTypedRules();
+        await w.quit();
+        const edit = async () => {
+            file.stat.mtime++;
+            w.events.get("modify")!(file);
+            await vi.advanceTimersByTimeAsync(1500);
+            await w.drainParallel();
+        };
+        return { ...w, edit, leaked: () => sent.some((text) => text.includes("1234")) };
+    }
+
+    test("(control) without a rule the note is sent", async () => {
+        const w = await world({});
+        expect(w.leaked()).toBe(true);
+    });
+
+    test("(control) with the rule in force an edit and a restart send nothing", async () => {
+        const w = await world({ excludeFolderPatterns: ["Private/"] });
+        await w.edit();
+        await w.quit();
+        expect(w.leaked()).toBe(false);
+    });
+
+    test.each([
+        ["a path pattern", { excludeFolderPatterns: ["Private/"] }, { excludeFolderPatterns: ["Priv"] }],
+        ["a property rule", { excludeFrontmatterRules: ["tags: noindex"] }, { excludeFrontmatterRules: ["tags: noinde"] }],
+        ["a content pattern", { excludeRegexPatterns: ["secret: .*"] }, { excludeRegexPatterns: ["secret"] }],
+    ])("%s cut short: an edit sends nothing the rule kept", async (_name, rule, cut) => {
+        const w = await world(rule);
+        w.setRules(cut);
+        await w.edit();
+        expect(w.leaked()).toBe(false);
+    });
+
+    test("a rule left in the field but never applied is kept too", async () => {
+        const w = await world({});
+        w.setRules({ excludeFolderPatterns: ["Private/"] });
+        w.queue.settleTypedRules();
+        const before = w.repo.rows.filter((row) => row.path === "Private/x.md");
+        expect(before).not.toEqual([]);
+        w.files.get("Private/x.md")!.content = "new words 5678";
+        w.setRules({ excludeFolderPatterns: ["Priv"] });
+        await w.edit();
+        expect(w.repo.rows.some((row) => row.content.includes("5678"))).toBe(false);
+        // Taken back on purpose: the edit is indexed when the field is left.
+        w.setRules({ excludeFolderPatterns: [] });
+        w.queue.settleTypedRules();
+        await w.drainParallel();
+        expect(w.repo.rows.some((row) => row.content.includes("5678"))).toBe(true);
+    });
+
+    test("once the shorter rule is left in the field, it alone decides", async () => {
+        const w = await world({ excludeFolderPatterns: ["Private/"] });
+        w.setRules({ excludeFolderPatterns: ["Priv"] });
+        w.queue.settleTypedRules();
+        await w.edit();
+        expect(w.leaked()).toBe(true);
+    });
+
+    // The settings tab can be used while the plugin is still starting.
+    test("a startup sync in the middle of the typing takes nothing out and sends nothing", async () => {
+        const w = await world({ excludeFolderPatterns: ["Private/"] });
+        const made = makeFile("New.md", 3);
+        w.files.set("New.md", { file: made, content: "a new note" });
+        w.queue.cleanup();
+        w.setRules({ excludeFolderPatterns: ["Pri*", "**"] });
+        await w.queue.initialize();
+        expect(w.queue.pollFileChanges(10)).toEqual([]);
+        w.setRules({ excludeFolderPatterns: ["Priv"] });
+        await w.edit();
+        expect(w.leaked()).toBe(false);
+        w.setRules({ excludeFolderPatterns: ["Private/"] });
+        w.queue.settleTypedRules();
+        await w.drainParallel();
+        expect([...new Set(w.repo.rows.map((row) => row.path))].sort()).toEqual(["A.md", "New.md"]);
+    });
+
+    test("a note taken after such a startup, with a half-typed content pattern, is taken again", async () => {
+        const w = await world({});
+        w.queue.cleanup();
+        w.setRules({ excludeRegexPatterns: ["."] });
+        await w.queue.initialize();
+        await w.edit();
+        const text = () => w.repo.rows.filter((row) => row.path === "Private/x.md").map((row) => row.content).join("|");
+        expect(text()).not.toContain("open words");
+        w.setRules({ excludeRegexPatterns: ["secret: .*"] });
+        w.queue.settleTypedRules();
+        await w.drainParallel();
+        expect(text()).toContain("open words");
+        expect(text()).not.toContain("1234");
     });
 });

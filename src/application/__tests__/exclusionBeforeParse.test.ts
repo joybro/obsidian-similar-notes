@@ -5,7 +5,7 @@ import { NoteChunk } from "@/domain/model/NoteChunk";
 import { SimilarNoteFinder } from "@/domain/service/SimilarNoteFinder";
 import type { NoteChange } from "@/infrastructure/noteChangeQueue";
 import { VaultNoteRepository } from "@/infrastructure/VaultNoteRepository";
-import { isNoteExcluded } from "@/utils/noteExclusion";
+import { exclusionRulesOf, noteExclusionCheck, type ExclusionRules } from "@/utils/noteExclusion";
 import { NoteIndexingService } from "../NoteIndexingService";
 import { SimilarNoteCoordinator } from "../SimilarNoteCoordinator";
 
@@ -24,13 +24,14 @@ const PARSED: Cache = {
     frontmatterPosition: { end: { line: 2 } },
 };
 
-function setUp(text: string, cache: Cache, options: { provider?: string; rules?: string[]; includeFrontmatter?: boolean } = {}) {
+function setUp(text: string, cache: Cache, options: { provider?: string; rules?: string[]; before?: ExclusionRules; includeFrontmatter?: boolean } = {}) {
     const settings = {
         modelProvider: options.provider ?? "openai",
         includeFrontmatter: options.includeFrontmatter ?? false,
         excludeFolderPatterns: [] as string[],
         excludeRegexPatterns: [] as string[],
         excludeFrontmatterRules: options.rules ?? ["private"],
+        rulesBeforeTyping: options.before,
         minSimilarityThreshold: 0,
         sidebarResultCount: 10,
         bottomResultCount: 5,
@@ -82,7 +83,7 @@ function setUp(text: string, cache: Cache, options: { provider?: string; rules?:
         app.vault as never, notes,
         new SimilarNoteFinder(chunks as never, chunking as never, embedding as never),
         settingsService as never,
-        (path) => isNoteExcluded(path, settings, () => cache?.frontmatter as never)
+        noteExclusionCheck(app as never, settingsService)
     );
     return {
         sent, queue, app,
@@ -135,6 +136,18 @@ describe("opening a note that is not in the index", () => {
     ])("that a rule excludes sends nothing to %s: %s", async (provider, _name, cache) => {
         const { open, sent } = setUp(PRIVATE, cache, { provider });
         await open();
+        expect(sent).toEqual([]);
+    });
+
+    // Settings are saved at every key: `private` is cut to `priv` on the way to another rule.
+    test.each<[string, Partial<ExclusionRules>, Cache]>([
+        ["its property rule", { excludeFrontmatterRules: ["private"] }, PARSED],
+        ["its property rule, not parsed yet", { excludeFrontmatterRules: ["private"] }, NOT_PARSED],
+        ["its path rule", { excludeFolderPatterns: ["Diary*"] }, NOT_PARSED],
+    ])("sends nothing while %s is being changed", async (_name, before, cache) => {
+        const { open, index, sent } = setUp(PRIVATE, cache, { rules: ["priv"], before: exclusionRulesOf(before) });
+        await open();
+        await index();
         expect(sent).toEqual([]);
     });
 

@@ -1,5 +1,6 @@
 import { Platform, type Plugin } from "obsidian";
 import { type Observable, Subject } from "rxjs";
+import { exclusionRulesOf, type ExclusionRules } from "@/utils/noteExclusion";
 
 export interface CachedModelInfo {
     modelId: string;              // Which model this info belongs to
@@ -45,6 +46,7 @@ export interface SimilarNotesSettings {
     excludeFolderPatterns: string[]; // Glob patterns to exclude folders/files from indexing
     excludeRegexPatterns: string[]; // Regular expressions to exclude content from indexing
     excludeFrontmatterRules: string[]; // Frontmatter rules ("key" or "key: value") to exclude notes from indexing
+    rulesBeforeTyping?: ExclusionRules; // The three lists above as they were before the user began to type in one; not saved
     regexpTestInputText: string; // Saved test input for RegExp testing
     noteDisplayMode: "title" | "path" | "smart"; // How to display note names in results
     titleProperty: string; // Frontmatter property shown instead of the file name in results. Empty = file name.
@@ -82,6 +84,8 @@ const DEFAULT_SETTINGS: SimilarNotesSettings = {
     semanticLinkTrigger: ";;", // Default standalone trigger for semantic link suggestions
 };
 
+const RULE_KEYS = ["excludeFolderPatterns", "excludeFrontmatterRules", "excludeRegexPatterns"] as const;
+
 export class SettingsService {
     private settings: SimilarNotesSettings;
     private newSettingsObservable$ = new Subject<
@@ -102,7 +106,9 @@ export class SettingsService {
     }
 
     async save(): Promise<void> {
-        await this.plugin.saveData(this.settings);
+        const saved = { ...this.settings };
+        delete saved.rulesBeforeTyping;
+        await this.plugin.saveData(saved);
     }
 
     get(): SimilarNotesSettings {
@@ -114,9 +120,27 @@ export class SettingsService {
     }
 
     async update(newSettings: Partial<SimilarNotesSettings>): Promise<void> {
-        this.settings = { ...this.settings, ...newSettings };
+        // The settings tab saves a rule at every key: keep what it was before
+        // the first one until settleRules (utils/noteExclusion rulesInUse).
+        const typesRule = RULE_KEYS.some((key) => newSettings[key] !== undefined);
+        const rulesBeforeTyping = this.settings.rulesBeforeTyping
+            ?? (typesRule ? exclusionRulesOf(this.settings) : undefined);
+        this.settings = { ...this.settings, ...newSettings, rulesBeforeTyping };
         await this.save();
 
         this.newSettingsObservable$.next(newSettings);
+    }
+
+    /**
+     * The user is done typing a rule: only the saved ones apply from here on,
+     * and lists found under the earlier ones are redone. False when no rule was
+     * typed.
+     */
+    settleRules(): boolean {
+        if (!this.settings.rulesBeforeTyping) return false;
+        this.settings = { ...this.settings, rulesBeforeTyping: undefined };
+        const { excludeFolderPatterns, excludeFrontmatterRules } = this.settings;
+        this.newSettingsObservable$.next({ excludeFolderPatterns, excludeFrontmatterRules });
+        return true;
     }
 }

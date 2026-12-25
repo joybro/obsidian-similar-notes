@@ -12,6 +12,10 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+-   **Changing an exclusion rule no longer sends the notes it keeps out**: settings take effect at every key, so while you changed a path pattern such as `Private/` or a property rule such as `tags: noindex`, a note it excluded that was edited or synced in that moment was indexed, and with a cloud API its text was sent. The rule you had now keeps applying until you leave the field or close the settings. Closing Obsidian in the middle of a change still ends it.
+
+-   **Link suggestions (`;;`) respect content patterns**: with a cloud API they no longer open on text that a content pattern hides.
+
 -   **Typing a content pattern while notes are being indexed no longer empties them**: settings take effect at every key, so on the way to `.*draft.*` the pattern `.` matched all text, and the notes whose turn it was were counted as indexed with nothing in the index. They never appeared in results until you edited them or pressed Reindex. The same happened to every note when a newly chosen model finished loading in the middle of the typing. They are now indexed again with the pattern you ended on, when you leave the field or close the settings.
 
 -   **Changing a content pattern no longer sends the lines it hides**: settings take effect at every key, so while you shortened or cleared a pattern such as `.*draft.*` to write another one, the notes indexed in that moment were taken with the lines it had been hiding, and with a cloud API those lines were sent. The pattern you had now keeps hiding them until you leave the field or close the settings. Then the new one applies, and those notes are indexed again with it.

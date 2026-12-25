@@ -1,3 +1,5 @@
+import { contentPatternsInUse, type RuleSettings } from "@/utils/noteExclusion";
+
 /**
  * The content patterns while the user may be typing them (frontmatter-exclusion
  * spec §2). Settings are saved at every key, so the saved patterns can be half
@@ -7,40 +9,24 @@
 export class TypedContentPatterns {
     /** The patterns as of the last startup sync or Reindex. */
     private applied = "[[]]";
-    /** The patterns as of then, or as the user last left them. */
-    private settled: string[] = [];
     /** Notes whose text was taken with patterns other than the applied ones, by the patterns used. */
     private readonly held = new Map<string, string>();
 
-    constructor(private readonly saved: () => string[]) {}
-
-    /** The saved patterns are in force for every note from here on. */
-    apply(): void {
-        this.settled = this.saved();
-        this.applied = JSON.stringify([this.settled]);
-    }
-
-    /** The user is done typing. */
-    settle(): void {
-        this.settled = this.saved();
-    }
+    constructor(private readonly settings: () => RuleSettings) {}
 
     /**
-     * The lists of patterns that take text out of a note now, each from its
-     * full text (applyExclusionPatternLists). While a pattern is being changed,
-     * those from before the typing still apply, so that the lines they hide do
-     * not reach a cloud provider.
+     * The saved patterns are in force for every note from here on; while one is
+     * being typed, those from before the typing.
      */
-    inUse(): string[][] {
-        const typed = this.saved();
-        // Patterns added after the settled ones take out all that those did.
-        if (this.settled.every((pattern, i) => typed[i] === pattern)) return [typed];
-        return [this.settled, typed];
+    apply(): void {
+        const settings = this.settings();
+        const { excludeRegexPatterns } = settings.rulesBeforeTyping ?? settings;
+        this.applied = JSON.stringify([excludeRegexPatterns ?? []]);
     }
 
-    /** Remembers a note whose text is being taken with inUse(). */
+    /** Remembers a note whose text is being taken with the patterns in use. */
     hold(path: string): void {
-        const used = JSON.stringify(this.inUse());
+        const used = JSON.stringify(contentPatternsInUse(this.settings()));
         if (used === this.applied) this.held.delete(path);
         else this.held.set(path, used);
     }
@@ -55,7 +41,7 @@ export class TypedContentPatterns {
 
     /** Lets go of the notes taken with other patterns than the saved ones, but for those that must stay held. */
     release(staysHeld: (path: string) => boolean): string[] {
-        const patterns = JSON.stringify([this.saved()]);
+        const patterns = JSON.stringify([this.settings().excludeRegexPatterns ?? []]);
         const released = [...this.held]
             .filter(([path, used]) => used !== patterns && !staysHeld(path))
             .map(([path]) => path);

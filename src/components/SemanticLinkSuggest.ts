@@ -22,6 +22,8 @@ import { resolveNoteLink } from "./semanticSearchActions";
 import { isCloudProvider } from "@/utils/cloudProvider";
 import { searchFailureNoticeText } from "@/utils/errorHandling";
 import { isTextExcluded } from "@/utils/frontmatterText";
+import { hidesAny } from "@/utils/indexableText";
+import { contentPatternsInUse, rulesInUse } from "@/utils/noteExclusion";
 
 // 1 char is the smallest meaningful semantic query (0 chars = no query to rank
 // against). The built-in `[[` opens at 0 chars because it does instant local
@@ -127,7 +129,7 @@ export class SemanticLinkSuggest
         if (
             !match ||
             isInsideFencedCode((line) => editor.getLine(line), cursor.line) ||
-            this.mustStayOnDevice(file, editor)
+            this.mustStayOnDevice(file, editor, cursor, match.query)
         ) {
             this.leaveTrigger();
             return null;
@@ -154,18 +156,22 @@ export class SemanticLinkSuggest
     }
 
     /**
-     * Whether the note is excluded and the search would send its words to a
-     * cloud provider: what follows the trigger is the rest of the note's own
+     * Whether the note is excluded, or a content pattern hides the query, and
+     * the search would send its words to a cloud provider: what follows the trigger is the rest of the note's own
      * line (frontmatter-exclusion spec §2.1). The editor's text is checked as
      * well as the metadata cache, which has not seen a property just typed.
      */
-    private mustStayOnDevice(file: TFile | null, editor: Editor): boolean {
+    private mustStayOnDevice(file: TFile | null, editor: Editor, cursor: EditorPosition, query: string): boolean {
         const settings = this.settingsService.get();
         if (!isCloudProvider(settings.modelProvider)) return false;
         if (file && this.isExcluded(file.path)) return true;
-        const rules = settings.excludeFrontmatterRules ?? [];
+        const rules = rulesInUse(settings).excludeFrontmatterRules;
         // Without rules the answer is no; do not read the note on every key.
-        return rules.length > 0 && isTextExcluded(editor.getValue(), rules);
+        if (rules.length > 0 && isTextExcluded(editor.getValue(), rules)) return true;
+        const patternLists = contentPatternsInUse(settings);
+        if (patternLists.every((patterns) => patterns.length === 0)) return false;
+        const end = editor.posToOffset(cursor);
+        return hidesAny(editor.getValue(), patternLists, end - query.length, end);
     }
 
     /**

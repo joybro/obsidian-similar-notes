@@ -141,6 +141,27 @@ describe("in an excluded note (frontmatter-exclusion spec §2.1)", () => {
         expect(info !== null).toBe(opens);
     });
 
+    // The query is the rest of the note's own line, which a content pattern may hide.
+    const noRules = { excludeFolderPatterns: [], excludeFrontmatterRules: [] };
+    const LINE = "secret: I;;told Kim";
+    it.each<[string, string, string, object, boolean]>([
+        ["on a line a content pattern hides", "openai", LINE, { excludeRegexPatterns: ["secret:.*"] }, false],
+        ["where the pattern hides only the end of the query", "openai", LINE, { excludeRegexPatterns: ["Kim"] }, false],
+        ["on a line it leaves", "openai", LINE, { excludeRegexPatterns: ["diary:.*"] }, true],
+        ["where it hides only what comes before the trigger", "openai", LINE, { excludeRegexPatterns: ["secret: "] }, true],
+        ["with a local model", "builtin", LINE, { excludeRegexPatterns: ["secret:.*"] }, true],
+        ["while that pattern is being changed", "openai", LINE,
+            { excludeRegexPatterns: ["sec"], rulesBeforeTyping: { ...noRules, excludeRegexPatterns: ["secret:.*"] } }, false],
+        ["while the property rule is being changed", "openai", `---\nprivate: true\n---\n${LINE}`,
+            { excludeFrontmatterRules: ["priv"], rulesBeforeTyping: { excludeFolderPatterns: [], excludeFrontmatterRules: ["private"], excludeRegexPatterns: [] } }, false],
+    ])("%s", (_name, modelProvider, text, rules, opens) => {
+        const suggest = makeSuggest({ settings: { modelProvider, ...rules } });
+        const lines = text.split("\n");
+        const end = { line: lines.length - 1, ch: LINE.length };
+        const editor = { getLine: (n: number) => lines[n], getValue: () => text, posToOffset: () => text.length };
+        expect(suggest.onTrigger(end, editor as never, fileAt("a.md")) !== null).toBe(opens);
+    });
+
     it("drops a search still waiting when the note becomes excluded", async () => {
         vi.useFakeTimers();
         const service = { findSimilarNotesFromText: vi.fn(async () => ({ similarNotes: [] })) };
