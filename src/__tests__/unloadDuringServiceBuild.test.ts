@@ -61,7 +61,7 @@ describe("unloading the plugin while its services are being built", () => {
         );
         Object.assign(plugin as unknown as Record<string, unknown>, {
             settingsService: { get: () => ({ modelProvider: "builtin", modelId: "m" }) },
-            settingTab: {},
+            ownSettingTab: { dispose: () => {} },
         });
 
         const start = (plugin as unknown as { initializeServices: () => Promise<void> }).initializeServices();

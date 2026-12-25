@@ -53,7 +53,9 @@ export default class MainPlugin extends Plugin {
     private indexedNotesMTimeStore: IndexedNoteMTimeStore;
     private erroredNoteStore: ErroredNoteStore;
     private statusBarView: StatusBarView;
-    private settingTab: SimilarNotesSettingTab;
+    // Not "settingTab": Obsidian keeps its own field of that name on the
+    // plugin and sets it to null on unload, before onunload runs.
+    private ownSettingTab: SimilarNotesSettingTab;
     private commands: Command[] = [];
     // Set once the sidebar view type is registered (in initializeServices). The
     // ribbon icon is registered earlier in onload, so this guards early clicks.
@@ -82,11 +84,11 @@ export default class MainPlugin extends Plugin {
         }
 
         // Add settings tab (IndexedNoteMTimeStore will be set later)
-        this.settingTab = new SimilarNotesSettingTab(
+        this.ownSettingTab = new SimilarNotesSettingTab(
             this,
             this.settingsService
         );
-        this.addSettingTab(this.settingTab);
+        this.addSettingTab(this.ownSettingTab);
 
         // Register essential events
         this.registerEvents();
@@ -142,7 +144,7 @@ export default class MainPlugin extends Plugin {
     }
 
     private async initializeServices(needsReindex = false) {
-        const services = await buildPluginServices(this.app, this.settingsService, this.settingTab);
+        const services = await buildPluginServices(this.app, this.settingsService, this.ownSettingTab);
         this.noteRepository = services.noteRepository;
         this.indexedNotesMTimeStore = services.indexedNotesMTimeStore;
         this.erroredNoteStore = services.erroredNoteStore;
@@ -308,6 +310,7 @@ export default class MainPlugin extends Plugin {
         // way: release whatever was created and skip the rest.
         this.unloaded = true;
         this.statusBarView?.dispose();
+        this.ownSettingTab?.dispose();
         this.noteIndexingService?.stopLoop();
         this.modelLoadGate?.close();
         logRejection(this.leafViewCoordinator?.onUnload(), "unload leaf views");
@@ -429,7 +432,7 @@ export default class MainPlugin extends Plugin {
         }
 
         // Pass NoteChunkRepository to the settings tab after it's initialized
-        await this.settingTab.setNoteChunkRepository(this.noteChunkRepository);
+        await this.ownSettingTab.setNoteChunkRepository(this.noteChunkRepository);
 
         if (firstTime) {
             // Notes indexed before title rows existed get them now

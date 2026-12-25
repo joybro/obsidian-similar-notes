@@ -32,6 +32,9 @@ to detach their leaves.
 
 Obsidian does not await `onunload`; service teardown runs as one async
 step after it returns, and a failure there is logged, not thrown.
+Before that step the settings tab stops following the index counts: they
+reach it up to 250 ms late (`docs/indexing-status-spec.md` §4.6), and a count
+after the index is released only logs an error.
 
 A model load still running at unload (the startup load or the download
 retry) is not waited for either, nor is the index open that follows it.

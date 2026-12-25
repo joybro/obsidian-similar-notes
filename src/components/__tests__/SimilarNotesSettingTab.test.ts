@@ -172,6 +172,7 @@ describe("SimilarNotesSettingTab stats while counts change (indexing-status spec
         getMarkdownFiles.mockClear();
         count.mockClear();
         return {
+            dispose: () => tab.dispose(),
             text: () => tab.containerEl.textContent ?? "",
             vaultPasses: getMarkdownFiles,
             chunkCounts: count,
@@ -204,6 +205,16 @@ describe("SimilarNotesSettingTab stats while counts change (indexing-status spec
         await vi.advanceTimersByTimeAsync(1000);
         expect(tab.text()).toContain("Indexed: 500 notes (500 chunks)");
         expect(tab.chunkCounts).toHaveBeenCalledTimes(1);
+    });
+
+    it("a change just before the plugin is unloaded asks the released index for nothing", async () => {
+        const tab = await openTab(paths);
+        tab.index(paths[0]);
+        tab.recover(paths[0]);
+        tab.dispose();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(tab.chunkCounts).not.toHaveBeenCalled();
+        expect(tab.vaultPasses).not.toHaveBeenCalled();
     });
 
     it("the numbers keep moving during a long run", async () => {

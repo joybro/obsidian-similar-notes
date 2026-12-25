@@ -124,7 +124,7 @@ async function startAfter(prepare: {
         noteChangeQueue: queue,
         indexedNotesMTimeStore: mtimes,
         erroredNoteStore: errored,
-        settingTab: { setNoteChunkRepository: async () => {} },
+        ownSettingTab: { dispose: () => {}, setNoteChunkRepository: async () => {} },
     });
     const rebuild = vi.spyOn(queue, "enqueueAllNotes");
     await plugin.init("m", true, false);

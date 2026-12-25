@@ -74,7 +74,7 @@ test("Reindex all after a failed model load loads the model and queues every not
         noteChangeQueue: { settleTypedRules: vi.fn(() => calls.push("settle")), enqueueAllNotes: vi.fn(async () => calls.push("enqueueAll")) },
         indexedNotesMTimeStore: { getCurrentIndexedNoteCount: () => 1, clear: vi.fn(async () => calls.push("clearMTimes")) },
         erroredNoteStore: { clear: vi.fn(async () => {}) },
-        settingTab: { setNoteChunkRepository: vi.fn(async () => {}) },
+        ownSettingTab: { dispose: () => {}, setNoteChunkRepository: vi.fn(async () => {}) },
     });
 
     // Start: the model load fails, the panel holds the failure line.

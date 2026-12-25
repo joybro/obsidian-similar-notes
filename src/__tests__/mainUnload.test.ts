@@ -13,9 +13,24 @@ vi.mock("obsidian", async (importOriginal) => {
             this.manifest = manifest;
         }
     }
+    // As in Obsidian: the plugin object holds the tab as `settingTab`, and
+    // unload() clears that field before it calls onunload().
+    class PluginBase extends Base {
+        settingTab: unknown = null;
+        addSettingTab(tab: unknown) { this.settingTab = tab; }
+        addRibbonIcon() {}
+        registerEvent() {}
+        registerDomEvent() {}
+        loadData() { return Promise.resolve({ lastPluginVersion: "0.0.0" }); }
+        saveData() { return Promise.resolve(); }
+        unload() {
+            this.settingTab = null;
+            (this as unknown as { onunload: () => void }).onunload();
+        }
+    }
     return {
         ...actual,
-        Plugin: Base,
+        Plugin: PluginBase,
         ItemView: Base,
         EditorSuggest: Base,
         SuggestModal: Base,
@@ -30,6 +45,7 @@ vi.mock("obsidian", async (importOriginal) => {
 vi.mock("@/domain/service/transformers.worker", () => ({ default: class {} }));
 vi.mock("@/adapter/orama/orama.worker", () => ({ default: class {} }));
 
+import { SimilarNotesSettingTab } from "../components/SimilarNotesSettingTab";
 import MainPlugin from "../main";
 
 describe("MainPlugin.onunload", () => {
@@ -48,5 +64,19 @@ describe("MainPlugin.onunload", () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(spy).not.toHaveBeenCalled();
         spy.mockRestore();
+    });
+
+    test("stops the settings tab before the index is released", async () => {
+        const calls: string[] = [];
+        const dispose = vi.spyOn(SimilarNotesSettingTab.prototype, "dispose").mockImplementation(() => { calls.push("tab"); });
+        const app = { workspace: { on: vi.fn(), onLayoutReady: vi.fn() } };
+        const plugin = new MainPlugin(app as never, { id: "similar-notes", version: "0.0.0" } as never);
+        await plugin.onload();
+        Object.assign(plugin, {
+            noteChunkRepository: { dispose: () => { calls.push("index"); return Promise.resolve(); } },
+        });
+        (plugin as unknown as { unload: () => void }).unload();
+        expect(calls).toEqual(["tab", "index"]);
+        dispose.mockRestore();
     });
 });

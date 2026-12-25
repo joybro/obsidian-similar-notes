@@ -86,7 +86,7 @@ test("a model change that failed to load, then loads on the next start: indexing
         noteChangeQueue: { enqueueAllNotes: vi.fn(async () => calls.push("enqueueAll")) },
         indexedNotesMTimeStore: { getCurrentIndexedNoteCount: () => 1, clear: vi.fn(async () => calls.push("clearMTimes")) },
         erroredNoteStore: { clear: vi.fn(async () => {}) },
-        settingTab: { setNoteChunkRepository: vi.fn(async () => {}) },
+        ownSettingTab: { dispose: () => {}, setNoteChunkRepository: vi.fn(async () => {}) },
     });
 
     // Apply: the new model cannot be loaded right now.

@@ -146,8 +146,12 @@ export class SimilarNotesSettingTab extends PluginSettingTab {
         }
     }
 
-    onClose() {
-        // Clean up subscription when the settings tab is closed
+    /**
+     * Called when the plugin is unloaded. Counts reach the tab up to
+     * STATS_REFRESH_MS late, so without this a plugin turned off while
+     * indexing asked the released index for its chunk count.
+     */
+    dispose(): void {
         this.subscription?.unsubscribe();
         this.subscription = null;
         this.erroredSubscription?.unsubscribe();

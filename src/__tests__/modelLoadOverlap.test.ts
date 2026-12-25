@@ -106,7 +106,7 @@ function setup() {
         },
         indexedNotesMTimeStore: { getCurrentIndexedNoteCount: () => 1, clear: vi.fn(async () => calls.push("clearMTimes")) },
         erroredNoteStore: { clear: vi.fn(async () => {}) },
-        settingTab: { setNoteChunkRepository: vi.fn(async () => {}) },
+        ownSettingTab: { dispose: () => {}, setNoteChunkRepository: vi.fn(async () => {}) },
     });
 
     return { plugin, gate, panelStates, calls, loads, finishLoad: () => loads.at(-1)?.resolve() };
