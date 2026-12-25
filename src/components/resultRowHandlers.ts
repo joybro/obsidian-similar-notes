@@ -3,7 +3,7 @@ import { Menu } from "obsidian";
 import { useRef } from "react";
 import { logRejection } from "@/utils/logRejection";
 import { triggerHoverLink } from "./hoverLinkPreview";
-import { paneFor } from "./openPane";
+import { canOpenWindow, canSplit, paneFor } from "./openPane";
 import type { ResultRowHandlers } from "./SearchResultRow";
 
 const openNote = (workspace: Workspace, file: TFile, pane: PaneType | boolean) => {
@@ -36,6 +36,12 @@ const showNoteContextMenu = (
             openNote(workspace, file, true);
         })
     );
+    if (canSplit()) {
+        menu.addItem(item => item.setTitle("Open to the right").onClick(() => openNote(workspace, file, "split")));
+    }
+    if (canOpenWindow()) {
+        menu.addItem(item => item.setTitle("Open in new window").onClick(() => openNote(workspace, file, "window")));
+    }
     menu.addSeparator();
     menu.addItem((item) =>
         item.setTitle("Copy Obsidian URL").onClick(() => {

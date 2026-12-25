@@ -246,6 +246,17 @@ on macOS and Ctrl elsewhere.
 - In semantic search Alt alone still inserts a link and Shift+Enter still
   creates a note.
 
+### 지도 변경분
+
+- `note-footer`와 `sidebar`의 결과 메뉴는 `Open in new tab` 다음에
+  `Open to the right`, `Open in new window` 순으로 지원하는 항목만 표시한다.
+  각 항목은 위 표의 Mod+Alt, Mod+Alt+Shift와 같은 위치에 연다.
+- `search-modal`의 단축키 안내에는 두 항목을 추가하지 않는다. 분할 하나만
+  추가해도 기본 테마에서 폭 698px인 안내 영역이 한 줄에서 두 줄로 늘어난다.
+- Obsidian이 제공하는 `canSplit`, `canPopoutWindow`를 열 때마다 우선한다.
+  값이 없는 버전에서는 폰 이외에서 분할을, 데스크톱 앱의 데스크톱 모드에서
+  새 창을 표시한다. 접는 폰은 펼쳤을 때 분할 가능 여부가 달라질 수 있다.
+
 ## 10. Verification
 
 - `src/adapter/ollama/__tests__/OllamaClient.test.ts` covers the

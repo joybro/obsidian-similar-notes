@@ -42,7 +42,8 @@ Obsidian CLI (`CLAUDE.md` § Manual Verification), and each pair is marked
 
 - screen: note-footer | states: loading, loading-downloading, empty, empty-unwritten, empty-below-threshold, empty-excluded-note, loading-indexing, partial-not-indexed, error-model-download, error-model-unreachable, error-model-server, error-model-limit, error-model-load, ideal, ideal-linked, ideal-collapsed, error-embedding, error-search
   - 무엇을 보여주나: under the open note, the top similar notes with score, optional source chunk, "linked" tag for notes already linked
-  - 행동: open, open in new tab (Cmd-click or middle click), to the side (Cmd+Alt-click) or in a window (Cmd+Alt+Shift-click), hover preview (Cmd+hover), drag into editor, right-click menu (Open link, Open in new tab, Copy Obsidian URL), collapse
+  - 행동: open, open in new tab (Cmd-click or middle click), to the side (Cmd+Alt-click) or in a window (Cmd+Alt+Shift-click), hover preview (Cmd+hover), drag into editor, right-click menu (Open link, Open in new tab, Open to the right, Open in new window, Copy Obsidian URL), collapse
+  - 메뉴에서 칸 분할과 새 창은 기기가 지원하는 항목만 보인다.
   - Each empty state is one grey line in the same place; only the text differs (`docs/panel-empty-states-spec.md`).
   - loading: nothing searched yet for this note (right after the plugin turns on, until the first result): "Looking for similar notes…"
   - loading-downloading: the built-in model is being downloaded; no search runs, also for notes opened meanwhile: "Downloading the model: N%. Similar notes will appear when it's ready." N follows the status bar's percent
