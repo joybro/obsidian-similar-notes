@@ -1,9 +1,4 @@
-import { Keymap, Platform, type PaneType } from "obsidian";
-
-const host = Platform as typeof Platform & { canSplit?: boolean; canPopoutWindow?: boolean };
-
-export const canSplit = () => host.canSplit ?? !Platform.isPhone;
-export const canOpenWindow = () => host.canPopoutWindow ?? (Platform.isDesktopApp && Platform.isDesktop);
+import { Keymap, type PaneType } from "obsidian";
 
 type Modifiers = Pick<MouseEvent, "metaKey" | "ctrlKey" | "altKey" | "shiftKey">;
 

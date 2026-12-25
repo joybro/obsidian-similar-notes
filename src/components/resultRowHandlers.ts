@@ -1,9 +1,9 @@
 import type { HoverParent, PaneType, TFile, Workspace } from "obsidian";
-import { Menu } from "obsidian";
+import { Menu, Platform } from "obsidian";
 import { useRef } from "react";
 import { logRejection } from "@/utils/logRejection";
 import { triggerHoverLink } from "./hoverLinkPreview";
-import { canOpenWindow, canSplit, paneFor } from "./openPane";
+import { paneFor } from "./openPane";
 import type { ResultRowHandlers } from "./SearchResultRow";
 
 const openNote = (workspace: Workspace, file: TFile, pane: PaneType | boolean) => {
@@ -36,10 +36,11 @@ const showNoteContextMenu = (
             openNote(workspace, file, true);
         })
     );
-    if (canSplit()) {
+    const host = Platform as typeof Platform & { canSplit?: boolean; canPopoutWindow?: boolean };
+    if (host.canSplit ?? !host.isPhone) {
         menu.addItem(item => item.setTitle("Open to the right").onClick(() => openNote(workspace, file, "split")));
     }
-    if (canOpenWindow()) {
+    if (host.canPopoutWindow ?? (host.isDesktopApp && host.isDesktop)) {
         menu.addItem(item => item.setTitle("Open in new window").onClick(() => openNote(workspace, file, "window")));
     }
     menu.addSeparator();
