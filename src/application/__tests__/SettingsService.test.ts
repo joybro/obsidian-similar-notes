@@ -7,6 +7,45 @@ vi.mock("obsidian", () => ({
 import { SettingsService } from "../SettingsService";
 import { shouldExcludeFile } from "@/utils/folderExclusion";
 
+describe("SettingsService while a rule is typed", () => {
+    const start = async (data: object) => {
+        const plugin = { loadData: vi.fn().mockResolvedValue(data), saveData: vi.fn().mockResolvedValue(undefined) };
+        const svc = new SettingsService(plugin as never);
+        await svc.load();
+        const changes: object[] = [];
+        svc.getNewSettingsObservable().subscribe((changed) => changes.push(changed));
+        return { svc, plugin, changes };
+    };
+
+    it("keeps the rules from before the first key until they are settled", async () => {
+        const { svc, changes } = await start({ excludeFolderPatterns: ["Private/"], excludeRegexPatterns: ["x"] });
+        await svc.update({ excludeFolderPatterns: ["Privat"] });
+        await svc.update({ excludeFolderPatterns: ["Priv"] });
+        expect(svc.get().rulesBeforeTyping).toEqual({
+            excludeFolderPatterns: ["Private/"], excludeFrontmatterRules: [], excludeRegexPatterns: ["x"],
+        });
+        changes.length = 0;
+        expect(svc.settleRules()).toBe(true);
+        expect(svc.get().rulesBeforeTyping).toBeUndefined();
+        // The open note's list was found under the earlier rules.
+        expect(changes).toEqual([{ excludeFolderPatterns: ["Priv"], excludeFrontmatterRules: [] }]);
+        expect(svc.settleRules()).toBe(false);
+        expect(changes).toHaveLength(1);
+    });
+
+    it("another setting starts no typing", async () => {
+        const { svc } = await start({});
+        await svc.update({ showLinkButton: true });
+        expect(svc.settleRules()).toBe(false);
+    });
+
+    it("does not write them to disk", async () => {
+        const { svc, plugin } = await start({});
+        await svc.update({ excludeFolderPatterns: ["Priv"] });
+        expect(plugin.saveData.mock.lastCall?.[0]).not.toHaveProperty("rulesBeforeTyping");
+    });
+});
+
 describe("SettingsService defaults (spec item 4)", () => {
     it.each([undefined, { noteDisplayMode: "title" }])("defaults the link button off and persists changes for %o", async (data) => {
         const plugin = {

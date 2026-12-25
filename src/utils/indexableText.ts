@@ -36,6 +36,13 @@ export function applyExclusionPatternLists(content: string, lists: string[][]): 
     return pick(content, offsetsOf(content).filter((at) => !hidden[at]));
 }
 
+/** Whether any list of patterns takes out a character between the two offsets. */
+export function hidesAny(content: string, lists: string[][], from: number, to: number): boolean {
+    const hidden = new Uint8Array(content.length);
+    for (const patterns of lists) markHidden(content, patterns, hidden);
+    return hidden.subarray(from, to).includes(1);
+}
+
 /** Marks the characters of the content that applyExclusionPatterns takes out. */
 function markHidden(content: string, patterns: string[], hidden: Uint8Array): void {
     let text = content;

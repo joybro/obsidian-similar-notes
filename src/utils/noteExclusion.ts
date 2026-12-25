@@ -1,3 +1,4 @@
+import type { App } from "obsidian";
 import { shouldExcludeFile } from "./folderExclusion";
 import { shouldExcludeByFrontmatter } from "./frontmatterExclusion";
 
@@ -10,6 +11,53 @@ export type FrontmatterLookup = (
 export interface NoteExclusionSettings {
     excludeFolderPatterns: string[];
     excludeFrontmatterRules: string[];
+}
+
+/** Every rule that keeps text from being indexed, as saved. */
+export interface ExclusionRules extends NoteExclusionSettings {
+    excludeRegexPatterns: string[];
+}
+
+export type RuleSettings = Partial<ExclusionRules> & {
+    /** Set while the user types a rule: see rulesInUse. */
+    rulesBeforeTyping?: ExclusionRules;
+};
+
+export const exclusionRulesOf = (settings: Partial<ExclusionRules>): ExclusionRules => ({
+    excludeFolderPatterns: settings.excludeFolderPatterns ?? [],
+    excludeFrontmatterRules: settings.excludeFrontmatterRules ?? [],
+    excludeRegexPatterns: settings.excludeRegexPatterns ?? [],
+});
+
+/**
+ * The rules a note has to pass before its text may be sent anywhere. Settings
+ * are saved at every key, so while a rule is typed the saved one can be cut
+ * short (`Priv` on the way from `Private/`) and let in the very notes it is
+ * for. Until the typing is over the rules from before it apply as well: a rule
+ * can only exclude, so both lists together exclude what either one does
+ * (frontmatter-exclusion spec §2). Everything that sends note text asks this.
+ */
+export function rulesInUse(settings: RuleSettings): NoteExclusionSettings {
+    const typed = exclusionRulesOf(settings);
+    const before = settings.rulesBeforeTyping;
+    if (!before) return typed;
+    const both = (key: keyof NoteExclusionSettings) => [...new Set([...before[key], ...typed[key]])];
+    return {
+        excludeFolderPatterns: both("excludeFolderPatterns"),
+        excludeFrontmatterRules: both("excludeFrontmatterRules"),
+    };
+}
+
+/**
+ * The lists of content patterns that take text out of a note now, each from its
+ * full text (applyExclusionPatternLists), for the same reason as rulesInUse.
+ */
+export function contentPatternsInUse(settings: RuleSettings): string[][] {
+    const typed = settings.excludeRegexPatterns ?? [];
+    const before = settings.rulesBeforeTyping?.excludeRegexPatterns ?? [];
+    // Patterns added after the earlier ones take out all that those did.
+    if (before.every((pattern, i) => typed[i] === pattern)) return [typed];
+    return [before, typed];
 }
 
 export type NoteExclusionSource = "path" | "frontmatter";
@@ -45,3 +93,20 @@ export function isNoteExcluded(
 ): boolean {
     return noteExclusionSource(path, settings, getFrontmatter) !== null;
 }
+
+/**
+ * Path-pattern + frontmatter-rule exclusion check against the live settings
+ * (rulesInUse) and metadata cache.
+ */
+export const noteExclusionCheck = (app: App, settingsService: { get: () => RuleSettings }) =>
+    (path: string): boolean =>
+        isNoteExcluded(
+            path,
+            rulesInUse(settingsService.get()),
+            (p) => {
+                const f = app.vault.getFileByPath(p);
+                return f
+                    ? app.metadataCache.getFileCache(f)?.frontmatter
+                    : undefined;
+            }
+        );

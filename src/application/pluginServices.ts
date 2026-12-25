@@ -1,6 +1,6 @@
 import type { App } from "obsidian";
 import { logRejection } from "@/utils/logRejection";
-import { isNoteExcluded } from "@/utils/noteExclusion";
+import { noteExclusionCheck } from "@/utils/noteExclusion";
 import { OramaNoteChunkRepository } from "@/adapter/orama/OramaNoteChunkRepository";
 import type { SimilarNotesSettingTab } from "@/components/SimilarNotesSettingTab";
 import type { NoteChunkRepository } from "@/domain/repository/NoteChunkRepository";
@@ -36,28 +36,6 @@ export interface PluginServices {
     noteChangeQueue: NoteChangeQueue;
     noteIndexingService: NoteIndexingService;
 }
-
-/**
- * Path-pattern + frontmatter-rule exclusion check against the live settings
- * and metadata cache.
- */
-const noteExclusionCheck = (app: App, settingsService: SettingsService) =>
-    (path: string): boolean =>
-        isNoteExcluded(
-            path,
-            {
-                excludeFolderPatterns:
-                    settingsService.get().excludeFolderPatterns,
-                excludeFrontmatterRules:
-                    settingsService.get().excludeFrontmatterRules ?? [],
-            },
-            (p) => {
-                const f = app.vault.getFileByPath(p);
-                return f
-                    ? app.metadataCache.getFileCache(f)?.frontmatter
-                    : undefined;
-            }
-        );
 
 /**
  * Stores, model service and chunk index. The settings tab gets each one as

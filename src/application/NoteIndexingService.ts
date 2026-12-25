@@ -14,6 +14,7 @@ import type { NoteChange, NoteChangeQueue } from "@/infrastructure/noteChangeQue
 import { ResourceReleasedError } from "@/infrastructure/IdleResource";
 import { limitReached, showNoteErrorNotice, temporaryServerFailure } from "@/utils/errorHandling";
 import { shouldExcludeFile } from "@/utils/folderExclusion";
+import { rulesInUse } from "@/utils/noteExclusion";
 import { shouldExcludeByFrontmatter } from "@/utils/frontmatterExclusion";
 import { isTextExcluded } from "@/utils/frontmatterText";
 import { applyExclusionPatternLists } from "@/utils/indexableText";
@@ -78,7 +79,7 @@ export class NoteIndexingService {
             // checked too, since the cache can still lag here. Path patterns
             // are filtered at event time too, but a change queued before a
             // pattern was saved, or re-queued by "Retry errored", arrives here
-            // unfiltered, so the current patterns are applied again. An
+            // unfiltered, so the rules in use are applied again. An
             // excluded note ends up with no chunks and no mtime/hash metadata.
             if (
                 change.reason !== "deleted" &&
@@ -447,15 +448,12 @@ export class NoteIndexingService {
     }
 
     private async isExcluded(path: string): Promise<boolean> {
-        const patterns =
-            this.settingsService.get().excludeFolderPatterns ?? [];
-        if (shouldExcludeFile(path, patterns)) return true;
-        return this.isFrontmatterExcluded(path);
+        const inUse = rulesInUse(this.settingsService.get());
+        if (shouldExcludeFile(path, inUse.excludeFolderPatterns)) return true;
+        return this.isFrontmatterExcluded(path, inUse.excludeFrontmatterRules);
     }
 
-    private async isFrontmatterExcluded(path: string): Promise<boolean> {
-        const rules =
-            this.settingsService.get().excludeFrontmatterRules ?? [];
+    private async isFrontmatterExcluded(path: string, rules: string[]): Promise<boolean> {
         if (rules.length === 0) return false;
 
         const file = this.app.vault.getFileByPath(path);

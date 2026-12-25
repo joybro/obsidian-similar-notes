@@ -467,7 +467,9 @@ export default class MainPlugin extends Plugin {
 
     // The exclusion fields are left: see NoteChangeQueue.settleTypedRules
     settleTypedRules(): void {
-        this.noteChangeQueue?.settleTypedRules();
+        // Settings can be used before the queue is built.
+        if (this.noteChangeQueue) this.noteChangeQueue.settleTypedRules();
+        else this.settingsService.settleRules();
     }
 
     // Preview how many files would be changed by current patterns

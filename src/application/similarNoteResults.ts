@@ -8,6 +8,7 @@ import type { TFile, Vault } from "obsidian";
 import { isCloudProvider } from "@/utils/cloudProvider";
 import { isTextExcluded } from "@/utils/frontmatterText";
 import { applyExclusionPatternLists } from "@/utils/indexableText";
+import { rulesInUse } from "@/utils/noteExclusion";
 import { serverFailureReason } from "./serverFailureReason";
 import type { SimilarNotesSettings } from "./SettingsService";
 
@@ -291,7 +292,7 @@ export async function mayEmbedOnOpen(
 ): Promise<boolean> {
     if (!isCloudProvider(settings.modelProvider)) return true;
     if (isExcluded(file.path)) return false;
-    const rules = settings.excludeFrontmatterRules ?? [];
+    const rules = rulesInUse(settings).excludeFrontmatterRules;
     if (rules.length === 0) return true;
     const { content } = await notes.findByFile(file, false);
     return !isTextExcluded(content ?? "", rules);

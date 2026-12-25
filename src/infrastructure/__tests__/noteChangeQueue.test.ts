@@ -100,8 +100,15 @@ describe("FileChangeQueue", () => {
         } as unknown as MetadataCache;
 
         settingsChanges = new Subject();
+        let ruleTyped = false;
+        settingsChanges.subscribe((changed) => { ruleTyped ||= changed.excludeFolderPatterns !== undefined; });
         mockSettingsService = {
             getNewSettingsObservable: () => settingsChanges,
+            settleRules: () => {
+                const wasTyped = ruleTyped;
+                ruleTyped = false;
+                return wasTyped;
+            },
             get: vi.fn().mockReturnValue({
                 excludeFolderPatterns: [],
                 excludeFrontmatterRules: [],

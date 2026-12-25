@@ -86,6 +86,21 @@ rules; they only keep the existing path-pattern filter. An excluded note's
 modify event flows through the queue and resolves to a removal no-op at
 processing time.
 
+**A finished rule keeps its notes on the device while it is being changed.**
+Settings are saved at every key, so on the way from `Private/` to another rule
+the saved one is `Priv`, and from `tags: noindex` it is `tags: noinde`: neither
+matches the notes the rule was written for. Until the typing is over (below), a
+note's text is sent only if both the rules from before the first key and the
+typed ones let it in. `rulesInUse` (`src/utils/noteExclusion.ts`) is that one
+decision, and everything that sends note text asks it: indexing, the open note's
+own search, and the `;;` suggestions. Search results leave out the same notes.
+"Before the first key" means as the user last left the field, whether or not the
+rules were applied. When the typing is over only the new rules apply. The
+settings tab's own list, counts and Apply rules preview show the typed rules,
+since that is what they are for. The earlier rules are kept in memory
+(`rulesBeforeTyping`), not in the settings file: closing the app in the middle
+of the typing ends it, and the half-typed rule is in force at the next start.
+
 **A rule that is only typed loses no change.** Settings are saved at every key,
 so on the way to its final form a rule can match far more notes: `**` matches
 every note, `tags` every tagged one. A change dropped meanwhile, by the path
@@ -95,7 +110,8 @@ typing is over when the cursor leaves the field, the settings tab is left, or
 Apply rules or Reindex is pressed. A pause does not end it: at `tags: no`, on the way to
 `tags: noindex`, a pause would send the very notes the rule is typed for to a
 cloud provider. Nor does another window taking the focus (looking up a folder
-name). Closing the app does no harm: the startup sync finds the held notes.
+name). If the app closes first, the startup sync finds the held notes that the
+saved rules let in.
 "Only typed" means the note was not
 excluded by the rules last put in force (startup sync, Apply rules, Reindex). A
 note those rules excluded is not queued when a rule goes away: Apply rules adds
@@ -128,6 +144,11 @@ matches nothing, and the rest of the line would be sent. When the typing is over
 only the new patterns apply, and the notes taken meanwhile are indexed again as
 above. A typed pattern hides text from the key that makes it match. Text that no
 earlier pattern hid can still be sent before that key.
+
+A line that is not a valid regular expression is not saved, and the field is
+marked. While the field is being edited the patterns from before still hide
+their lines. Once it is left with such a line, that pattern is gone: it hides
+nothing until it is written again.
 
 **Apply rules counts removals that are not done yet.** A note whose removal is
 waiting or in progress still has its metadata, so it looks indexed. When the
@@ -174,7 +195,8 @@ The exclusion behavior also has these consequences:
   note (`SemanticLinkSuggest`): the query is the rest of the note's own line, so
   every pause while writing after a `;;` would send that text. The editor's text
   is checked as well as the cached properties, so the rule holds from the moment
-  the property is typed. The semantic search window is not limited: its query is
+  the property is typed. They do not open either when a content pattern hides
+  any part of the query in the note's text. The semantic search window is not limited: its query is
   what the user types there, not note text.
 - The results cache (`SimilarNoteCoordinator`, keyed on the source note's
   mtime and dropped when the index changes) does not decide exclusion. Every read and every refresh drops targets
