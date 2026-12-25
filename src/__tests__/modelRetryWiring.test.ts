@@ -111,6 +111,7 @@ async function startPlugin(message: string, provider = "openai") {
     // Whether each opening of the index kept the stored rows.
     const keptStored: boolean[] = [];
     const held: unknown[] = [];
+    let searchPatterns: (() => string[][]) | undefined;
     const modelService = {
         getDownloadProgress$: () => NEVER,
         getModelError$: () => modelError$,
@@ -153,7 +154,10 @@ async function startPlugin(message: string, provider = "openai") {
         isExcluded: () => false,
         textSearchService,
         similarNoteCoordinator: {
-            watchPendingIndexCount: () => ({ unsubscribe: () => {} }),
+            watchPendingIndexCount: (_count: unknown, _queued: unknown, patterns?: () => string[][]) => {
+                searchPatterns = patterns;
+                return { unsubscribe: () => {} };
+            },
             watchVault: () => {
                 watchingVault = true;
                 return () => void (watchingVault = false);
@@ -164,6 +168,7 @@ async function startPlugin(message: string, provider = "openai") {
         leafViewCoordinator: { renderNotesOpenAtStartup: async () => {}, onUnload: async () => {} },
         noteChangeQueue: {
             getNotifiableChangeCount: () => 0,
+            contentPatterns: () => [["before"], ["typed"]],
             retryUnreachable: async () => void noteRetries++,
             cleanup: () => {},
         },
@@ -203,6 +208,7 @@ async function startPlugin(message: string, provider = "openai") {
         watchingVault: () => watchingVault,
         keptStored,
         held,
+        searchPatterns: () => searchPatterns?.(),
         serverBack: () => (failure.message = null),
         search: () => textSearchService.findSimilarNotesFromText("query"),
         openStatusBarMenu: async () => {
@@ -224,6 +230,11 @@ test("the panel follows vault changes until the plugin is turned off", async () 
     expect(plugin.watchingVault()).toBe(true);
     for (const cleanup of host.cleanups.splice(0).reverse()) cleanup();
     expect(plugin.watchingVault()).toBe(false);
+});
+
+test("the open note's search hides what the index hides while a content pattern is changed", async () => {
+    const plugin = await startPlugin(NO_SERVER);
+    expect(plugin.searchPatterns()).toEqual([["before"], ["typed"]]);
 });
 
 describe("after the plugin's first model load reached no server", () => {

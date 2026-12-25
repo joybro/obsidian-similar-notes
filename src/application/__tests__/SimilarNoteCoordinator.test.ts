@@ -570,12 +570,12 @@ describe("SimilarNoteCoordinator", () => {
         test("while a pattern is being changed, the search uses the patterns the index uses", async () => {
             settings = makeSettings({ excludeRegexPatterns: ["^sec"] });
             vi.mocked(noteRepository.findByFile).mockResolvedValue({
-                path: "open.md", title: "open", content: "keep\nsecret: x", links: [],
+                path: "open.md", title: "open", content: "secret: x\nkeep\ndraft y", links: [],
             });
             const coord = new SimilarNoteCoordinator(vault, noteRepository, similarNoteFinder, settingsService);
-            coord.watchPendingIndexCount(new BehaviorSubject(0), () => 0, () => [["^secret:.*$"], ["^sec"]]);
+            coord.watchPendingIndexCount(new BehaviorSubject(0), () => 0, () => [["^secret:.*$"], ["^sec", "^draft.*$"]]);
             await coord.onFileOpen(makeFile("open.md"));
-            expect(vi.mocked(similarNoteFinder.findSimilarNotesWithStatus).mock.calls[0][0].content).toBe("keep\n");
+            expect(vi.mocked(similarNoteFinder.findSimilarNotesWithStatus).mock.calls[0][0].content).toBe("\nkeep\n");
         });
 
         test("content removed by excludeRegexPatterns never reaches the finder", async () => {
