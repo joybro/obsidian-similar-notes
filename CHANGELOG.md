@@ -8,6 +8,14 @@ All notable changes to this project will be documented in this file.
 
 -   **Results** · right-click menu: `Open to the right`, `Open in new window`
 
+### Fixed
+
+-   **Without a connection, a phone no longer points to the model settings**: when OpenAI, Gemini or your own server could not be reached from a phone, the notice and the panel said "Check the model in Settings." They now name the connection or the server, and notes that failed for this are tried again once the server answers. On iOS this works with the phone set to English.
+
+## [1.12.0] - 2026-12-26
+
+### Changed
+
 -   **`；；` works like `;;`**: with a Japanese or Chinese input method on, the `;` key types a full-width `；`, and link suggestions opened only after you switched the input method off. The full-width form now opens them too.
 
 -   **Results open where an Obsidian link would**: clicking a result with Cmd/Ctrl+Alt now opens the note in a pane beside the current one, and with Cmd/Ctrl+Alt+Shift in a new window; both opened a new tab before. A middle click, which did nothing, opens a new tab. The same keys work with a click or Enter in semantic search, where Cmd/Ctrl+Alt used to insert a link; Alt alone still does.
