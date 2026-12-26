@@ -13,6 +13,8 @@ All notable changes to this project will be documented in this file.
 -   **Changing an exclusion rule no longer sends the notes it keeps out**: settings take effect at every key, so while you changed a path pattern such as `Private/` or a property rule such as `tags: noindex`, a note it excluded that was edited or synced in that moment was indexed, and with a cloud API its text was sent. The rule you had now keeps applying until you leave the field or close the settings. Closing Obsidian in the middle of a change still ends it.
 -   **Link suggestions (`;;`) respect content patterns**: with a cloud API they no longer open on text that a content pattern hides.
 -   **Without a connection, a phone no longer points to the model settings**: when OpenAI, Gemini or your own server could not be reached from a phone, the notice and the panel said "Check the model in Settings." They now name the connection or the server, and notes that failed for this are tried again once the server answers. On iOS this works with the phone set to English.
+-   **The sidebar's Link button no longer adds a link you did not choose**: with the note you were reading in its own window, a press on Link in the main window's sidebar first brought that window forward, so the list changed to the note there and the press added another link to that other note. Nothing is written now, and a notice says that the current note has changed.
+
 -   **"Show in sidebar" and the ribbon icon** open the panel on the first press, also when the right sidebar is closed. The first press used to do nothing you could see.
 -   **On a phone, the sidebar's "Expand all" and "Semantic search" buttons** can be tapped again. They sat under Obsidian's floating bar at the bottom; now they are above the list.
 
