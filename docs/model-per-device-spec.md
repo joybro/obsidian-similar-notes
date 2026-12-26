@@ -33,8 +33,10 @@ model can also be too heavy for a phone (ADR 0003), and a server address such as
 | Has none, and indexed this vault before (updated from an older version) | The file's: the one in use until now |
 | Has none, no index, a phone, and the file names a built-in model | OpenAI, as in a new installation |
 | Has none, no index, otherwise | The file's |
+| Has none, and there is no file yet (a new installation) | The default: built-in, or OpenAI on a phone |
 
-The choice is stored at that first start, so a later sync does not change it.
+The choice is stored at that first start, so a later sync does not change it,
+also when the settings of another device arrive only after it.
 "Indexed before" is whether the index metadata database of this vault exists. If
 the databases cannot be listed, the file's model is kept.
 

@@ -136,4 +136,17 @@ describe("the model is chosen per device", () => {
         expect(shared.file?.modelProvider).toBe("openai");
         expect((await start()).get().modelProvider).toBe("openai");
     });
+
+    it.each([
+        ["a phone", true, "openai", { modelProvider: "builtin", modelId: "m" }],
+        ["a computer", false, "builtin", OPENAI],
+    ] as const)("%s that started before the settings of another device arrived keeps its model", async (_name, mobile, provider, arrived) => {
+        setMobile(mobile);
+        const { shared, device } = vault(null);
+        const start = device();
+        expect((await start()).get().modelProvider).toBe(provider);
+        setDatabases(["v-similar-notes-mtimes"]);
+        shared.file = { ...arrived, showLinkButton: true };
+        expect((await start()).get()).toMatchObject({ modelProvider: provider, showLinkButton: true });
+    });
 });

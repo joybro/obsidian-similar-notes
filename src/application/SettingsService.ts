@@ -112,6 +112,8 @@ export class SettingsService {
             // Built-in models can cause crashes on mobile devices
             if (Platform.isMobileApp) this.settings.modelProvider = "openai";
             this.sharedChoice = modelChoiceOf(this.settings);
+            // The settings of another device can arrive after this start.
+            writeDeviceChoice(this.plugin.app, this.sharedChoice);
         }
     }
 
