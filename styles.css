@@ -524,6 +524,28 @@ select option:disabled {
     color: var(--text-warning);
 }
 
+/* The info icon after a setting's name (infoIcon.ts): as tall as the text, with a
+   larger area to press on a phone. */
+.similar-notes-info-icon.clickable-icon {
+    display: inline-flex;
+    position: relative;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    margin-inline-start: var(--size-4-1);
+    padding: 0;
+    vertical-align: text-bottom;
+    color: var(--text-faint);
+    --icon-size: var(--icon-s);
+    --icon-stroke: var(--icon-s-stroke-width);
+}
+
+.is-mobile .similar-notes-info-icon.clickable-icon::after {
+    content: "";
+    position: absolute;
+    inset: -14px;
+}
+
 /* Hover previews spawned from the inline suggestion popup (issue #55): the
    popup (.suggestion-container) renders at z-index 60 while hover popovers
    default to --layer-popover (30), so an untagged preview would be hidden

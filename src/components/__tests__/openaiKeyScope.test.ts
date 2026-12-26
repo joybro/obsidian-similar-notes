@@ -1,3 +1,4 @@
+import { deviceStorage } from "@/__mocks__/deviceStorage";
 import { mockApiState } from "obsidian";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OpenAIClient } from "@/adapter/openai";
@@ -29,6 +30,7 @@ type Drawn = ReturnType<Awaited<ReturnType<typeof openTab>>["draw"]>;
 /** The settings tab with the rows of one drawing kept on screen. */
 async function openTab(saved: Partial<SimilarNotesSettings> = {}) {
     const settingsService = new SettingsService({
+        app: deviceStorage(),
         loadData: async () => ({
             modelProvider: "openai",
             openaiUrl: OPENAI,

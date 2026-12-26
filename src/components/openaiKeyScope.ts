@@ -1,15 +1,5 @@
 import type { SimilarNotesSettings } from "@/application/SettingsService";
-import { DEFAULT_OPENAI_URL } from "@/domain/service/missingApiKey";
-
-/** Null when the address names no http(s) server ("localhost:1234" reads as a scheme). */
-function serverOf(url: string | undefined): URL | null {
-    try {
-        const server = new URL(url || DEFAULT_OPENAI_URL);
-        return /^https?:$/.test(server.protocol) ? server : null;
-    } catch {
-        return null;
-    }
-}
+import { isSameServer, serverOf } from "@/utils/serverOf";
 
 /**
  * Whether the saved API key must stay out of the server being set up: the
@@ -24,8 +14,7 @@ export function isSavedKeyWithheld(
     keyEdited: boolean
 ): boolean {
     if (keyEdited || !saved.openaiApiKey || url === undefined || url === saved.openaiUrl) return false;
-    const origin = serverOf(url)?.origin;
-    return origin === undefined || origin !== serverOf(saved.openaiUrl)?.origin;
+    return !isSameServer(url, saved.openaiUrl);
 }
 
 /**

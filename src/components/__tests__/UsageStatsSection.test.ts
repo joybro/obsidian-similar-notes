@@ -1,3 +1,4 @@
+import { deviceStorage } from "@/__mocks__/deviceStorage";
 import { describe, expect, it } from "vitest";
 import { Setting } from "obsidian";
 import { SettingsService, type UsageStats } from "@/application/SettingsService";
@@ -15,6 +16,7 @@ function stats(tokens: number): UsageStats {
 
 async function makeService(): Promise<SettingsService> {
     const service = new SettingsService({
+        app: deviceStorage(),
         loadData: async () => ({ usageStats: stats(100), openaiPricePerMillionTokens: 1 }),
         saveData: async () => undefined,
     } as never);

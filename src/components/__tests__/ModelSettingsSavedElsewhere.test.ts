@@ -1,3 +1,4 @@
+import { deviceStorage } from "@/__mocks__/deviceStorage";
 import { describe, expect, it, vi } from "vitest";
 import { SettingsService, type SimilarNotesSettings } from "@/application/SettingsService";
 import { ModelSettingsSection } from "../ModelSettingsSection";
@@ -16,6 +17,7 @@ type Row = { id?: string; name?: string; render: (setting: unknown) => void };
 async function openSettingsTab(initial: Partial<SimilarNotesSettings>) {
     let saved: Partial<SimilarNotesSettings> = { ...initial };
     const settingsService = new SettingsService({
+        app: deviceStorage(),
         loadData: async () => saved,
         saveData: async (value: SimilarNotesSettings) => {
             saved = JSON.parse(JSON.stringify(value)) as SimilarNotesSettings;

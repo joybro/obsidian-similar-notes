@@ -1,3 +1,4 @@
+import { deviceStorage } from "@/__mocks__/deviceStorage";
 import "fake-indexeddb/auto";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { TFile } from "obsidian";
@@ -99,6 +100,7 @@ async function makeWorld(opts: {
     // What data.json holds, and the service that reads and writes it.
     let saved = JSON.stringify(values);
     const settings = new SettingsService({
+        app: deviceStorage(),
         loadData: async () => JSON.parse(saved) as unknown,
         saveData: async (data: unknown) => { saved = JSON.stringify(data); },
     } as never);

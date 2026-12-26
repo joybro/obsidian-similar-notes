@@ -1,5 +1,9 @@
 import { Platform, type Plugin } from "obsidian";
 import { type Observable, Subject } from "rxjs";
+import {
+    changesModelChoice, hasIndexHere, type ModelChoice, modelChoiceOf,
+    readDeviceChoice, withModelChoice, withSyncedKey, writeDeviceChoice,
+} from "./deviceModel";
 import { exclusionRulesOf, type ExclusionRules } from "@/utils/noteExclusion";
 
 export interface CachedModelInfo {
@@ -88,6 +92,8 @@ const RULE_KEYS = ["excludeFolderPatterns", "excludeFrontmatterRules", "excludeR
 
 export class SettingsService {
     private settings: SimilarNotesSettings;
+    /** The model last applied on any device: what the file holds, and what a new device starts with. */
+    private sharedChoice: ModelChoice = {};
     private newSettingsObservable$ = new Subject<
         Partial<SimilarNotesSettings>
     >();
@@ -98,15 +104,35 @@ export class SettingsService {
         const data = (await this.plugin.loadData()) as Partial<SimilarNotesSettings> | null;
         this.settings = { ...DEFAULT_SETTINGS, ...data };
 
-        // For new mobile installations, default to OpenAI provider
-        // Built-in models can cause crashes on mobile devices
-        if (!data && Platform.isMobileApp) {
-            this.settings.modelProvider = "openai";
+        if (data) {
+            this.sharedChoice = modelChoiceOf(data);
+            await this.useDeviceChoice(data);
+        } else {
+            // For new mobile installations, default to OpenAI provider
+            // Built-in models can cause crashes on mobile devices
+            if (Platform.isMobileApp) this.settings.modelProvider = "openai";
+            this.sharedChoice = modelChoiceOf(this.settings);
         }
     }
 
+    /** The file can come from another device: the model is this device's own (model-per-device spec). */
+    private async useDeviceChoice(file: Partial<SimilarNotesSettings>): Promise<void> {
+        const { app } = this.plugin;
+        const device = readDeviceChoice(app);
+        if (device) {
+            const choice = withSyncedKey(device, file);
+            // The defaults again, in case an entry is missing from the stored choice.
+            this.settings = { ...DEFAULT_SETTINGS, ...withModelChoice(this.settings, choice) };
+        } else if (Platform.isMobileApp && this.settings.modelProvider === "builtin" && !(await hasIndexHere(app))) {
+            // A phone's first start with settings from a computer: like a new installation.
+            this.settings.modelProvider = "openai";
+        }
+        // Later changes on other devices leave the model in use here alone.
+        writeDeviceChoice(app, modelChoiceOf(this.settings));
+    }
+
     async save(): Promise<void> {
-        const saved = { ...this.settings };
+        const saved = withModelChoice(this.settings, this.sharedChoice);
         delete saved.rulesBeforeTyping;
         await this.plugin.saveData(saved);
     }
@@ -126,6 +152,13 @@ export class SettingsService {
         const rulesBeforeTyping = this.settings.rulesBeforeTyping
             ?? (typesRule ? exclusionRulesOf(this.settings) : undefined);
         this.settings = { ...this.settings, ...newSettings, rulesBeforeTyping };
+        if (changesModelChoice(newSettings)) {
+            writeDeviceChoice(this.plugin.app, modelChoiceOf(this.settings));
+            // Apply names the provider. The rest is about this device only, such
+            // as the GPU being turned off after it failed here.
+            // What it does not name stays: a server address goes with its key.
+            if (newSettings.modelProvider !== undefined) this.sharedChoice = modelChoiceOf({ ...this.sharedChoice, ...newSettings });
+        }
         await this.save();
 
         this.newSettingsObservable$.next(newSettings);

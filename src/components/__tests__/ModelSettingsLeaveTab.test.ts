@@ -1,3 +1,4 @@
+import { deviceStorage } from "@/__mocks__/deviceStorage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockApiState } from "obsidian";
 import { SettingsService, type SimilarNotesSettings } from "@/application/SettingsService";
@@ -24,6 +25,7 @@ const saved = {
 
 async function makeTab(overrides: Partial<SimilarNotesSettings> = {}) {
     const settingsService = new SettingsService({
+        app: deviceStorage(),
         loadData: async () => ({ ...saved, ...overrides }),
         saveData: async () => undefined,
     } as never);

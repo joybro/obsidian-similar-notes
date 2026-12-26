@@ -178,7 +178,9 @@ This plugin stores its index locally in IndexedDB, which is device-specific stor
 
 This is by design - IndexedDB provides fast, reliable local storage that doesn't interfere with vault syncing.
 
-**Settings are different**: the plugin's settings, including any OpenAI or Gemini API key, are saved in plain text in `.obsidian/plugins/similar-notes/data.json` inside your vault. A vault sync tool can copy that file to your other devices (and to wherever your vault is backed up).
+**The embedding model is chosen on each device**: the provider, the model, the server address and the GPU setting are kept in Obsidian's storage on the device. Applying a model on your computer does not change the one on your phone, and it does not make the phone index your notes again. If you also sync the plugin's settings, a new device starts with the model you applied last on any device; if that is a built-in model, a phone starts with OpenAI instead, because built-in models can crash it. To use another model everywhere, apply it on each device.
+
+**The other settings are different**: they, including any OpenAI or Gemini API key, are saved in plain text in `.obsidian/plugins/similar-notes/data.json` inside your vault. A vault sync tool can copy that file to your other devices (and to wherever your vault is backed up). A copy of the OpenAI-compatible API key is also kept on the device with the server address it belongs to, and a key synced from another device is used only for the server it was saved for.
 
 ## License
 

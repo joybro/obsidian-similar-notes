@@ -10,7 +10,7 @@ import {
 } from "./BuiltinModelSettingsSection";
 import { getGeminiSettingBuilders } from "./GeminiSettingsSection";
 import { applyModelChanges } from "./modelChangesApplier";
-import { buildCurrentModelDescription } from "./modelDescriptionBuilder";
+import { buildCurrentModelDescription, nameCurrentModel } from "./modelDescriptionBuilder";
 import { getOllamaSettingBuilders } from "./OllamaSettingsSection";
 import { isSavedKeyWithheld, withheldKeyDescription } from "./openaiKeyScope";
 import { getOpenAISettingBuilders } from "./OpenAISettingsSection";
@@ -170,7 +170,7 @@ export class ModelSettingsSection {
             {
                 name: "Current model",
                 render: (setting) => {
-                    setting.setName("Current model").setDesc(this.currentModelDescription());
+                    nameCurrentModel(setting).setDesc(this.currentModelDescription());
                     this.currentModelDescEl = setting.descEl;
                 },
             },

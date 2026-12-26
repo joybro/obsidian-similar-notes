@@ -9,7 +9,7 @@ vi.mock("obsidian", async (importOriginal) => {
         app: unknown;
         manifest: unknown;
         constructor(app?: unknown, manifest?: unknown) {
-            this.app = app;
+            this.app = Object.assign(app ?? {}, { loadLocalStorage: () => null, saveLocalStorage: () => undefined });
             this.manifest = manifest;
         }
     }

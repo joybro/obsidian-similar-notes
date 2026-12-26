@@ -2,7 +2,7 @@
 
 Date: 2026-06-29
 
-Status: Accepted
+Status: Accepted (the synced-config auto-load case is closed by `docs/model-per-device-spec.md`: a phone no longer takes a built-in model from a synced file)
 
 ## Context
 

@@ -1,3 +1,4 @@
+import { deviceStorage } from "@/__mocks__/deviceStorage";
 import { describe, it, expect, vi } from "vitest";
 
 vi.mock("obsidian", () => ({
@@ -9,7 +10,7 @@ import { shouldExcludeFile } from "@/utils/folderExclusion";
 
 describe("SettingsService while a rule is typed", () => {
     const start = async (data: object) => {
-        const plugin = { loadData: vi.fn().mockResolvedValue(data), saveData: vi.fn().mockResolvedValue(undefined) };
+        const plugin = { app: deviceStorage(), loadData: vi.fn().mockResolvedValue(data), saveData: vi.fn().mockResolvedValue(undefined) };
         const svc = new SettingsService(plugin as never);
         await svc.load();
         const changes: object[] = [];
@@ -49,6 +50,7 @@ describe("SettingsService while a rule is typed", () => {
 describe("SettingsService defaults (spec item 4)", () => {
     it.each([undefined, { noteDisplayMode: "title" }])("defaults the link button off and persists changes for %o", async (data) => {
         const plugin = {
+            app: deviceStorage(),
             loadData: vi.fn().mockResolvedValue(data),
             saveData: vi.fn().mockResolvedValue(undefined),
         };
@@ -60,6 +62,7 @@ describe("SettingsService defaults (spec item 4)", () => {
     });
     it("defaults semanticLinkTrigger to ';;' when there is no saved data", async () => {
         const plugin = {
+            app: deviceStorage(),
             loadData: vi.fn().mockResolvedValue(undefined),
             saveData: vi.fn().mockResolvedValue(undefined),
         };
@@ -73,6 +76,7 @@ describe("SettingsService defaults (spec item 4)", () => {
     // exclude the default Excalidraw/ folder out of the box (#46).
     it("excludes the Excalidraw/ folder by default", async () => {
         const plugin = {
+            app: deviceStorage(),
             loadData: vi.fn().mockResolvedValue(undefined),
             saveData: vi.fn().mockResolvedValue(undefined),
         };

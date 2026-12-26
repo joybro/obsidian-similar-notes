@@ -1,4 +1,13 @@
+import type { Setting } from "obsidian";
 import type { CachedModelInfo, SimilarNotesSettings } from "@/application/SettingsService";
+import { addInfoIcon } from "./infoIcon";
+
+/** Names the "Current model" row, with why the choice stays on this device (model-per-device spec). */
+export function nameCurrentModel(setting: Setting): Setting {
+    setting.setName("Current model");
+    addInfoIcon(setting.nameEl, "Not synced: each device keeps its own model, so your phone can use a lighter one.");
+    return setting;
+}
 
 /**
  * Builds a human-readable description of the current model configuration

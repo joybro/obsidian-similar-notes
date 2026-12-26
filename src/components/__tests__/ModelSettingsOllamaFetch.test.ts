@@ -1,3 +1,4 @@
+import { deviceStorage } from "@/__mocks__/deviceStorage";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OllamaClient } from "@/adapter/ollama";
 import { SettingsService, type SimilarNotesSettings } from "@/application/SettingsService";
@@ -16,6 +17,7 @@ type Row = { id?: string; render: (setting: unknown) => void };
 // the first Ollama row the way it does and count the model list requests.
 async function drawOllamaRows(initial: Partial<SimilarNotesSettings>): Promise<number> {
     const settingsService = new SettingsService({
+        app: deviceStorage(),
         loadData: async () => initial,
         saveData: async () => {},
     } as never);

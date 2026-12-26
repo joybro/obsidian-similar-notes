@@ -411,6 +411,10 @@ export function setTooltip(el: HTMLElement, tooltip: string): void {
     el.setAttribute("aria-label", tooltip);
 }
 
+export function displayTooltip(_el: HTMLElement, _content: string): void {
+    return;
+}
+
 // Frontmatter as the app reads it. The shape of getFrontMatterInfo and the
 // values parseYaml gives are held to answers recorded from the app
 // (src/components/__tests__/fixtures/frontmatterHostTable.json).
