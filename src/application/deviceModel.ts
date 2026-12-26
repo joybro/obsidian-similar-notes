@@ -19,6 +19,8 @@ export type ModelChoice = Partial<Pick<SimilarNotesSettings, (typeof DEVICE_KEYS
 
 const STORAGE_KEY = "similar-notes-model";
 
+export const isModelChoiceKey = (key: string): boolean => DEVICE_KEYS.some((deviceKey) => deviceKey === key);
+
 /** The model choice in `settings`. A key that is not set is left out. */
 export function modelChoiceOf(settings: Partial<SimilarNotesSettings>): ModelChoice {
     return Object.fromEntries(
@@ -29,13 +31,13 @@ export function modelChoiceOf(settings: Partial<SimilarNotesSettings>): ModelCho
 /** `settings` with its whole model choice replaced: what `choice` leaves out is not set. */
 export function withModelChoice<T extends Partial<SimilarNotesSettings>>(settings: T, choice: ModelChoice): T {
     const rest = Object.fromEntries(
-        Object.entries(settings).filter(([key]) => !DEVICE_KEYS.some((deviceKey) => deviceKey === key))
+        Object.entries(settings).filter(([key]) => !isModelChoiceKey(key))
     );
     return { ...rest, ...choice } as T;
 }
 
 export const changesModelChoice = (changes: Partial<SimilarNotesSettings>): boolean =>
-    DEVICE_KEYS.some((key) => key in changes);
+    Object.keys(changes).some(isModelChoiceKey);
 
 /** This device's choice for this vault, or null before it has one. */
 export function readDeviceChoice(app: App): ModelChoice | null {

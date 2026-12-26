@@ -15,10 +15,11 @@ function stats(tokens: number): UsageStats {
 }
 
 async function makeService(): Promise<SettingsService> {
+    let file: object = { usageStats: stats(100), openaiPricePerMillionTokens: 1 };
     const service = new SettingsService({
         app: deviceStorage(),
-        loadData: async () => ({ usageStats: stats(100), openaiPricePerMillionTokens: 1 }),
-        saveData: async () => undefined,
+        loadData: async () => file,
+        saveData: async (settings: object) => { file = structuredClone(settings); },
     } as never);
     await service.load();
     return service;

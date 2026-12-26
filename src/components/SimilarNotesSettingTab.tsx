@@ -164,6 +164,15 @@ export class SimilarNotesSettingTab extends PluginSettingTab {
     }
 
     /**
+     * Obsidian also calls this when data.json changed outside the app. Not while
+     * a rule is typed: the field would be built anew, which ends the typing
+     * (settings-file spec item 5). hide() makes up for it.
+     */
+    update(): void {
+        if (requireApiVersion("1.13.0") && !this.settingsService.isTypingHere()) super.update();
+    }
+
+    /**
      * Leaving the tab (closing settings, opening another tab) drops unapplied
      * model edits, so reopening shows the settings in use (model-apply spec).
      * Obsidian's update() re-render does not call hide(), so a provider switch

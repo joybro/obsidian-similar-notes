@@ -105,6 +105,9 @@ export default class MainPlugin extends Plugin {
         this.app.workspace.onLayoutReady(() => this.initializeServices(needsReindex));
     }
 
+    // Obsidian calls this when a sync tool changed data.json (settings-file spec)
+    onExternalSettingsChange = () => this.settingsService?.readChangesFromElsewhere();
+
     private async getPluginDataDir(): Promise<string> {
         const pluginDataDir = `${this.app.vault.configDir}/plugins/${this.manifest.id}`;
 

@@ -117,6 +117,8 @@ export const buildPluginServices = async (
         logRejection(noteChangeQueue.retryUnreachable(), "retry unreachable notes");
     });
 
+    settingsService.getRulesChangedElsewhere$().subscribe(() => noteChangeQueue.releaseHeld());
+
     const noteIndexingService = new NoteIndexingService(
         noteRepository,
         noteChunkRepository,

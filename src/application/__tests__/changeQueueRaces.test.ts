@@ -105,10 +105,17 @@ async function makeWorld(opts: {
         saveData: async (data: unknown) => { saved = JSON.stringify(data); },
     } as never);
     await settings.load();
+    // Another device changes data.json, and Obsidian tells of it.
+    const elsewhere = async (changed: Partial<typeof values>) => {
+        await settings.save();
+        saved = JSON.stringify({ ...JSON.parse(saved), ...changed });
+        await settings.readChangesFromElsewhere();
+    };
     const setRules = (changed: Partial<typeof values>) => { void settings.update(changed); };
     const frontmatter = new Map<string, Record<string, unknown>>();
     const cache = { getFileCache: (file: TFile) => ({ frontmatter: frontmatter.get(file.path) }) };
     const queue = new NoteChangeQueue(vault as never, cache as never, store as never, settings, errorStore as never);
+    settings.getRulesChangedElsewhere$().subscribe(() => queue.releaseHeld());
     const repo = new ChunkRepository();
     repo.rows = [new NoteChunk("A.md", "A", body, 0, 1, [1, 2, 3]), NoteChunk.titleChunk("A.md", "A", 1, [4])];
     const embedding = {
@@ -142,7 +149,7 @@ async function makeWorld(opts: {
         await queue.initialize();
         await drainParallel();
     };
-    return { file, files, events, metadata, repo, queue, process, drainParallel, errors, body, setRules, frontmatter, embedding, settings, quit };
+    return { file, files, events, metadata, repo, queue, process, drainParallel, errors, body, setRules, frontmatter, embedding, settings, quit, elsewhere };
 }
 
 afterEach(() => { vi.useRealTimers(); });
@@ -1098,5 +1105,28 @@ describe("a finished rule that is being changed", () => {
         await w.queue.applyExclusionPatterns();
         await w.drainParallel();
         expect(w.leaked()).toBe(true);
+    });
+
+    const rowText = (w: Awaited<ReturnType<typeof world>>) =>
+        w.repo.rows.filter((row) => row.path === "Private/x.md").map((row) => row.content).join("|");
+
+    test("a rule added on another device: an edit sends nothing it keeps, and once it is taken back there the note is read again", async () => {
+        const w = await world({ excludeFolderPatterns: ["Private/"] });
+        expect(w.leaked()).toBe(false);
+        await w.elsewhere({ excludeFolderPatterns: [] });
+        await w.elsewhere({ excludeFolderPatterns: ["Private/"] });
+        await w.edit();
+        expect(w.leaked()).toBe(false);
+    });
+
+    test("a note edited under a rule from another device is indexed when that rule goes away", async () => {
+        const w = await world({});
+        w.files.get("Private/x.md")!.content = "new words 5678";
+        await w.elsewhere({ excludeFolderPatterns: ["Private/"] });
+        await w.edit();
+        expect(rowText(w)).not.toContain("5678");
+        await w.elsewhere({ excludeFolderPatterns: [] });
+        await w.drainParallel();
+        expect(rowText(w)).toContain("5678");
     });
 });

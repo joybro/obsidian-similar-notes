@@ -18,6 +18,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+-   **An exclusion rule added on another device is no longer ignored and lost**: when a sync tool brought changed settings to a device where Obsidian was open, the plugin went on with the old ones, and its next save wrote them back over the new ones. With a cloud API that happened after every request, so a note you had just excluded on one device could still be sent by the other, and the rule was gone from the settings file. Changed settings now apply as soon as the file arrives, and a save keeps them. A changed API key is used from the next start.
 -   **Without a connection, a phone no longer points to the model settings**: when OpenAI, Gemini or your own server could not be reached from a phone, the notice and the panel said "Check the model in Settings." They now name the connection or the server, and notes that failed for this are tried again once the server answers. On iOS this works with the phone set to English.
 
 -   **"Show in sidebar" and the ribbon icon** open the panel on the first press, also when the right sidebar is closed. The first press used to do nothing you could see.

@@ -174,10 +174,12 @@ export class NoteChangeQueue {
      */
     settleTypedRules(): void {
         // Off (cleanup): the next startup sync finds the held notes.
-        if (this.settingsService.settleRules() && this.eventRefs.length > 0) this.releaseHeld();
+        if (this.settingsService.settleRules()) this.releaseHeld();
     }
 
-    private releaseHeld(): void {
+    /** Queues the held notes that the rules now let in: typing is over, or another device changed the rules. */
+    releaseHeld(): void {
+        if (this.eventRefs.length === 0) return;
         const release = new Set<TFile>();
         for (const path of [...this.heldWhileExcluded]) {
             const file = this.vault.getAbstractFileByPath(path);

@@ -5,10 +5,11 @@ import { SettingsService } from "@/application/SettingsService";
 import { buildExcludePathsSetting } from "../fileExclusionSettings";
 
 async function openField(patterns: string[]) {
+    let file: unknown = { excludeFolderPatterns: patterns };
     const service = new SettingsService({
         app: deviceStorage(),
-        loadData: async () => ({ excludeFolderPatterns: patterns }),
-        saveData: async () => undefined,
+        loadData: async () => file,
+        saveData: async (data: unknown) => { file = structuredClone(data); },
     } as never);
     await service.load();
     const page = document.body.appendChild(document.createElement("div"));

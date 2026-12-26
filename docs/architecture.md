@@ -86,7 +86,7 @@ src/
 
 11. **Obsidian host integration**: Ollama calls use Obsidian's `requestUrl` (no CORS setup for LAN servers), the sidebar view is not detached on unload so Obsidian restores it in place, and the editor drop handler steps aside when another handler already took the drop. See `docs/obsidian-host-integration-spec.md`.
 
-12. **Settings Storage**: Plugin settings are stored in Obsidian's data.json. UI for settings uses React components.
+12. **Settings Storage**: Plugin settings are stored in Obsidian's data.json, which another device can change through a sync tool ([settings-file-spec](settings-file-spec.md)). UI for settings uses React components.
 
    - Conditions for applying model settings and the confirmation dialog: `docs/model-apply-confirmation-spec.md`.
    - The model choice per device, and what of it `data.json` keeps: `docs/model-per-device-spec.md`.

@@ -1,10 +1,12 @@
 import { Platform, type Plugin } from "obsidian";
 import { type Observable, Subject } from "rxjs";
+import log from "loglevel";
 import {
-    changesModelChoice, hasIndexHere, type ModelChoice, modelChoiceOf,
+    changesModelChoice, hasIndexHere, isModelChoiceKey, type ModelChoice, modelChoiceOf,
     readDeviceChoice, withModelChoice, withSyncedKey, writeDeviceChoice,
 } from "./deviceModel";
 import { followRename } from "@/utils/folderExclusion";
+import { logRejection } from "@/utils/logRejection";
 import { exclusionRulesOf, type ExclusionRules } from "@/utils/noteExclusion";
 
 export interface CachedModelInfo {
@@ -94,19 +96,44 @@ const DEFAULT_SETTINGS: SimilarNotesSettings = {
 
 const RULE_KEYS = ["excludeFolderPatterns", "excludeFrontmatterRules", "excludeRegexPatterns"] as const;
 
+const isRuleKey = (key: string): boolean => RULE_KEYS.some((ruleKey) => ruleKey === key);
+
+type SettingsFile = Record<string, unknown>;
+
+/** What the settings are once written and read again. */
+const asFile = (settings: object): SettingsFile => JSON.parse(JSON.stringify(settings)) as SettingsFile;
+
+const isSame = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The settings in use and their file, data.json, which another device can
+ * change through a sync tool while the app is open (docs/settings-file-spec.md).
+ */
 export class SettingsService {
     private settings: SimilarNotesSettings;
     /** The model last applied on any device: what the file holds, and what a new device starts with. */
     private sharedChoice: ModelChoice = {};
+    /** The file as last read or written here: what differs from it was changed elsewhere. */
+    private lastFile: SettingsFile = {};
+    /** Keys changed here and not written yet. */
+    private readonly unwritten = new Set<string>();
+    /** The last read or write of the file, which run one at a time. */
+    private fileWork: Promise<void> = Promise.resolve();
     private newSettingsObservable$ = new Subject<
         Partial<SimilarNotesSettings>
     >();
+    private rulesChangedElsewhere$ = new Subject<void>();
 
     constructor(private plugin: Plugin) {}
 
     async load(): Promise<void> {
+        await this.queueFileWork(() => this.readAtStart());
+    }
+
+    private async readAtStart(): Promise<void> {
         const data = (await this.plugin.loadData()) as Partial<SimilarNotesSettings> | null;
         this.settings = { ...DEFAULT_SETTINGS, ...data };
+        this.lastFile = asFile(data ?? {});
 
         if (data) {
             this.sharedChoice = modelChoiceOf(data);
@@ -138,9 +165,67 @@ export class SettingsService {
     }
 
     async save(): Promise<void> {
-        const saved = withModelChoice(this.settings, this.sharedChoice);
-        delete saved.rulesBeforeTyping;
-        await this.plugin.saveData(saved);
+        await this.queueFileWork(async () => {
+            // Obsidian tells of a change a moment after it, or not at all when
+            // the sync tool kept an older file time.
+            await this.takeOver();
+            this.unwritten.clear();
+            const file = withModelChoice(this.settings, this.sharedChoice);
+            delete file.rulesBeforeTyping;
+            const asWritten = asFile(file);
+            await this.plugin.saveData(file);
+            this.lastFile = asWritten;
+            // Reading it lets Obsidian note the time the file has now. On Android
+            // that is later than the time of the save, and Obsidian would take
+            // this save for a change from elsewhere.
+            await this.takeOver();
+        });
+    }
+
+    /** The settings file was changed outside this app. */
+    async readChangesFromElsewhere(): Promise<void> {
+        await this.queueFileWork(() => this.takeOver());
+    }
+
+    private queueFileWork(work: () => Promise<void>): Promise<void> {
+        const done = this.fileWork.then(work);
+        this.fileWork = done.catch(() => undefined);
+        return done;
+    }
+
+    /**
+     * Puts in use what changed in the file since it was last read or written
+     * here. What was changed here meanwhile stays, and so do the rules while
+     * one is typed here. The model of another device is only kept in the file:
+     * this device has its own (model-per-device spec).
+     */
+    private async takeOver(): Promise<void> {
+        let file: SettingsFile | null = null;
+        try {
+            file = (await this.plugin.loadData()) as SettingsFile | null;
+        } catch (error) {
+            // A sync tool can be in the middle of writing it.
+            log.error("Could not read the settings file", error);
+        }
+        if (!file) return;
+        const before = this.lastFile;
+        this.lastFile = asFile(file);
+        const changed = [...new Set([...Object.keys(before), ...Object.keys(file)])].filter((key) =>
+            !isSame(before[key], file[key])
+            && !this.unwritten.has(key)
+            && !(this.isTypingHere() && isRuleKey(key)));
+
+        const taken: SettingsFile = {};
+        for (const key of changed) {
+            if (isModelChoiceKey(key)) this.sharedChoice = modelChoiceOf({ ...this.sharedChoice, [key]: file[key] });
+            else taken[key] = file[key] ?? (DEFAULT_SETTINGS as unknown as SettingsFile)[key];
+        }
+        if (Object.keys(taken).length === 0) return;
+        this.settings = { ...this.settings, ...taken };
+        if (!changed.some(isRuleKey)) return this.newSettingsObservable$.next(taken);
+        const { excludeFolderPatterns, excludeFrontmatterRules } = this.settings;
+        this.newSettingsObservable$.next({ ...taken, excludeFolderPatterns, excludeFrontmatterRules });
+        this.rulesChangedElsewhere$.next();
     }
 
     get(): SimilarNotesSettings {
@@ -151,6 +236,16 @@ export class SettingsService {
         return this.newSettingsObservable$.asObservable();
     }
 
+    /** Whether a rule is being typed on this device. */
+    isTypingHere(): boolean {
+        return this.settings.rulesBeforeTyping !== undefined;
+    }
+
+    /** Emits when an exclusion rule was changed on another device. */
+    getRulesChangedElsewhere$(): Observable<void> {
+        return this.rulesChangedElsewhere$.asObservable();
+    }
+
     async update(newSettings: Partial<SimilarNotesSettings>): Promise<void> {
         // The settings tab saves a rule at every key: keep what it was before
         // the first one until settleRules (utils/noteExclusion rulesInUse).
@@ -158,12 +253,17 @@ export class SettingsService {
         const rulesBeforeTyping = this.settings.rulesBeforeTyping
             ?? (typesRule ? exclusionRulesOf(this.settings) : undefined);
         this.settings = { ...this.settings, ...newSettings, rulesBeforeTyping };
+        const applied = newSettings.modelProvider !== undefined;
         if (changesModelChoice(newSettings)) {
             writeDeviceChoice(this.plugin.app, modelChoiceOf(this.settings));
             // Apply names the provider. The rest is about this device only, such
             // as the GPU being turned off after it failed here.
             // What it does not name stays: a server address goes with its key.
-            if (newSettings.modelProvider !== undefined) this.sharedChoice = modelChoiceOf({ ...this.sharedChoice, ...newSettings });
+            if (applied) this.sharedChoice = modelChoiceOf({ ...this.sharedChoice, ...newSettings });
+        }
+        for (const key of Object.keys(newSettings)) {
+            // A model setting that does not go to the file is not waiting to be written.
+            if (applied || !isModelChoiceKey(key)) this.unwritten.add(key);
         }
         await this.save();
 
@@ -187,6 +287,8 @@ export class SettingsService {
             excludeFolderPatterns: followed,
             rulesBeforeTyping: before && followedBefore && { ...before, excludeFolderPatterns: followedBefore },
         };
+        // Not to be undone by a file that another device wrote meanwhile.
+        this.unwritten.add("excludeFolderPatterns");
         await this.save();
         this.newSettingsObservable$.next({ excludeFolderPatterns: followed });
         return followed.filter((pattern) => !patterns.includes(pattern));
@@ -200,6 +302,9 @@ export class SettingsService {
     settleRules(): boolean {
         if (!this.settings.rulesBeforeTyping) return false;
         this.settings = { ...this.settings, rulesBeforeTyping: undefined };
+        // Over rules that came in while this one was typed.
+        RULE_KEYS.forEach((key) => this.unwritten.add(key));
+        logRejection(this.save(), "save the finished rules");
         const { excludeFolderPatterns, excludeFrontmatterRules } = this.settings;
         this.newSettingsObservable$.next({ excludeFolderPatterns, excludeFrontmatterRules });
         return true;

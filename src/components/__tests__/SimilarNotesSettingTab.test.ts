@@ -38,7 +38,9 @@ function makeSettings(provider: Provider): SimilarNotesSettings {
 
 function makeTab(provider: Provider) {
     const settings = makeSettings(provider);
+    const typing = { here: false };
     const settingsService = {
+        isTypingHere: () => typing.here,
         get: () => settings,
         update: vi.fn(async () => undefined),
         getNewSettingsObservable: () => ({ subscribe: () => ({ unsubscribe: () => undefined }) }),
@@ -64,7 +66,7 @@ function makeTab(provider: Provider) {
     } as unknown as EmbeddingService;
     tab.setModelService(modelService);
     document.body.appendChild(tab.containerEl);
-    return Object.assign(tab, { settleTypedRules: plugin.settleTypedRules });
+    return Object.assign(tab, { settleTypedRules: plugin.settleTypedRules, typing });
 }
 
 /** Reads "heading -> setting names" from the rendered tab, in DOM order. */
@@ -349,6 +351,21 @@ describe("typing an exclusion rule ends", () => {
         expect(tab.settleTypedRules).not.toHaveBeenCalled();
         input.blur();
         expect(tab.settleTypedRules).toHaveBeenCalledTimes(1);
+    });
+
+    it("not by Obsidian building the open tab anew when data.json changed", () => {
+        const tab = makeTab("builtin");
+        const calls = () => (tab as unknown as { updateCalls: number }).updateCalls;
+        tab.update();
+        expect(calls()).toBe(0); // no such call in Obsidian below 1.13
+        mockApiState.version = "1.13.0";
+        tab.typing.here = true;
+        tab.update();
+        expect(calls()).toBe(0);
+        tab.typing.here = false;
+        tab.update();
+        expect(calls()).toBe(1);
+        mockApiState.version = "1.12.0";
     });
 
     it("when the tab is left", () => {

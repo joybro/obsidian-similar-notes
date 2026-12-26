@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { TFile } from "obsidian";
-import { NEVER } from "rxjs";
+import { NEVER, Subject } from "rxjs";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const { request, rows } = vi.hoisted(() => ({
@@ -71,6 +71,7 @@ async function start(names: string[]) {
         get: () => settings,
         update: async () => {},
         getNewSettingsObservable: () => NEVER,
+        getRulesChangedElsewhere$: () => rulesChangedElsewhere$,
     };
     const settingTab = { setMTimeStore: () => {}, setErroredStore: () => {}, setModelService: () => {} };
     request.mockImplementation(ANSWER);
@@ -78,6 +79,7 @@ async function start(names: string[]) {
     await services.modelService.switchProvider(settings as never);
     await services.noteChunkingService.init();
 }
+const rulesChangedElsewhere$ = new Subject<void>();
 const errored = () => services.erroredNoteStore.getAllPaths().sort();
 const indexed = () => [...rows.keys()].sort();
 
@@ -158,4 +160,11 @@ describe("notes that failed because the model server was not reached", () => {
         await services.noteChangeQueue.retryErrored();
         await vi.waitFor(() => expect(indexed()).toEqual(["a.md", "b.md"]), { timeout: 2000 });
     });
+});
+
+test("the queue hears that another device changed the rules", async () => {
+    await start([]);
+    const heard = vi.spyOn(services.noteChangeQueue, "releaseHeld");
+    rulesChangedElsewhere$.next();
+    expect(heard).toHaveBeenCalledTimes(1);
 });
