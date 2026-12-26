@@ -10,6 +10,7 @@
         "version": "node version-bump.mjs && git add manifest.json versions.json",
         "test": "node esbuild.config.mjs workers-only && vitest run",
         "test:watch": "vitest",
+        "licenses": "node scripts/third-party-licenses.mjs",
         "lint": "eslint .",
         "lint:fix": "eslint . --fix"
     },

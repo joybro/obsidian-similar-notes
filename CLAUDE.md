@@ -28,6 +28,12 @@ Similar Notes is an Obsidian plugin that provides semantic note recommendations 
   plugin page's scan. Run it from the repo root: the plugin also checks
   `package.json` and `manifest.json` (e.g. banned dependencies, `minAppVersion`).
 
+### Bundled licenses
+
+- `npm run licenses` - Rewrite `THIRD_PARTY_LICENSES.md` from what `main.js` really
+  bundles (plugin and worker code). Run it after adding, removing or updating a
+  dependency; a test fails when the file is out of date.
+
 ### Development Workflow
 
 1. Run `npm run dev` to start the development build

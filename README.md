@@ -183,3 +183,5 @@ This is by design - IndexedDB provides fast, reliable local storage that doesn't
 ## License
 
 [MIT](LICENSE)
+
+The plugin includes code from other open source projects. Their copyright notices and licenses are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
