@@ -169,6 +169,13 @@ value. A lower panel keeps the rule of hiding the results area until it receives
 its own note's model. No new link button is created when there are no results,
 and when results arrive they are shown with the current setting.
 
+A Link button writes nothing during the first second after its list
+replaced the list of another note, and the notice "The current note has changed"
+shows. The press itself can replace the list: when the note in use is in its own
+window, pressing the main window's sidebar brings that window forward, the
+sidebar follows the note there (as Obsidian's Backlinks does), and the press
+would land on another row and write into another note.
+
 ## Caching
 
 `SimilarNoteCoordinator` does not cache a search failure or a failed embedding (reopening retries,

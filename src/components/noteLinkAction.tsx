@@ -1,8 +1,14 @@
 import type { App, MarkdownView, TFile, Workspace } from "obsidian";
 import { Notice } from "obsidian";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { logRejection } from "@/utils/logRejection";
 import { getTargetMarkdownView } from "@/utils/viewUtils";
+
+/**
+ * How long a list must have been on screen before its Link buttons write.
+ * Shorter than anyone needs to read a row, longer than one press.
+ */
+const LIST_SETTLE_MS = 1000;
 
 /**
  * Append a link to `target` at the end of `source`.
@@ -51,8 +57,9 @@ interface UseAddNoteLinkOptions {
 
 /**
  * Click handler for a result's Link button. Refuses to write when the results
- * are stale (the view moved to another note) and ignores repeated clicks while
- * the same link is still being written.
+ * are stale (the view moved to another note) or have only just replaced the
+ * rows of another note, and ignores repeated clicks while the same link is
+ * still being written.
  */
 export function useAddNoteLink({
     leaf,
@@ -62,10 +69,24 @@ export function useAddNoteLink({
     markLinked,
 }: UseAddNoteLinkOptions): (target: TFile) => void {
     const pendingLinksRef = useRef(new Set<string>());
+    const shownSourceRef = useRef<TFile | null>(null);
+    const listReplacedAtRef = useRef(-Infinity);
+
+    // A press can change the list under the pointer: on the sidebar, while the
+    // note in use is in its own window, it brings the main window forward, the
+    // sidebar goes back to the note there, and the same press lands on whatever
+    // row took the place of the one aimed at.
+    useEffect(() => {
+        if (shownSourceRef.current && sourceFile !== shownSourceRef.current) {
+            listReplacedAtRef.current = performance.now();
+        }
+        shownSourceRef.current = sourceFile;
+    }, [sourceFile]);
 
     const addLink = async (target: TFile) => {
         const source = sourceFile;
-        if (!source || leaf.file !== source) {
+        const justReplaced = performance.now() - listReplacedAtRef.current < LIST_SETTLE_MS;
+        if (!source || leaf.file !== source || justReplaced) {
             new Notice("The current note has changed. Wait for similar notes to refresh.");
             return;
         }

@@ -16,6 +16,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Link suggestions (`;;`) respect content patterns**: with a cloud API they no longer open on text that a content pattern hides.
 
+-   **The sidebar's Link button no longer adds a link you did not choose**: with the note you were reading in its own window, a press on Link in the main window's sidebar first brought that window forward, so the list changed to the note there and the press added another link to that other note. Nothing is written now, and a notice says that the current note has changed.
+
 -   **Typing a content pattern while notes are being indexed no longer empties them**: settings take effect at every key, so on the way to `.*draft.*` the pattern `.` matched all text, and the notes whose turn it was were counted as indexed with nothing in the index. They never appeared in results until you edited them or pressed Reindex. The same happened to every note when a newly chosen model finished loading in the middle of the typing. They are now indexed again with the pattern you ended on, when you leave the field or close the settings.
 
 -   **Changing a content pattern no longer sends the lines it hides**: settings take effect at every key, so while you shortened or cleared a pattern such as `.*draft.*` to write another one, the notes indexed in that moment were taken with the lines it had been hiding, and with a cloud API those lines were sent. The pattern you had now keeps hiding them until you leave the field or close the settings. Then the new one applies, and those notes are indexed again with it.

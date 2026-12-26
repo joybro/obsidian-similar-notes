@@ -649,6 +649,28 @@ describe("SimilarNotesViewReact", () => {
             />
         );
     };
+
+    test("a Link press right after the list changed to another note writes nothing", async () => {
+        const generateMarkdownLink = vi.fn(() => "[[x]]");
+        const write = vi.fn(async () => undefined);
+        Object.assign(mockLeaf, { app: { fileManager: { generateMarkdownLink }, vault: { process: write } } });
+        Object.assign(mockWorkspace, { getActiveViewOfType: () => null, getMostRecentLeaf: () => null });
+        const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+        renderLinkAction("sidebar");
+        const other = createMockTFile("other-window.md");
+        (mockLeaf as { file: TFile }).file = other;
+        act(() => bottomViewModelSubject$.next({ ...bottomViewModelSubject$.value, currentFile: other }));
+        const link = () => screen.getByRole("button", { name: "Add link to Similar Note 1 at the end of this note" });
+
+        now.mockReturnValue(10_900);
+        await act(async () => fireEvent.click(link()));
+        expect(write).not.toHaveBeenCalled();
+
+        now.mockReturnValue(11_100);
+        await act(async () => fireEvent.click(link()));
+        expect(write).toHaveBeenCalledWith(other, expect.any(Function));
+        now.mockRestore();
+    });
     const linkButton = () => screen.findByRole("button", { name: "Add link to Similar Note 1 at the end of this note" });
 
     test.each(["sidebar", "bottom"] as const)("shows link buttons only when enabled in the %s", async (viewType) => {
