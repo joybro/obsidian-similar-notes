@@ -14,15 +14,12 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
--   **Changing an exclusion rule no longer sends the notes it keeps out**: settings take effect at every key, so while you changed a path pattern such as `Private/` or a property rule such as `tags: noindex`, a note it excluded that was edited or synced in that moment was indexed, and with a cloud API its text was sent. The rule you had now keeps applying until you leave the field or close the settings. Closing Obsidian in the middle of a change still ends it.
--   **Link suggestions (`;;`) respect content patterns**: with a cloud API they no longer open on text that a content pattern hides.
 -   **Without a connection, a phone no longer points to the model settings**: when OpenAI, Gemini or your own server could not be reached from a phone, the notice and the panel said "Check the model in Settings." They now name the connection or the server, and notes that failed for this are tried again once the server answers. On iOS this works with the phone set to English.
--   **The sidebar's Link button no longer adds a link you did not choose**: with the note you were reading in its own window, a press on Link in the main window's sidebar first brought that window forward, so the list changed to the note there and the press added another link to that other note. Nothing is written now, and a notice says that the current note has changed.
 
 -   **"Show in sidebar" and the ribbon icon** open the panel on the first press, also when the right sidebar is closed. The first press used to do nothing you could see.
 -   **On a phone, the sidebar's "Expand all" and "Semantic search" buttons** can be tapped again. They sat under Obsidian's floating bar at the bottom; now they are above the list.
 
-## [1.12.0] - 2026-12-26
+## [1.12.0] - 2026-12-27
 
 ### Changed
 
@@ -31,6 +28,12 @@ All notable changes to this project will be documented in this file.
 -   **Results open where an Obsidian link would**: clicking a result with Cmd/Ctrl+Alt now opens the note in a pane beside the current one, and with Cmd/Ctrl+Alt+Shift in a new window; both opened a new tab before. A middle click, which did nothing, opens a new tab. The same keys work with a click or Enter in semantic search, where Cmd/Ctrl+Alt used to insert a link; Alt alone still does.
 
 ### Fixed
+
+-   **Changing an exclusion rule no longer sends the notes it keeps out**: settings take effect at every key, so while you changed a path pattern such as `Private/` or a property rule such as `tags: noindex`, a note it excluded that was edited or synced in that moment was indexed, and with a cloud API its text was sent. The rule you had now keeps applying until you leave the field or close the settings. Closing Obsidian in the middle of a change still ends it.
+
+-   **Link suggestions (`;;`) respect content patterns**: with a cloud API they no longer open on text that a content pattern hides.
+
+-   **The sidebar's Link button no longer adds a link you did not choose**: with the note you were reading in its own window, a press on Link in the main window's sidebar first brought that window forward, so the list changed to the note there and the press added another link to that other note. Nothing is written now, and a notice says that the current note has changed.
 
 -   **Typing a content pattern while notes are being indexed no longer empties them**: settings take effect at every key, so on the way to `.*draft.*` the pattern `.` matched all text, and the notes whose turn it was were counted as indexed with nothing in the index. They never appeared in results until you edited them or pressed Reindex. The same happened to every note when a newly chosen model finished loading in the middle of the typing. They are now indexed again with the pattern you ended on, when you leave the field or close the settings.
 
