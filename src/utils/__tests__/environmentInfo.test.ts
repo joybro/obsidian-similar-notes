@@ -1,4 +1,5 @@
-import { describe, expect, test } from "vitest";
+import { Platform } from "obsidian";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import type { SimilarNotesSettings } from "@/application/SettingsService";
 import {
     collectEnvironmentInfo,
@@ -63,6 +64,44 @@ describe("formatEnvironmentInfoAsMarkdown: system info in bug reports", () => {
         );
         expect(md).toContain("- **CPU**: 4 cores");
         expect(md).not.toContain("4 cores (");
+    });
+});
+
+describe("collectEnvironmentInfo: the computer a bug report comes from", () => {
+    const electron = { arch: "arm64", getSystemMemoryInfo: () => ({ total: 16 * 1024 ** 2 }) };
+    const system = () => collectEnvironmentInfo("1.12.7", "1.6.0", makeSettings({})).system;
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        Platform.isDesktopApp = true;
+    });
+
+    test("desktop: memory, logical CPUs and architecture from Electron's process", () => {
+        vi.stubGlobal("process", electron);
+        vi.stubGlobal("navigator", { hardwareConcurrency: 10 });
+        expect(system()).toEqual({ totalMemoryGB: 16, cpuCores: 10, arch: "arm64" });
+    });
+
+    test("without Electron's memory call, only the memory is unknown", () => {
+        vi.stubGlobal("process", { arch: "x64" });
+        vi.stubGlobal("navigator", { hardwareConcurrency: 4 });
+        expect(system()).toEqual({ totalMemoryGB: null, cpuCores: 4, arch: "x64" });
+    });
+
+    test("a failing read leaves all three out of the report", () => {
+        vi.stubGlobal("process", {
+            arch: "x64",
+            getSystemMemoryInfo: () => {
+                throw new Error("not available");
+            },
+        });
+        expect(system()).toEqual({ totalMemoryGB: null, cpuCores: null, arch: null });
+    });
+
+    test("phones and tablets: nothing is read", () => {
+        Platform.isDesktopApp = false;
+        vi.stubGlobal("process", electron);
+        expect(system()).toEqual({ totalMemoryGB: null, cpuCores: null, arch: null });
     });
 });
 

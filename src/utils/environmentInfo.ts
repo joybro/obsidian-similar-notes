@@ -23,13 +23,17 @@ export interface EnvironmentInfo {
     };
 }
 
+/** The part of Electron's `process` read here; not in Node's own types. */
+type ElectronProcess = Partial<Pick<NodeJS.Process, "arch">> & {
+    /** Sizes in kilobytes. */
+    getSystemMemoryInfo?: () => { total: number };
+};
+
 /**
  * Total RAM, logical CPU count, and architecture, for bug reports (the
  * built-in WASM model's failures are memory-sensitive, so RAM is the key
- * signal). Desktop-only: `os` is a Node builtin present in Obsidian's Electron
- * runtime and marked external in the esbuild config, so it resolves to Node at
- * runtime. Required lazily (not a top-level import) so the mobile build never
- * executes the require and fails to load. Falls back to nulls on any error.
+ * signal). Desktop-only: read from Electron's global `process`, so no Node
+ * module is loaded. Falls back to nulls on any error.
  */
 function collectSystemInfo(): SystemInfo {
     const empty: SystemInfo = {
@@ -41,12 +45,12 @@ function collectSystemInfo(): SystemInfo {
         return empty;
     }
     try {
-        // os exists only on desktop, loaded lazily inside try
-        const os = require("os") as typeof import("os");
+        const { process } = window as unknown as { process?: ElectronProcess };
+        const memory = process?.getSystemMemoryInfo?.();
         return {
-            totalMemoryGB: Math.round(os.totalmem() / 1024 ** 3),
-            cpuCores: os.cpus().length,
-            arch: os.arch(),
+            totalMemoryGB: memory ? Math.round(memory.total / 1024 ** 2) : null,
+            cpuCores: navigator.hardwareConcurrency,
+            arch: process?.arch ?? null,
         };
     } catch {
         return empty;

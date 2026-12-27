@@ -101,7 +101,7 @@ body.is-mobile.is-phone.is-floating-nav .workspace-drawer .nav-header.similar-no
     > .embedded-similar-notes {
     max-width: var(--max-width);
     width: var(--line-width);
-    margin-inline: var(--content-margin) !important;
+    margin-inline: var(--content-margin);
 }
 
 /* RegExp Tester Styling */
@@ -117,9 +117,10 @@ body.is-mobile.is-phone.is-floating-nav .workspace-drawer .nav-header.similar-no
     margin-top: 0.5rem;
 }
 
-/* Error highlighting for invalid RegExp patterns */
-.similar-notes-regexp-error {
-    border: 2px solid var(--color-red) !important;
+/* Error highlighting for invalid RegExp patterns. The setting classes put it above
+   Obsidian's own border for a text area that has focus or is under the mouse. */
+.setting-item .setting-item-control textarea.similar-notes-regexp-error {
+    border: 2px solid var(--color-red);
     background-color: rgba(255, 0, 0, 0.05);
 }
 
@@ -340,11 +341,6 @@ body.is-mobile.is-phone.is-floating-nav .workspace-drawer .nav-header.similar-no
 
 /* Semantic Search Modal Styles */
 /* Uses Obsidian's native .prompt class for base styling */
-
-/* Wrapper div for React event handling - should not affect layout */
-.semantic-search-modal .semantic-search-wrapper {
-    display: contents;
-}
 
 /* Spinner for loading state */
 .semantic-search-modal .semantic-search-spinner {

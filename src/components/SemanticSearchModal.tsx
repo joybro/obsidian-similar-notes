@@ -266,7 +266,7 @@ const SemanticSearchContent: React.FC<SemanticSearchContentProps> = ({
     );
 
     return (
-        <div className="semantic-search-wrapper" onKeyDown={handleKeyDown}>
+        <>
             <div className="prompt-input-container">
                 <input
                     ref={inputRef}
@@ -275,6 +275,7 @@ const SemanticSearchContent: React.FC<SemanticSearchContentProps> = ({
                     placeholder="Search by semantic similarity..."
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={handleKeyDown}
                 />
                 {isSearching && <div className="semantic-search-spinner" />}
             </div>
@@ -307,7 +308,7 @@ const SemanticSearchContent: React.FC<SemanticSearchContentProps> = ({
             </div>
 
             <SearchInstructions />
-        </div>
+        </>
     );
 };
 
