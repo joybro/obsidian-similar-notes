@@ -99,6 +99,20 @@ describe("a note in a canvas card", () => {
         expect(t.shown()).toBeNull();
     });
 
+    it("does not take over from a note tab in front (an editor in a popover)", () => {
+        const t = onCard(null);
+        t.open(markdownView("main.md"), { file: { path: "popover.md" }, editor });
+        expect(t.shown()).toEqual({ path: "main.md" });
+    });
+
+    it("is not what a note tab was: that one is over when something else is in front", () => {
+        const t = onCard(null);
+        const main = Object.assign(markdownView("main.md"), { containerEl: document.body });
+        t.open(main, main as never);
+        t.workspace["getMostRecentLeaf" as never] = (() => ({ view: {} })) as never;
+        expect(t.shown()).toBeNull();
+    });
+
     it("is over when its canvas is off the screen: that editor drops what is written", () => {
         const frame = document.createElement("iframe");
         document.body.appendChild(frame);

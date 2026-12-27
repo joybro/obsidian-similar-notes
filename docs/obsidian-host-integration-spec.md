@@ -176,6 +176,11 @@ note, and a renamed note kept its old name.
   the user goes to another pane before that, `active-leaf-change` makes the
   panels look again too: the pane is left with the title only, not with the
   rows of the note before.
+- A tab closed while a sidebar has the focus brings another note to the front,
+  with a `layout-change` and no `file-open`. The sidebar went on showing the
+  list of the closed note, whose Link buttons answered "The current note has
+  changed" from then on. A moment after each `layout-change` the note in front
+  is compared with the one opened last, and searched if it is another.
 - The panel keeps the lists of the last 20 notes, so going back and forth
   between notes does not search again. A kept list is only good for the index
   it was found on: when the indexed text of any note has changed, all kept

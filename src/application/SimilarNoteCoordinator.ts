@@ -271,6 +271,9 @@ export class SimilarNoteCoordinator {
         await this.emitNoteBottomViewModel(file);
     }
 
+    /** Null when that was no note, undefined before the first file-open is handled. */
+    readonly openedLast = (): TFile | null | undefined => this.openedFile;
+
     private emptyView(file: TFile | null, emptyReason: EmptyReason): NoteBottomViewModel {
         return {
             currentFile: file,

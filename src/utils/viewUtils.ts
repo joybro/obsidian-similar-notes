@@ -33,6 +33,7 @@ export function rememberCard(workspace: Workspace): void {
 /** An editor whose canvas was closed still takes text, and drops it. */
 const isOnScreen = (card: MarkdownFileInfo): boolean => {
     const element = (card as MarkdownFileInfo & { containerEl?: HTMLElement }).containerEl;
+    // The card's editor is in an iframe: there an element stays connected to its document when the frame goes.
     return !element || (element.isConnected && element.ownerDocument.defaultView !== null);
 };
 
