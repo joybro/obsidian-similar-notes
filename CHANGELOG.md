@@ -18,6 +18,7 @@ All notable changes to this project will be documented in this file.
 
 -   **"Show in sidebar" and the ribbon icon** open the panel on the first press, also when the right sidebar is closed. The first press used to do nothing you could see.
 -   **Writing in a canvas card**: the sidebar now lists the notes similar to the note in the card you are in, with its Link button, and Alt+Enter in semantic search puts the link in the card. The sidebar used to say "Open a note and similar notes will appear here.", and the search asked you to open a note in edit mode.
+-   **Notes shown by another plugin**, such as a Kanban board: the sidebar now lists the notes similar to that note, without the Link button. It used to keep the list of the note you were in before.
 -   **Closing a tab right after using the sidebar**: the sidebar now moves on to the note that comes to the front. It used to keep the list of the note you had closed until you clicked into a note.
 -   **On a phone, the sidebar's "Expand all" and "Semantic search" buttons** can be tapped again. They sat under Obsidian's floating bar at the bottom; now they are above the list.
 

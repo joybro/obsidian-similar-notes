@@ -65,9 +65,7 @@ export class LeafViewCoordinator {
 
     /** Searches only when it is not the note opened last. Before the first file-open the startup does that. */
     private async followNoteInFront(): Promise<void> {
-        const { workspace } = this.app;
-        const file = getTargetFile(workspace) ?? workspace.getActiveFile();
-        const note = file?.extension === "md" ? file : null;
+        const note = getTargetFile(this.app.workspace);
         const last = this.similarNoteCoordinator.openedLast();
         if (last !== undefined && note !== last) await this.similarNoteCoordinator.onFileOpen(note);
     }

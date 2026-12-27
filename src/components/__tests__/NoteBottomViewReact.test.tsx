@@ -59,6 +59,9 @@ describe("SimilarNotesViewReact", () => {
             getLeaf: vi.fn().mockReturnValue(mockLeaf),
             openLinkText: mockOpenLinkText,
             trigger: vi.fn(),
+            // The note is open in a markdown view.
+            getActiveViewOfType: vi.fn(() => mockLeaf) as never,
+            getMostRecentLeaf: vi.fn(() => null),
         };
         currentFile = createMockTFile("current-file.md");
         bottomViewModelSubject$ = new BehaviorSubject({
@@ -701,7 +704,8 @@ describe("SimilarNotesViewReact", () => {
         const generateMarkdownLink = vi.fn(() => "[[x]]");
         const write = vi.fn(async () => undefined);
         Object.assign(mockLeaf, { app: { fileManager: { generateMarkdownLink }, vault: { process: write } } });
-        Object.assign(mockWorkspace, { getActiveViewOfType: () => null, getMostRecentLeaf: () => null });
+        // In reading view: the link is written to the file.
+        Object.assign(mockLeaf, { getMode: () => "preview" });
         const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
         renderLinkAction("sidebar");
         const other = createMockTFile("other-window.md");
@@ -745,6 +749,21 @@ describe("SimilarNotesViewReact", () => {
         act(() => bottomViewModelSubject$.next({ ...bottomViewModelSubject$.value, showLinkButton: false }));
         expect(screen.queryByRole("button", { name: /Add link to/ })).not.toBeInTheDocument();
         expect(document.querySelector(".similar-notes-pane")).not.toHaveClass("has-link-button");
+    });
+
+    test("no link button in the sidebar for a note shown by another plugin", () => {
+        mockWorkspace.getActiveViewOfType = vi.fn(() => null);
+        bottomViewModelSubject$.next({ ...bottomViewModelSubject$.value, showLinkButton: true });
+        renderLinkAction("sidebar");
+        expect(screen.getByText("Similar Note 1")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Add link to/ })).not.toBeInTheDocument();
+        expect(document.querySelector(".similar-notes-pane")).not.toHaveClass("has-link-button");
+    });
+
+    test("the lower panel of a note keeps its link buttons while a canvas or a board beside it is in front", async () => {
+        mockWorkspace.getActiveViewOfType = vi.fn(() => null);
+        renderLinkAction("bottom");
+        expect(await linkButton()).toBeInTheDocument();
     });
 
     test.each(["sidebar", "bottom"] as const)("links from the %s editor without opening the result", async (viewType) => {

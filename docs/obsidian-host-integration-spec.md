@@ -265,7 +265,7 @@ on macOS and Ctrl elsewhere.
   값이 없는 버전에서는 폰 이외에서 분할을, 데스크톱 앱의 데스크톱 모드에서
   새 창을 표시한다. 접는 폰은 펼쳤을 때 분할 가능 여부가 달라질 수 있다.
 
-## 10. A note in a canvas card is a note being worked on
+## 10. A note in a canvas card or another plugin's view is the note in use
 
 A canvas shows notes as cards, and a card can be written in. Obsidian counts
 the note of the selected card as the active file (its backlinks pane follows
@@ -285,6 +285,12 @@ it), but there is no markdown view for it, only `workspace.activeEditor`.
   plain text, another tab. A card whose canvas has left the screen no longer
   counts: its editor would accept text and lose it.
 - There is no lower panel in a card.
+
+A note opened in the view of another plugin (a Kanban board, a drawing) has no
+markdown view either. The sidebar shows the list of that note, as the backlinks
+pane does, but without Link buttons: such a file can end with the plugin's own
+data, and a link after it could break it. It used to keep the list of the note
+before, whose Link buttons were refused.
 
 ## 11. Verification
 

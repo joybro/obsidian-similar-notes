@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Observable } from "rxjs";
 import type { RowRefresh } from "@/application/similarNoteResults";
 import { logRejection } from "@/utils/logRejection";
+import { canEndWithLink } from "@/utils/viewUtils";
 import { useAddNoteLink } from "./noteLinkAction";
 import {
     type SavedExpandMode,
@@ -246,7 +247,8 @@ const NoteBottomViewReact: React.FC<NoteBottomViewProps> = ({
     const view = useNoteViewModel(
         workspace, leaf, bottomViewModelSubject$, viewType, savedExpandMode, paneLists
     );
-    const { similarNotes, setFoundNotes, showLinkButton, rows } = view;
+    const { similarNotes, setFoundNotes, rows } = view;
+    const showLinkButton = view.showLinkButton && (viewType === "bottom" || canEndWithLink(workspace));
     const rowHandlers = useResultRowHandlers(workspace, vaultName);
 
     const handleAddLink = useAddNoteLink({

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { MarkdownView } from "obsidian";
-import { createActiveFileMockView, getTargetEditor, getTargetMarkdownView, isNoteInUse, rememberCard } from "../viewUtils";
+import { createActiveFileMockView, canEndWithLink, getTargetEditor, getTargetMarkdownView, isNoteInUse, rememberCard } from "../viewUtils";
 
 function markdownView(path: string) {
     return Object.assign(new MarkdownView(), { file: { path } });
@@ -10,6 +10,7 @@ function makeWorkspace(active: unknown, recentView: unknown) {
     return {
         getActiveViewOfType: vi.fn(() => active),
         getMostRecentLeaf: vi.fn(() => (recentView ? { view: recentView } : null)),
+        getActiveFile: vi.fn((): unknown => null),
     };
 }
 
@@ -125,5 +126,19 @@ describe("a note in a canvas card", () => {
         expect(getTargetEditor(t.workspace)).toBeNull();
         const removed = onCard({ file: { path: "tea.md" }, editor, containerEl: document.createElement("div") });
         expect(removed.shown()).toBeNull();
+    });
+});
+
+describe("a note in the view of another plugin", () => {
+    it("is shown in the sidebar, but gets no link at its end; other files are not shown", () => {
+        const workspace = makeWorkspace(null, {});
+        const shown = () => createActiveFileMockView({ workspace } as never).file;
+        workspace.getActiveFile.mockReturnValue({ path: "board.md", extension: "md" });
+        expect(shown()).toMatchObject({ path: "board.md" });
+        expect(canEndWithLink(workspace as never)).toBe(false);
+        expect(getTargetEditor(workspace as never)).toBeNull();
+        workspace.getActiveFile.mockReturnValue({ path: "a.pdf", extension: "pdf" });
+        expect(shown()).toBeNull();
+        expect(canEndWithLink(makeWorkspace(markdownView("a.md"), null) as never)).toBe(true);
     });
 });

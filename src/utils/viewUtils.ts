@@ -42,9 +42,23 @@ function getTargetCard(workspace: Workspace): MarkdownFileInfo | null {
     return card && isOnScreen(card) ? card : null;
 }
 
-/** The note the user is working in: in the target markdown view, or else in a canvas card. */
-export const getTargetFile = (workspace: Workspace): TFile | null =>
-    (getTargetMarkdownView(workspace) ?? getTargetCard(workspace))?.file ?? null;
+/**
+ * The note the user is working in: in the target markdown view, or else in a
+ * canvas card, or in the view of another plugin (a board, a drawing).
+ */
+export function getTargetFile(workspace: Workspace): TFile | null {
+    const target = getTargetMarkdownView(workspace) ?? getTargetCard(workspace);
+    if (target) return target.file;
+    const active = workspace.getActiveFile();
+    return active?.extension === "md" ? active : null;
+}
+
+/**
+ * Whether a link may be put at the end of that note. Not in the view of another
+ * plugin: such a file can end with data of that plugin, not with text.
+ */
+export const canEndWithLink = (workspace: Workspace): boolean =>
+    (getTargetMarkdownView(workspace) ?? getTargetCard(workspace)) !== null;
 
 /** Whether the sidebar shows the list of this note, also while the sidebar itself has focus. */
 export const isNoteInUse = (workspace: Workspace, path: string): boolean =>
