@@ -546,6 +546,17 @@ select option:disabled {
     inset: -14px;
 }
 
+/* Under a setting that was changed and needs a reindex (reindexHint.ts). */
+.similar-notes-reindex-hint {
+    margin-top: var(--size-4-2);
+    color: var(--text-normal);
+}
+
+.similar-notes-reindex-hint button {
+    display: block;
+    margin-top: var(--size-4-2);
+}
+
 /* Hover previews spawned from the inline suggestion popup (issue #55): the
    popup (.suggestion-container) renders at z-index 60 while hover popovers
    default to --layer-popover (30), so an untagged preview would be hidden

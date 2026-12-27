@@ -271,6 +271,20 @@ after a folder is newly excluded or a file is deleted.)
   change never blocked the window (3,000 notes on a desktop, no delay over 30 ms),
   but it slowed the queue it was reporting on: emptying the errored list took
   about 9 seconds, against 2 with the limit.
+- **"Include frontmatter" and "Content patterns" ask for a reindex only when one
+  is needed** (`reindexHint.ts`). Notes already indexed do not follow a change of
+  these two, so after a change a line under the setting says that it applies to
+  notes edited from now on and that Reindex applies it to all. It shows while the
+  setting differs from the one the index was built with and the index is not
+  empty. It goes when the setting is put back, and whenever the index is emptied:
+  Reindex, its command, a model change. "Content patterns" is far from "Reindex
+  notes", so its line has a Reindex button, and it follows the field when the
+  field is left, not at every key: on a phone the line would push the field down
+  under the finger.
+  - Known limits: what the index was built with is remembered until Obsidian
+    closes, not saved, so the line is gone after a restart. A note edited between
+    switching "Include frontmatter" and switching it back keeps the text it was
+    indexed with until its next edit.
 
 ### 4.7 UI — `StatusBarView.ts`
 

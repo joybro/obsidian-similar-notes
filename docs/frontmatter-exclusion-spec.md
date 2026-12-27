@@ -130,8 +130,8 @@ force (startup sync, Reindex) is held with the patterns used. When the typing is
 over (as above), each held note taken with other patterns than the current ones
 is queued again, unless the rules exclude it. Until then its stored mtime is 0,
 so that if the app closes first, the next startup sync reads the note again.
-Notes indexed before the typing are left alone: the setting says Reindex
-applies a pattern to all notes.
+Notes indexed before the typing are left alone: once the pattern has changed, the
+setting says Reindex applies it to all notes (indexing-status spec §4.6).
 
 **A content pattern keeps hiding its lines while it is being changed.** Cut
 short or emptied on the way to another one, `.*draft.*` would let the lines it

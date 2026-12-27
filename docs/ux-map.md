@@ -103,9 +103,10 @@ Obsidian CLI (`CLAUDE.md` § Manual Verification), and each pair is marked
   - 행동: open the menu
   - 오류에서: a warning triangle with no text; the menu shows the last error ("⚠ <cause>", the cause the load's Notice names). When trying again can fix it without a settings change (the model server was not reached, or failed with 408, 429, 5xx or no answer in time, any provider; the built-in model download failed; any failed Ollama load, also one the server answered with an HTTP error) the menu has Retry, which starts the model load again and shows its failure Notice each time. Otherwise fix the provider in settings, then Retry errored notes
 
-- screen: settings | states: ideal, ideal-mobile-warning, partial-unapplied-model, ideal-trigger-off, error-test-connection
+- screen: settings | states: ideal, ideal-mobile-warning, partial-unapplied-model, partial-needs-reindex, ideal-trigger-off, error-test-connection
   - 무엇을 보여주나: model provider and model (the ⓘ after "Current model" says, on hover or a press, that the model is not synced), display options, link-suggestion trigger (empty trigger turns it off), index exclusions with preview and Apply rules, usage stats, Reindex and Clear
   - partial-unapplied-model: the selected provider or model settings have a change waiting to be applied
+  - partial-needs-reindex: "Include frontmatter" or "Content patterns" was changed while notes are indexed; a line under that setting says it applies to edited notes and that Reindex applies it to all. "Content patterns", far from "Reindex notes", also has a Reindex button there
   - 오류에서 (error-test-connection): the "Test connection" button answers with one Notice, and the settings stay as typed so they can be fixed and tested again.
     - OpenAI-compatible and Gemini: a cause the search failure notice can name (rejected key, missing model, usage or rate limit, no server reached; see search-modal) is said in the same words, "Test failed: <cause>". No answer in time is "Test failed: the model server didn't answer in time. Wait a moment and try again."
     - Any other failure shows the error as it came, "Test failed. <error>", also a 5xx that a search would name only as an error of the model server. This differs from a search on purpose: Test is where the user finds out what the server says.

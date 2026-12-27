@@ -10,6 +10,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Results** · right-click menu: `Open to the right`, `Open in new window`
 
+-   **Settings say when a reindex is needed**: "Include frontmatter in indexing and search" and "Content patterns" always carried a note about Reindex. It now shows only after you change the setting while notes are indexed, and Content patterns has a Reindex button next to it. Both go away once you reindex.
+
 ### Fixed
 
 -   **Changing an exclusion rule no longer sends the notes it keeps out**: settings take effect at every key, so while you changed a path pattern such as `Private/` or a property rule such as `tags: noindex`, a note it excluded that was edited or synced in that moment was indexed, and with a cloud API its text was sent. The rule you had now keeps applying until you leave the field or close the settings. Closing Obsidian in the middle of a change still ends it.

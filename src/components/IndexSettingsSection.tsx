@@ -8,6 +8,7 @@ import {
     noteExclusionSource,
     type NoteExclusionSettings,
 } from "@/utils/noteExclusion";
+import { confirmApplyExclusionRules } from "./applyExclusionRules";
 import {
     buildExcludeFrontmatterSetting,
     buildExcludePathsSetting,
@@ -15,13 +16,12 @@ import {
     renderExcludedFilesList,
     type ExcludedFileEntry,
 } from "./fileExclusionSettings";
-import log from "loglevel";
+import { logRejection } from "@/utils/logRejection";
 import type { App, Setting } from "obsidian";
-import { Notice } from "obsidian";
 import type MainPlugin from "../main";
 import { renderErroredFilesList } from "./erroredFilesList";
 import { RegexpExclusionTester } from "./regexpExclusionTester";
-import { LoadModelModal } from "./LoadModelModal";
+import { ReindexHints } from "./reindexHint";
 import { unnamedRow, type SettingRow, type SettingRowGroup } from "./settingDefinitions";
 
 interface IndexSettingsSectionProps {
@@ -47,9 +47,19 @@ export class IndexSettingsSection {
     private erroredFilesList?: HTMLElement;
     private retryErroredButton?: HTMLButtonElement;
     private regexpTester: RegexpExclusionTester;
+    private reindexHints: ReindexHints;
 
     constructor(private props: IndexSettingsSectionProps) {
         this.regexpTester = new RegexpExclusionTester(props.settingsService);
+        this.reindexHints = new ReindexHints(
+            () => props.settingsService.get(),
+            () => props.mTimeStore?.getCurrentIndexedNoteCount() === 0
+        );
+    }
+
+    /** The index was emptied: by Reindex, its command or a model change. */
+    onIndexCleared(): void {
+        this.reindexHints.indexCleared();
     }
 
     /** Current path-pattern + frontmatter-rule exclusion settings. */
@@ -207,14 +217,16 @@ export class IndexSettingsSection {
             { name: "Include frontmatter in indexing and search", render: (setting) => {
                 setting
                     .setName("Include frontmatter in indexing and search")
-                    .setDesc("If enabled, the frontmatter of each note will be included in the similarity index and search. Note: Only applies to newly modified notes. Use Reindex to apply to all notes.")
+                    .setDesc("Include each note's frontmatter in the similarity index and search.")
                     .addToggle((toggle) => {
                         toggle.setValue(settings.includeFrontmatter).onChange(async (value) => {
                             await settingsService.update({ includeFrontmatter: value });
                             // The tester's preview drops or keeps the frontmatter with it.
                             this.regexpTester.run();
+                            this.reindexHints.update("includeFrontmatter");
                         });
                     });
+                this.reindexHints.attach("includeFrontmatter", setting.descEl);
             } },
             // Reindex notes — the action that rebuilds the index from the config above
             { name: "Reindex notes", render: (setting) => {
@@ -300,7 +312,7 @@ export class IndexSettingsSection {
                         button
                             .setButtonText("Apply rules")
                             .setTooltip("Sync indexed files with the current exclusion rules")
-                            .onClick(async () => this.handleApplyExclusionPatterns());
+                            .onClick(() => confirmApplyExclusionRules(this.props.app, this.props.plugin, () => this.updateExcludedFilesList()));
                     });
             } },
         ];
@@ -333,12 +345,16 @@ export class IndexSettingsSection {
     ): void {
         setting
             .setName("Content patterns")
-            .setDesc("Enter regular expressions to exclude content from indexing (one per line). Note: Only applies to newly modified notes. Use Reindex to apply to all notes.")
+            .setDesc("Enter regular expressions to exclude content from indexing (one per line).")
             .addTextArea((text) => {
                 text.inputEl.rows = 5;
                 text.inputEl.cols = 40;
                 text.setValue(settings.excludeRegexPatterns.join("\n"));
-                onFieldLeft(text.inputEl, () => this.props.plugin.settleTypedRules());
+                onFieldLeft(text.inputEl, () => {
+                    this.props.plugin.settleTypedRules();
+                    // Not at every key: on a phone the line would push the field down.
+                    this.reindexHints.update("excludeRegexPatterns");
+                });
                 const errorMessages: Map<number, string> = new Map();
                 const errorLineClass = "similar-notes-regexp-error";
 
@@ -376,6 +392,9 @@ export class IndexSettingsSection {
                     this.regexpTester.run();
                 });
             });
+        this.reindexHints.attach("excludeRegexPatterns", setting.descEl, () =>
+            logRejection(this.props.plugin.reindexNotes(), "reindex notes")
+        );
     }
 
     private resetRenderState(): void {
@@ -451,57 +470,4 @@ export class IndexSettingsSection {
             excludedFiles
         );
     }
-
-    private handleApplyExclusionPatterns(): void {
-        const { app, plugin } = this.props;
-
-        const preview = plugin.previewExclusionApplication();
-
-        if (preview.removed === 0 && preview.added === 0) {
-            new Notice("No changes needed - index is already synchronized with current patterns");
-            return;
-        }
-
-        let message = "Apply exclusion patterns?\n\n";
-        if (preview.removed > 0 && preview.added > 0) {
-            message += `This will remove ${preview.removed} files and add ${preview.added} files to the similarity index.`;
-        } else if (preview.removed > 0) {
-            message += `This will remove ${preview.removed} files from the similarity index.`;
-        } else {
-            message += `This will add ${preview.added} files to the similarity index.`;
-        }
-        message += "\n\nDo you want to continue?";
-
-        new LoadModelModal(
-            app,
-            message,
-            async () => {
-                try {
-                    new Notice("Applying exclusion patterns...");
-                    const result = await plugin.applyExclusionPatterns();
-
-                    let successMessage = "Exclusion patterns applied";
-                    if (result.removed > 0 && result.added > 0) {
-                        successMessage += ` - ${result.removed} files queued for removal, ${result.added} files queued for indexing`;
-                    } else if (result.removed > 0) {
-                        successMessage += ` - ${result.removed} files queued for removal`;
-                    } else if (result.added > 0) {
-                        successMessage += ` - ${result.added} files queued for indexing`;
-                    }
-
-                    new Notice(successMessage);
-                    this.updateExcludedFilesList();
-                } catch (error) {
-                    log.error("Failed to apply exclusion patterns:", error);
-                    new Notice(
-                        `Failed to apply exclusion patterns: ${error instanceof Error ? error.message : String(error)}`
-                    );
-                }
-            },
-            () => {
-                // User cancelled
-            }
-        ).open();
-    }
-
 }

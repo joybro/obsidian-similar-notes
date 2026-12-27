@@ -13,7 +13,7 @@ import {
     type Setting,
     type SettingDefinitionItem,
 } from "obsidian";
-import { auditTime } from "rxjs";
+import { auditTime, type Subscription } from "rxjs";
 import type MainPlugin from "../main";
 import { ModelSettingsSection } from "./ModelSettingsSection";
 import { IndexSettingsSection } from "./IndexSettingsSection";
@@ -30,7 +30,7 @@ const STATS_REFRESH_MS = 250;
 export class SimilarNotesSettingTab extends PluginSettingTab {
     private indexedNoteCount = 0;
     private indexedChunkCount = 0;
-    private subscription: { unsubscribe: () => void } | null = null;
+    private subscription: Subscription | null = null;
     private erroredSubscription: { unsubscribe: () => void } | null = null;
     private mTimeStore?: IndexedNoteMTimeStore;
     private erroredStore?: ErroredNoteStore;
@@ -68,12 +68,14 @@ export class SimilarNotesSettingTab extends PluginSettingTab {
         this.indexedNoteCount = this.mTimeStore.getCurrentIndexedNoteCount();
 
         // Subscribe to count changes
-        this.subscription = this.mTimeStore
-            .getIndexedNoteCount$()
-            .pipe(auditTime(STATS_REFRESH_MS))
-            .subscribe((count) => {
-                logRejection(this.onIndexedNoteCountChange(count), "update index stats");
-            });
+        const count$ = this.mTimeStore.getIndexedNoteCount$();
+        this.subscription = count$.pipe(auditTime(STATS_REFRESH_MS)).subscribe((count) => {
+            logRejection(this.onIndexedNoteCountChange(count), "update index stats");
+        });
+        // At once: the first note can be indexed before the counts are shown.
+        this.subscription.add(count$.subscribe((count) => {
+            if (count === 0) this.indexSettingsSection?.onIndexCleared();
+        }));
     }
 
     private async onIndexedNoteCountChange(count: number): Promise<void> {

@@ -234,9 +234,17 @@ export class Setting {
     }
 
     addToggle(callback: (toggle: MockToggle) => void): this {
+        const box = this.controlEl.appendChild(document.createElement("input"));
+        box.type = "checkbox";
         const mockToggle: MockToggle = {
-            setValue: (_value: boolean) => mockToggle,
-            onChange: (_callback: (value: boolean) => void) => mockToggle,
+            setValue: (value: boolean) => {
+                box.checked = value;
+                return mockToggle;
+            },
+            onChange: (callback: (value: boolean) => void) => {
+                box.addEventListener("change", () => callback(box.checked));
+                return mockToggle;
+            },
         };
         callback(mockToggle);
         return this;
@@ -293,8 +301,14 @@ interface MockText {
 
 function makeMockText(inputEl: HTMLInputElement | HTMLTextAreaElement): MockText {
     const mockText: MockText = {
-        setValue: (_value: string) => mockText,
-        onChange: (_callback: (value: string) => void) => mockText,
+        setValue: (value: string) => {
+            inputEl.value = value;
+            return mockText;
+        },
+        onChange: (callback: (value: string) => void) => {
+            inputEl.addEventListener("input", () => callback(inputEl.value));
+            return mockText;
+        },
         setPlaceholder: (_placeholder: string) => mockText,
         inputEl,
     };

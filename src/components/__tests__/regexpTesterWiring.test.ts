@@ -22,7 +22,7 @@ const el = (tag = "div"): any => {
     return e;
 };
 const fakeSetting = (): any => {
-    const s: any = { settingEl: el(), controlEl: el() };
+    const s: any = { settingEl: el(), controlEl: el(), descEl: el() };
     s.setName = s.setDesc = () => s;
     return s;
 };
