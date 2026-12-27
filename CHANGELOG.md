@@ -17,6 +17,7 @@ All notable changes to this project will be documented in this file.
 -   **Without a connection, a phone no longer points to the model settings**: when OpenAI, Gemini or your own server could not be reached from a phone, the notice and the panel said "Check the model in Settings." They now name the connection or the server, and notes that failed for this are tried again once the server answers. On iOS this works with the phone set to English.
 
 -   **"Show in sidebar" and the ribbon icon** open the panel on the first press, also when the right sidebar is closed. The first press used to do nothing you could see.
+-   **Writing in a canvas card**: the sidebar now lists the notes similar to the note in the card you are in, with its Link button, and Alt+Enter in semantic search puts the link in the card. The sidebar used to say "Open a note and similar notes will appear here.", and the search asked you to open a note in edit mode.
 -   **On a phone, the sidebar's "Expand all" and "Semantic search" buttons** can be tapped again. They sat under Obsidian's floating bar at the bottom; now they are above the list.
 
 ## [1.12.0] - 2026-12-27

@@ -3,6 +3,7 @@ import { filter, map } from "rxjs";
 import { NoteBottomViewManager } from "./NoteBottomViewManager";
 import type { SettingsService } from "./SettingsService";
 import type { SimilarNoteCoordinator } from "./SimilarNoteCoordinator";
+import { rememberCard } from "@/utils/viewUtils";
 
 export class LeafViewCoordinator {
     private noteBottomViewManager: NoteBottomViewManager;
@@ -41,6 +42,7 @@ export class LeafViewCoordinator {
      */
     async renderNotesOpenAtStartup(): Promise<void> {
         await this.noteBottomViewManager.attachToOpenLeaves();
+        rememberCard(this.app.workspace);
         await this.similarNoteCoordinator.onFileOpen(this.app.workspace.getActiveFile());
     }
 

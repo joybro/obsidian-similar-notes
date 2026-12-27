@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { MarkdownView } from "obsidian";
-import { createActiveFileMockView, getTargetMarkdownView } from "../viewUtils";
+import { createActiveFileMockView, getTargetEditor, getTargetMarkdownView, isNoteInUse, rememberCard } from "../viewUtils";
 
 function markdownView(path: string) {
     return Object.assign(new MarkdownView(), { file: { path } });
@@ -38,5 +38,78 @@ describe("createActiveFileMockView", () => {
     it("reports the note of the most recent editor while the sidebar itself is active", () => {
         const mock = createActiveFileMockView(makeApp(null, markdownView("b.md")));
         expect(mock.file).toEqual({ path: "b.md" });
+    });
+});
+
+describe("a note in a canvas card", () => {
+    const CANVAS = { file: { path: "board.canvas" } };
+    const editor = { replaceSelection: vi.fn() };
+    /** A canvas in front whose card is being edited; `press` is what a click in the sidebar does to Obsidian's state. */
+    function onCard(card: Record<string, unknown> | null) {
+        const workspace = {
+            ...makeWorkspace(null, CANVAS),
+            activeEditor: card,
+            getActiveFile: () => (workspace.activeEditor as { file?: unknown } | null)?.file ?? CANVAS.file,
+        };
+        rememberCard(workspace as never);
+        return {
+            workspace: workspace as never,
+            shown: () => createActiveFileMockView({ workspace } as never).file,
+            press: () => { workspace.activeEditor = null; },
+            open: (active: unknown, info: Record<string, unknown> | null) => {
+                workspace.getMostRecentLeaf.mockReturnValue({ view: active });
+                workspace.activeEditor = info;
+                rememberCard(workspace as never);
+            },
+        };
+    }
+
+    it("is the note the sidebar shows and links go into, also after a click in the sidebar", () => {
+        const t = onCard({ file: { path: "tea.md" }, editor });
+        for (const act of [() => undefined, t.press]) {
+            act();
+            expect(t.shown()).toEqual({ path: "tea.md" });
+            expect(getTargetEditor(t.workspace)).toEqual({ file: { path: "tea.md" }, editor });
+            expect(isNoteInUse(t.workspace, "tea.md")).toBe(true);
+            expect(isNoteInUse(t.workspace, "lion.md")).toBe(false);
+        }
+    });
+
+    it("that is only selected has a list, but no editor", () => {
+        const t = onCard({ file: { path: "tea.md" } });
+        expect(t.shown()).toEqual({ path: "tea.md" });
+        expect(getTargetEditor(t.workspace)).toBeNull();
+    });
+
+    it("is left when the canvas itself, or a card of plain text, is what the user went to", () => {
+        const t = onCard({ file: { path: "tea.md" }, editor });
+        t.open(CANVAS, null);
+        expect(t.shown()).toBeNull();
+        t.open(CANVAS, { file: null, editor });
+        expect(t.shown()).toBeNull();
+        expect(getTargetEditor(t.workspace)).toBeNull();
+    });
+
+    it("gives way to a note opened in a tab, and does not come back after it", () => {
+        const t = onCard({ file: { path: "tea.md" }, editor });
+        const main = markdownView("main.md");
+        t.open(main, main as never);
+        expect(t.shown()).toEqual({ path: "main.md" });
+        t.open(CANVAS, null);
+        expect(t.shown()).toBeNull();
+    });
+
+    it("is over when its canvas is off the screen: that editor drops what is written", () => {
+        const frame = document.createElement("iframe");
+        document.body.appendChild(frame);
+        const containerEl = frame.contentDocument!.body.appendChild(frame.contentDocument!.createElement("div"));
+        const t = onCard({ file: { path: "tea.md" }, editor, containerEl });
+        t.press();
+        expect(t.shown()).toEqual({ path: "tea.md" });
+        frame.remove();
+        expect(t.shown()).toBeNull();
+        expect(getTargetEditor(t.workspace)).toBeNull();
+        const removed = onCard({ file: { path: "tea.md" }, editor, containerEl: document.createElement("div") });
+        expect(removed.shown()).toBeNull();
     });
 });

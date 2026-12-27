@@ -1,7 +1,7 @@
 import type { App, PaneType } from "obsidian";
 import { Notice, TFile } from "obsidian";
 import { logRejection } from "@/utils/logRejection";
-import { getTargetMarkdownView } from "@/utils/viewUtils";
+import { getTargetEditor } from "@/utils/viewUtils";
 import { paneFor } from "./openPane";
 
 // Characters illegal in OS file names plus Obsidian link-sensitive characters.
@@ -73,20 +73,19 @@ export function resolveNoteLink(
 
 /**
  * Insert a link to the given note path at the target editor's cursor
- * (see getTargetMarkdownView), followed by a single space so successive inserts
+ * (see getTargetEditor), followed by a single space so successive inserts
  * are space-separated. Returns false (caller surfaces a Notice) when there is
- * no markdown editor to insert into, including a note shown in reading view:
- * its hidden editor still accepts text at a cursor the user cannot see.
+ * no markdown editor to insert into, including a note shown in reading view.
  */
 export function insertLinkForNote(app: App, notePath: string): boolean {
-    const view = getTargetMarkdownView(app.workspace);
-    if (!view?.editor || view.getMode() !== "source") return false;
+    const target = getTargetEditor(app.workspace);
+    if (!target) return false;
 
-    const sourcePath = view.file?.path ?? "";
+    const sourcePath = target.file?.path ?? "";
     const link = resolveNoteLink(app, notePath, sourcePath);
     if (!link) return false;
 
-    view.editor.replaceSelection(`${link} `);
+    target.editor.replaceSelection(`${link} `);
     return true;
 }
 

@@ -35,6 +35,7 @@ import type { IndexedNoteMTimeStore } from "./infrastructure/IndexedNoteMTimeSto
 import { needsReindexForUpgrade } from "./lifecycle/versionUpgrade";
 import type { NoteChangeQueue } from "./infrastructure/noteChangeQueue";
 import { logRejection } from "@/utils/logRejection";
+import { rememberCard } from "@/utils/viewUtils";
 
 const dbFileName = "similar-notes.json";
 
@@ -118,6 +119,7 @@ export default class MainPlugin extends Plugin {
         // Register events that need to be available early
         this.registerEvent(
             this.app.workspace.on("file-open", async (file) => {
+                rememberCard(this.app.workspace);
                 // Use optional chaining as the coordinator may not be initialized yet
                 this.modelLoadGate?.noteOpened();
                 await this.similarNoteCoordinator?.onFileOpen(file);

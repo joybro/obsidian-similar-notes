@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { MarkdownView, TFile } from "obsidian";
+import { rememberCard } from "@/utils/viewUtils";
 import { appendNoteLink } from "../noteLinkAction";
 
 function editorView(file: TFile) {
@@ -31,6 +32,21 @@ describe("appendNoteLink from the sidebar (no preferred view)", () => {
         const source = new TFile("src.md");
         const { view, replaceRange } = editorView(source);
         const { app, workspace, process } = makeApp(null, view);
+
+        await appendNoteLink(app, workspace, null, source, new TFile("Target.md"));
+
+        expect(replaceRange).toHaveBeenCalledWith("\n[[Target]]\n", { line: 0, ch: 4 });
+        expect(process).not.toHaveBeenCalled();
+    });
+
+    it("writes through the editor of a canvas card, which may hold text not saved yet", async () => {
+        const source = new TFile("src.md");
+        const { replaceRange, view } = editorView(source);
+        const { app, workspace, process } = makeApp(null, { file: new TFile("board.canvas") });
+        const state = workspace as { activeEditor: unknown };
+        state.activeEditor = { file: source, editor: view.editor };
+        rememberCard(workspace);
+        state.activeEditor = null; // the press on Link
 
         await appendNoteLink(app, workspace, null, source, new TFile("Target.md"));
 

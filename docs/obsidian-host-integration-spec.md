@@ -260,7 +260,28 @@ on macOS and Ctrl elsewhere.
   값이 없는 버전에서는 폰 이외에서 분할을, 데스크톱 앱의 데스크톱 모드에서
   새 창을 표시한다. 접는 폰은 펼쳤을 때 분할 가능 여부가 달라질 수 있다.
 
-## 10. Verification
+## 10. A note in a canvas card is a note being worked on
+
+A canvas shows notes as cards, and a card can be written in. Obsidian counts
+the note of the selected card as the active file (its backlinks pane follows
+it), but there is no markdown view for it, only `workspace.activeEditor`.
+
+- The sidebar shows the list of the note in the selected card, and follows what
+  is written there. It used to say "Open a note and similar notes will appear
+  here." while the user was writing in one.
+- The Link button writes into the card's editor while it is being edited, and
+  into the file when the card is only selected. In a card narrowed to a heading
+  the editor holds that section alone, so the link goes to the end of it.
+- Alt+Enter in semantic search inserts at the cursor of the card. It used to ask
+  for a note in edit mode. `;;` always worked in cards.
+- A press in the sidebar takes `activeEditor` away without a `file-open`, though
+  the card stays open for editing. So the card is remembered at `file-open`
+  (`rememberCard`) until the next one: another card, the canvas itself, a card of
+  plain text, another tab. A card whose canvas has left the screen no longer
+  counts: its editor would accept text and lose it.
+- There is no lower panel in a card.
+
+## 11. Verification
 
 - `src/adapter/ollama/__tests__/OllamaClient.test.ts` covers the
   `requestUrl` calls and the error paths.
@@ -282,5 +303,9 @@ on macOS and Ctrl elsewhere.
   two notes side by side, change each setting and compare both panels.
 - Section 8: `src/editor/__tests__/insertedLinkFormat.test.ts`. By hand: turn
   "Use [[Wikilinks]]" off, then insert a link in each of the four ways.
+- Section 10: `src/utils/__tests__/viewUtils.test.ts` and
+  `src/components/__tests__/noteLinkAction.test.ts`. By hand: put a note on a
+  canvas, write in the card, then use Link in the sidebar and Alt+Enter in
+  semantic search.
 - Section 9: `resultRowHandlers.test.ts`, `SearchResultRow.test.tsx` and
   `SemanticSearchModal.rowActions.test.tsx` in `src/components/__tests__/`.

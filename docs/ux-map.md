@@ -64,7 +64,7 @@ Obsidian CLI (`CLAUDE.md` § Manual Verification), and each pair is marked
   - → note-footer (replace): open a result
 
 - screen: sidebar | states: loading, loading-downloading, empty, empty-no-note, ideal, ideal-linked, ideal-expanded, error-model-download, error-model-unreachable, error-model-server, error-model-limit, error-model-load, error-search
-  - 무엇을 보여주나: same list as note-footer for the note in the most recently used main-area markdown tab (`docs/sidebar-toolbar-spec.md`), in a right-sidebar leaf (sidebar result count setting), under a toolbar row with two buttons (`docs/sidebar-toolbar-spec.md`)
+  - 무엇을 보여주나: same list as note-footer for the note in the most recently used main-area markdown tab (`docs/sidebar-toolbar-spec.md`) or in the selected canvas card (`docs/obsidian-host-integration-spec.md` §10), in a right-sidebar leaf (sidebar result count setting), under a toolbar row with two buttons (`docs/sidebar-toolbar-spec.md`)
   - 행동: same as note-footer; Expand all / Collapse all (hidden in empty); Semantic search…
   - error-search: the same failure line and retry path as note-footer.
   - empty-no-note: no note to follow (no markdown editor open, or the main-area tab used last is a canvas, PDF or image): "Open a note and similar notes will appear here."; the previous results are dropped
@@ -162,7 +162,7 @@ obsidian vault=PluginSandbox eval code="document.querySelectorAll('.search-resul
 | note-footer ideal-collapsed, hover-preview | click the header; CDP `Input.dispatchMouseEvent` with Cmd (`CLAUDE.md` § UI verification) | auto (CDP) |
 | sidebar * | command `similar-notes:show-similar-notes` then as note-footer | auto |
 | sidebar loading | disable then enable the plugin with a note open; read the sidebar within the first 2 seconds | auto (timing-dependent) |
-| sidebar empty-no-note | sidebar open, then close every note tab (or open a PDF or canvas in the main area) | auto |
+| sidebar empty-no-note | sidebar open, then close every note tab (or open a PDF, or a canvas with no note card selected, in the main area) | auto |
 | sidebar ideal-expanded | sidebar ideal, then click `.similar-notes-sidebar-toolbar [aria-label="Expand all"]` via eval | auto |
 | sidebar → search-modal → sidebar | click `[aria-label="Semantic search…"]` via eval, then CDP Escape; read `document.activeElement` | auto (CDP) |
 | search-modal * | command `similar-notes:semantic-search`, then CDP `Input.insertText` | auto (CDP) |

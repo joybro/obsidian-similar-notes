@@ -19,6 +19,7 @@ import { shouldExcludeByFrontmatter } from "@/utils/frontmatterExclusion";
 import { isTextExcluded } from "@/utils/frontmatterText";
 import { applyExclusionPatternLists } from "@/utils/indexableText";
 import { computeIndexableTextHash } from "@/utils/indexableTextHash";
+import { isNoteInUse } from "@/utils/viewUtils";
 import log from "loglevel";
 import type { App } from "obsidian";
 import { type Observable, BehaviorSubject } from "rxjs";
@@ -479,8 +480,7 @@ export class NoteIndexingService {
      */
     private refreshActiveNote(path: string): void {
         this.similarNoteCoordinator.dropCachedLists();
-        const activeFile = this.app.workspace.getActiveFile();
-        if (!activeFile || activeFile.path !== path) {
+        if (!isNoteInUse(this.app.workspace, path)) {
             return;
         }
 
@@ -491,8 +491,7 @@ export class NoteIndexingService {
         path: string,
         verifiedMtime?: number
     ): void {
-        const activeFile = this.app.workspace.getActiveFile();
-        if (!activeFile || activeFile.path !== path) {
+        if (!isNoteInUse(this.app.workspace, path)) {
             return;
         }
 

@@ -2,7 +2,7 @@ import type { App, MarkdownView, TFile, Workspace } from "obsidian";
 import { Notice } from "obsidian";
 import { useEffect, useRef } from "react";
 import { logRejection } from "@/utils/logRejection";
-import { getTargetMarkdownView } from "@/utils/viewUtils";
+import { getTargetEditor } from "@/utils/viewUtils";
 
 /**
  * How long a list must have been on screen before its Link buttons write.
@@ -27,10 +27,12 @@ export async function appendNoteLink(
     const link = app.fileManager.generateMarkdownLink(target, source.path);
     // From the sidebar there is no preferred view, and the click has made the
     // sidebar the active leaf: look for the note's editor in the main area.
-    const activeView = preferredView ?? getTargetMarkdownView(workspace);
+    const open = preferredView
+        ? preferredView.getMode() === "source" ? preferredView : null
+        : getTargetEditor(workspace);
 
-    if (activeView?.file === source && activeView.getMode() === "source") {
-        const editor = activeView.editor;
+    if (open?.file === source) {
+        const { editor } = open;
         const lastLine = editor.lastLine();
         const line = editor.getLine(lastLine);
         editor.replaceRange(`${line ? "\n" : ""}${link}\n`, {
