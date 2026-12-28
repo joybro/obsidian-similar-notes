@@ -95,6 +95,12 @@ body.is-mobile.is-phone.is-floating-nav .workspace-drawer .nav-header.similar-no
     max-height: 0;
 }
 
+/* The part of the open note is no target: it does not light up under the pointer as the similar passage does. */
+.search-result-file-match.similar-notes-source-chunk:hover {
+    color: inherit;
+    background-color: transparent;
+}
+
 /* For Minimal theme */
 .markdown-source-view.mod-cm6.is-readable-line-width
     .cm-sizer

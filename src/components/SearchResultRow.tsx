@@ -56,7 +56,7 @@ const SearchResultPreview = ({
                 {preview}
             </div>
             {sourceChunk && (
-                <div className="search-result-file-match tappable">
+                <div className="search-result-file-match similar-notes-source-chunk">
                     <div style={{ fontWeight: "bold", textAlign: "center" }}>
                         Source
                     </div>

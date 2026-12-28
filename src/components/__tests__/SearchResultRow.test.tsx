@@ -44,6 +44,9 @@ describe("SearchResult: the similar passage", () => {
         fireEvent.click(getByText("The similar passage"));
         fireEvent(getByText("The similar passage"), new MouseEvent("auxclick", { bubbles: true, button: 1 }));
         fireEvent.click(getByText("My own text"));
+        // Obsidian answers a finger on anything "tappable".
+        expect(getByText("The similar passage")).toHaveClass("tappable");
+        expect(getByText("My own text").closest(".tappable")).toBeNull();
         expect(onPassageClick.mock.calls.map(([, file, passage]) => [file, passage])).toEqual([
             [note.file, "The similar passage"],
             [note.file, "The similar passage"],

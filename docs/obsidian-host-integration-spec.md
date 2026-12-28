@@ -281,7 +281,8 @@ like such a match, and a press did nothing.
   is no longer there (edited since it was indexed, or a content pattern took a
   part out), the first of its lines of 20 characters or more that is still in
   the note tells the place; with none left the note opens at its top.
-- The part of the open note ("Source") is no target: it is on screen already.
+- The part of the open note ("Source") is no target: it is on screen already,
+  and it does not light up under the pointer or a finger.
 - The title of a result still opens the note where Obsidian opens it.
 
 ### 지도 변경분
