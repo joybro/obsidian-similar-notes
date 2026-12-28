@@ -14,7 +14,9 @@ file edit still waiting for `indexingDelaySeconds` to expire.
 When the indexing loop is idle with a scheduled poll, ready work cancels
 that poll and schedules a zero-delay pass. Scheduling rather than calling
 the pass synchronously lets the producer finish its queue mutations first.
-The one-second idle/error poll remains a fallback. While a pass is active,
+The one-second idle/error poll remains a fallback. The pause after the model
+server failed (10 or 60 seconds) is the exception: ready work does not cut it
+short ([indexing-status-spec.md](indexing-status-spec.md)). While a pass is active,
 notifications do not start another pass: the existing drain loop picks up
 the work after the pass completes. Provider concurrency remains one for
 local inference and five for providers supporting parallel processing.

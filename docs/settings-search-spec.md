@@ -2,9 +2,7 @@
 
 ## Status
 
-Implemented, not released yet. Planned to ship after the 1.8.0 release so the
-settings tab does not change while 1.8.0 is checked. No user-visible copy
-changes.
+Released in 1.10.0. No user-visible copy changes.
 
 ## Problem
 
@@ -116,8 +114,8 @@ warnings left on the 1.8.0 branch.
   `unnamedRow()` and `renderSettingGroups()` (the `display()` fallback).
   `getSettingDefinitions()` returns `[]` unless `requireApiVersion("1.13.0")`,
   so 1.11/1.12 always take `display()`.
-- Definitions carry `name` (and `aliases` on Model provider) but no `desc`:
-  several descriptions are dynamic (current model, Apply, token usage) and
+- Definitions carry `name` (and `aliases` on Model provider and the three
+  exclusion rows, rules 5 and 7) but no `desc`: several descriptions are dynamic (current model, Apply, token usage) and
   copying every static description into a second literal would double the
   copy to keep in sync. Search therefore matches names and aliases only.
   Adding static `desc` is a follow-up if search by description is wanted.
