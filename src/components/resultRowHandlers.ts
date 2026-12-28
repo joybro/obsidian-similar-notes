@@ -1,6 +1,7 @@
 import type { HoverParent, PaneType, TFile, Workspace } from "obsidian";
 import { Menu, Platform } from "obsidian";
 import { useRef } from "react";
+import { findPassage } from "@/utils/findPassage";
 import { logRejection } from "@/utils/logRejection";
 import { triggerHoverLink } from "./hoverLinkPreview";
 import { paneFor } from "./openPane";
@@ -8,6 +9,18 @@ import type { ResultRowHandlers } from "./SearchResultRow";
 
 const openNote = (workspace: Workspace, file: TFile, pane: PaneType | boolean) => {
     logRejection(workspace.openLinkText(file.path, "", pane), "open note");
+};
+
+/**
+ * Opens the note at the passage, the way a click on a match in Obsidian's own
+ * search does: the place comes into view and the passage lights up. A passage
+ * that is no longer in the note opens the note at its top.
+ */
+const openNoteAt = async (workspace: Workspace, file: TFile, passage: string, pane: PaneType | boolean) => {
+    const content = await file.vault.cachedRead(file).catch(() => "");
+    const range = findPassage(content, passage);
+    const at = range && { eState: { match: { content, matches: [range] } } };
+    await workspace.openLinkText(file.path, "", pane, at ?? undefined);
 };
 
 /**
@@ -69,6 +82,10 @@ export const useResultRowHandlers = (
         onNoteClick: (e, file) => {
             e.preventDefault();
             openNote(workspace, file, paneFor(e.nativeEvent));
+        },
+        onPassageClick: (e, file, passage) => {
+            e.preventDefault();
+            logRejection(openNoteAt(workspace, file, passage, paneFor(e.nativeEvent)), "open note");
         },
         onNoteHover: (e, file) => {
             triggerHoverLink(

@@ -10,6 +10,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Results** · right-click menu: `Open to the right`, `Open in new window`
 
+-   **Go to the similar passage**: expand a result and click the passage to open the note right there, as in Obsidian's own search. The passage looked clickable before, but nothing happened.
+
 -   **Settings say when a reindex is needed**: "Include frontmatter in indexing and search" and "Content patterns" always carried a note about Reindex. It now shows only after you change the setting while notes are indexed, and Content patterns has a Reindex button next to it. Both go away once you reindex.
 
 ### Fixed

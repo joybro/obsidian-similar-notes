@@ -18,6 +18,8 @@ export type NoteDisplayMode = "title" | "path" | "smart";
 /** Handlers a result row needs from the view that owns it. */
 export interface ResultRowHandlers {
     onNoteClick: (e: React.MouseEvent, file: TFile) => void;
+    /** A press on the similar passage shown under an expanded row. */
+    onPassageClick: (e: React.MouseEvent, file: TFile, passage: string) => void;
     onNoteHover: (e: React.MouseEvent, file: TFile) => void;
     onContextMenu: (e: React.MouseEvent, file: TFile) => void;
     /** Present only when the Link button setting is on. */
@@ -29,10 +31,12 @@ const ANIMATION_DURATION_MS = 200;
 
 const SearchResultPreview = ({
     preview,
+    onPreviewClick,
     sourceChunk,
     isOpen,
 }: {
     preview: string;
+    onPreviewClick: (e: React.MouseEvent) => void;
     sourceChunk?: string;
     isOpen: boolean;
 }) => {
@@ -43,7 +47,14 @@ const SearchResultPreview = ({
                 !isOpen ? "is-collapsed" : ""
             }`}
         >
-            <div className="search-result-file-match tappable">{preview}</div>
+            <div
+                className="search-result-file-match tappable"
+                onClick={onPreviewClick}
+                {...middleClickProps(onPreviewClick)}
+                onKeyDown={undefined}
+            >
+                {preview}
+            </div>
             {sourceChunk && (
                 <div className="search-result-file-match tappable">
                     <div style={{ fontWeight: "bold", textAlign: "center" }}>
@@ -241,6 +252,7 @@ export const SearchResult = ({
             {shouldRender && (
                 <SearchResultPreview
                     preview={note.preview}
+                    onPreviewClick={(e) => handlers.onPassageClick(e, note.file, note.preview)}
                     sourceChunk={note.sourceChunk}
                     isOpen={!isAnimating}
                 />

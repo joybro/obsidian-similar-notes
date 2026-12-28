@@ -1,4 +1,4 @@
-import { renderHook } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
 import { Menu, Platform, type App, type TFile } from "obsidian";
 import { describe, expect, it, vi } from "vitest";
 import { paneFor } from "../openPane";
@@ -98,6 +98,27 @@ describe("result row click: where the note opens", () => {
             { path: "R&D/a b.md" } as TFile
         );
         expect(openLinkText.mock.calls).toEqual([["R&D/a b.md", "", pane]]);
+    });
+
+    const TEXT = "# Long\n\nThe similar passage of the note.";
+    const pressPassage = (passage: string, read: () => Promise<string>, init = {}) => {
+        const openLinkText = vi.fn().mockResolvedValue(undefined);
+        const { result } = renderHook(() => useResultRowHandlers({ openLinkText } as never, "vault"));
+        result.current.onPassageClick(
+            { preventDefault() {}, nativeEvent: new MouseEvent("click", init) } as never,
+            { path: "a b.md", vault: { cachedRead: read } } as never,
+            passage
+        );
+        return openLinkText;
+    };
+
+    it.each([
+        ["at the passage", "The similar passage of the note.", async () => TEXT, { eState: { match: { content: TEXT, matches: [[8, 40]] } } }],
+        ["at its top when the passage is gone", "A passage that was taken out.", async () => TEXT, undefined],
+        ["at its top when it cannot be read", "The similar passage of the note.", async () => Promise.reject(new Error("gone")), undefined],
+    ])("a passage opens the note %s", async (_what, passage, read, state) => {
+        const openLinkText = pressPassage(passage, read, { ctrlKey: true });
+        await waitFor(() => expect(openLinkText.mock.calls).toEqual([["a b.md", "", "tab", state]]));
     });
 
     it("on macOS Cmd is the modifier and Ctrl keeps opening a new tab", () => {

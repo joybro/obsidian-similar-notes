@@ -272,6 +272,18 @@ on macOS and Ctrl elsewhere.
 - In semantic search Alt alone still inserts a link and Shift+Enter still
   creates a note.
 
+A press on the similar passage under an expanded result opens the note at that
+passage, with the same keys, the way a press on a match in Obsidian's own
+search does (`eState.match` of `openLinkText`). The passage has always looked
+like such a match, and a press did nothing.
+
+- The place is where the passage stands in the note now. When the whole passage
+  is no longer there (edited since it was indexed, or a content pattern took a
+  part out), the first of its lines of 20 characters or more that is still in
+  the note tells the place; with none left the note opens at its top.
+- The part of the open note ("Source") is no target: it is on screen already.
+- The title of a result still opens the note where Obsidian opens it.
+
 ### 지도 변경분
 
 - `note-footer`와 `sidebar`의 결과 메뉴는 `Open in new tab` 다음에
@@ -339,4 +351,6 @@ before, whose Link buttons were refused.
   canvas, write in the card, then use Link in the sidebar and Alt+Enter in
   semantic search.
 - Section 9: `resultRowHandlers.test.ts`, `SearchResultRow.test.tsx` and
-  `SemanticSearchModal.rowActions.test.tsx` in `src/components/__tests__/`.
+  `SemanticSearchModal.rowActions.test.tsx` in `src/components/__tests__/`,
+  and `src/utils/__tests__/findPassage.test.ts`. By hand: expand a result that
+  is a long note and press its passage, in both views.

@@ -61,7 +61,7 @@ Obsidian CLI (`CLAUDE.md` § Manual Verification), and each pair is marked
   - error-model-limit: the server refused the model load for a rate or usage limit (429); red, held for every note, no button: "OpenAI's usage limit was reached. Check the limits in your OpenAI account, then click the Similar Notes icon in the status bar and choose Retry." ("Gemini's", or "The model server's" for Ollama and a typed address; "rate limit ... Wait a moment" when the answer says so; "then restart Obsidian" on a phone or tablet). Opening a note does not load again
   - error-model-load: any other failed model load (wrong model name, a cloud or Ollama server that refused the request); red, held for every note: "Couldn't load the model. Check the model in Settings."; changing the model in settings fills the panel without reopening the note
   - → hover-preview (overlay): Cmd+hover a result
-  - → note-footer (replace): open a result
+  - → note-footer (replace): open a result; a press on the similar passage under an expanded result opens the note at that passage (`docs/obsidian-host-integration-spec.md` §9)
 
 - screen: sidebar | states: loading, loading-downloading, empty, empty-no-note, ideal, ideal-linked, ideal-expanded, error-model-download, error-model-unreachable, error-model-server, error-model-limit, error-model-load, error-search
   - 무엇을 보여주나: same list as note-footer for the note in the most recently used main-area markdown tab (`docs/sidebar-toolbar-spec.md`) or in the selected canvas card, or shown by another plugin's view, then without Link buttons (`docs/obsidian-host-integration-spec.md` §10), in a right-sidebar leaf (sidebar result count setting), under a toolbar row with two buttons (`docs/sidebar-toolbar-spec.md`)

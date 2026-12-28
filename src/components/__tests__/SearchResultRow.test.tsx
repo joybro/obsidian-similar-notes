@@ -16,7 +16,7 @@ function shownRow() {
     const { container } = render(
         <SearchResult
             note={note}
-            handlers={{ onNoteClick, onNoteHover: vi.fn(), onContextMenu: vi.fn() }}
+            handlers={{ onNoteClick, onPassageClick: vi.fn(), onNoteHover: vi.fn(), onContextMenu: vi.fn() }}
             noteDisplayMode="title"
             allSimilarNotes={[note]}
             isCollapsed
@@ -25,6 +25,32 @@ function shownRow() {
     );
     return { onNoteClick, row: container.querySelector<HTMLElement>(".search-result-file-title")! };
 }
+
+describe("SearchResult: the similar passage", () => {
+    it("asks for its place on a press or a middle press, and the part of the open note does not", () => {
+        const onPassageClick = vi.fn();
+        const handlers = { onNoteClick: vi.fn(), onPassageClick, onNoteHover: vi.fn(), onContextMenu: vi.fn() };
+        const shown = { ...note, preview: "The similar passage", sourceChunk: "My own text" };
+        const { getByText } = render(
+            <SearchResult
+                note={shown}
+                handlers={handlers}
+                noteDisplayMode="title"
+                allSimilarNotes={[shown]}
+                isCollapsed={false}
+                onToggleCollapse={vi.fn()}
+            />
+        );
+        fireEvent.click(getByText("The similar passage"));
+        fireEvent(getByText("The similar passage"), new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+        fireEvent.click(getByText("My own text"));
+        expect(onPassageClick.mock.calls.map(([, file, passage]) => [file, passage])).toEqual([
+            [note.file, "The similar passage"],
+            [note.file, "The similar passage"],
+        ]);
+        expect(handlers.onNoteClick).not.toHaveBeenCalled();
+    });
+});
 
 describe("SearchResult: mouse buttons on the row", () => {
     it.each([
