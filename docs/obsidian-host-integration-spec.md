@@ -234,6 +234,24 @@ result, a picked link suggestion and Alt+Enter in semantic search.
 - What a dragged result carries stays `[[full path]]`: it is only read back by
   the drop handler (section 3), and is what another app gets.
 
+The Link button puts its link on the line after the note's last line, so links
+added one after another stay together. Where the last block would take that
+line in, it leaves a blank line first (`gapBeforeLinkAtEnd`):
+
+- a block with a name (`^name`): the name counts only at the end of its block,
+  so the link made it plain text and every link to that block was broken;
+- a footnote, a list item, a quote or a callout: the link became part of it;
+- HTML: Obsidian shows what follows as text, so the link was no link.
+
+The text decides, not Obsidian's cache, which is behind while the user types. A
+blank line too many is harmless, so a doubtful last block gets one. A code
+block or a comment left open at the end of the note still takes the link in.
+
+The row says "linked" at once. A link undone before Obsidian saved the note
+never reached its link records, and no event would come to take the tag back:
+5 seconds after the press the records are read once more, and the Link button
+returns when the link is not there.
+
 ## 9. Results open where an Obsidian link would
 
 A click on a result, and Enter in semantic search, open the note in the place
@@ -314,6 +332,8 @@ before, whose Link buttons were refused.
   two notes side by side, change each setting and compare both panels.
 - Section 8: `src/editor/__tests__/insertedLinkFormat.test.ts`. By hand: turn
   "Use [[Wikilinks]]" off, then insert a link in each of the four ways.
+  `src/utils/__tests__/linkAtEnd.test.ts` covers the blank line. By hand: end
+  a note with `Text ^name`, press Link, and follow a link to `#^name`.
 - Section 10: `src/utils/__tests__/viewUtils.test.ts` and
   `src/components/__tests__/noteLinkAction.test.ts`. By hand: put a note on a
   canvas, write in the card, then use Link in the sidebar and Alt+Enter in

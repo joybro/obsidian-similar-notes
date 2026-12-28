@@ -1,6 +1,7 @@
 import type { App, MarkdownView, TFile, Workspace } from "obsidian";
 import { Notice } from "obsidian";
 import { useEffect, useRef } from "react";
+import { gapBeforeLinkAtEnd } from "@/utils/linkAtEnd";
 import { logRejection } from "@/utils/logRejection";
 import { getTargetEditor } from "@/utils/viewUtils";
 
@@ -9,6 +10,9 @@ import { getTargetEditor } from "@/utils/viewUtils";
  * Shorter than anyone needs to read a row, longer than one press.
  */
 const LIST_SETTLE_MS = 1000;
+
+/** Obsidian saves an edited note within 2 seconds and then reads its links. */
+const LINK_READ_MS = 5000;
 
 /**
  * Append a link to `target` at the end of `source`.
@@ -35,7 +39,7 @@ export async function appendNoteLink(
         const { editor } = open;
         const lastLine = editor.lastLine();
         const line = editor.getLine(lastLine);
-        editor.replaceRange(`${line ? "\n" : ""}${link}\n`, {
+        editor.replaceRange(`${gapBeforeLinkAtEnd(editor.getValue())}${link}\n`, {
             line: lastLine,
             ch: line.length,
         });
@@ -43,7 +47,7 @@ export async function appendNoteLink(
     }
 
     await app.vault.process(source, (content) =>
-        `${content}${content && !content.endsWith("\n") ? "\n" : ""}${link}\n`
+        `${content}${gapBeforeLinkAtEnd(content)}${link}\n`
     );
 }
 
@@ -53,8 +57,8 @@ interface UseAddNoteLinkOptions {
     viewType: "sidebar" | "bottom";
     /** The note the current results were computed for. */
     sourceFile: TFile | null;
-    /** Called after the link is written, while the same note is still shown. */
-    markLinked: (target: TFile) => void;
+    /** Called while the same note is still shown: after the link is written, and when it turns out to be gone again. */
+    markLinked: (target: TFile, linked: boolean) => void;
 }
 
 /**
@@ -73,6 +77,23 @@ export function useAddNoteLink({
     const pendingLinksRef = useRef(new Set<string>());
     const shownSourceRef = useRef<TFile | null>(null);
     const listReplacedAtRef = useRef(-Infinity);
+    const checksRef = useRef(new Set<number>());
+
+    useEffect(() => {
+        const checks = checksRef.current;
+        return () => checks.forEach((check) => window.clearTimeout(check));
+    }, []);
+
+    // A link undone before the note was saved never reached Obsidian's link
+    // records, so no event comes to take the "linked" tag back.
+    const checkLater = (source: TFile, target: TFile) => {
+        const check = window.setTimeout(() => {
+            checksRef.current.delete(check);
+            const links = leaf.app.metadataCache.resolvedLinks[source.path];
+            if (leaf.file === source && !links?.[target.path]) markLinked(target, false);
+        }, LINK_READ_MS);
+        checksRef.current.add(check);
+    };
 
     // A press can change the list under the pointer: on the sidebar, while the
     // note in use is in its own window, it brings the main window forward, the
@@ -104,7 +125,8 @@ export function useAddNoteLink({
                 source,
                 target
             );
-            if (leaf.file === source) markLinked(target);
+            if (leaf.file === source) markLinked(target, true);
+            checkLater(source, target);
         } catch (error) {
             console.error("Failed to add a similar note link", error);
             new Notice("Could not add the link to the current note.");

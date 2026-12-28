@@ -256,9 +256,9 @@ const NoteBottomViewReact: React.FC<NoteBottomViewProps> = ({
         workspace,
         viewType,
         sourceFile: view.sourceFile,
-        markLinked: (target) => setFoundNotes((notes) =>
+        markLinked: (target, linked) => setFoundNotes((notes) =>
             notes.map((note) =>
-                note.file.path === target.path ? { ...note, isLinked: true } : note
+                note.file.path === target.path ? { ...note, isLinked: linked } : note
             )
         ),
     });

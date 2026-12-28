@@ -3,12 +3,12 @@ import { MarkdownView, TFile } from "obsidian";
 import { rememberCard } from "@/utils/viewUtils";
 import { appendNoteLink } from "../noteLinkAction";
 
-function editorView(file: TFile) {
+function editorView(file: TFile, text = "body") {
     const replaceRange = vi.fn();
     const view = Object.assign(new MarkdownView(), {
         file,
         getMode: () => "source",
-        editor: { lastLine: () => 0, getLine: () => "body", replaceRange },
+        editor: { lastLine: () => 0, getLine: () => text, getValue: () => text, replaceRange },
     });
     return { view, replaceRange };
 }
@@ -52,6 +52,19 @@ describe("appendNoteLink from the sidebar (no preferred view)", () => {
 
         expect(replaceRange).toHaveBeenCalledWith("\n[[Target]]\n", { line: 0, ch: 4 });
         expect(process).not.toHaveBeenCalled();
+    });
+
+    it("leaves a blank line after a block that would take the link in, in the editor and in the file", async () => {
+        const source = new TFile("src.md");
+        const { view, replaceRange } = editorView(source, "Text ^said");
+        const inEditor = makeApp(null, view);
+        await appendNoteLink(inEditor.app, inEditor.workspace, null, source, new TFile("Target.md"));
+        expect(replaceRange).toHaveBeenCalledWith("\n\n[[Target]]\n", { line: 0, ch: 10 });
+
+        const inFile = makeApp(null, null);
+        await appendNoteLink(inFile.app, inFile.workspace, null, source, new TFile("Target.md"));
+        const [, update] = inFile.process.mock.calls[0] as unknown as [TFile, (text: string) => string];
+        expect(update("Text ^said\n")).toBe("Text ^said\n\n[[Target]]\n");
     });
 
     it("rewrites the file when no editor shows the source note", async () => {

@@ -770,6 +770,7 @@ describe("SimilarNotesViewReact", () => {
         const editor = {
             lastLine: () => 1,
             getLine: () => "Unsaved text",
+            getValue: () => "> A quote\n\nUnsaved text",
             replaceRange: vi.fn(),
         };
         const generateMarkdownLink = vi.fn(() => "[Target](folder/Target.md)");
@@ -784,6 +785,68 @@ describe("SimilarNotesViewReact", () => {
         expect(mockOpenLinkText).not.toHaveBeenCalled();
         expect(await screen.findByLabelText("Already linked")).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Add link to Similar Note 1 at the end of this note" })).not.toBeInTheDocument();
+    });
+
+    test.each([
+        ["undone before the note was saved: the button is back", {}, false],
+        ["kept: the row stays linked", { "similar1.md": 1 }, true],
+    ])("a link %s", async (_case, links, linked) => {
+        const target = bottomViewModelSubject$.value.similarNoteEntries[0].file;
+        const known = "similar1.md" in links ? { [target.path]: 1 } : {};
+        const editor = { lastLine: () => 0, getLine: () => "Text", getValue: () => "Text", replaceRange: vi.fn() };
+        const app = {
+            fileManager: { generateMarkdownLink: () => "[[similar1]]" },
+            metadataCache: { resolvedLinks: { [currentFile.path]: known } },
+        };
+        Object.assign(mockLeaf, { app, file: currentFile, getMode: () => "source", editor });
+        renderLinkAction("bottom");
+        const button = await linkButton();
+        vi.useFakeTimers();
+        try {
+            await act(async () => fireEvent.click(button));
+            await act(async () => vi.advanceTimersByTime(4900));
+            expect(screen.getByLabelText("Already linked")).toBeInTheDocument();
+            await act(async () => vi.advanceTimersByTime(200));
+            expect(screen.queryAllByLabelText("Already linked")).toHaveLength(linked ? 1 : 0);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    test("the check of a link leaves the list of another note alone, and ends with the view", async () => {
+        const app = {
+            fileManager: { generateMarkdownLink: () => "[[similar1]]" },
+            metadataCache: { resolvedLinks: {} },
+            vault: { process: vi.fn(async () => undefined) },
+        };
+        Object.assign(mockLeaf, { app, file: currentFile, getMode: () => "preview" });
+        const { unmount } = renderLinkAction("bottom");
+        const button = await linkButton();
+        vi.useFakeTimers();
+        try {
+            await act(async () => fireEvent.click(button));
+            const other = createMockTFile("other.md");
+            (mockLeaf as { file: TFile }).file = other;
+            const { similarNoteEntries } = bottomViewModelSubject$.value;
+            act(() => bottomViewModelSubject$.next({
+                ...bottomViewModelSubject$.value,
+                currentFile: other,
+                similarNoteEntries: similarNoteEntries.map((entry) => ({ ...entry, isLinked: true })),
+            }));
+            await act(async () => vi.advanceTimersByTime(6000));
+            expect(screen.getAllByLabelText("Already linked")).toHaveLength(similarNoteEntries.length);
+
+            (mockLeaf as { file: TFile }).file = currentFile;
+            act(() => bottomViewModelSubject$.next({ ...bottomViewModelSubject$.value, currentFile, similarNoteEntries }));
+            await act(async () => vi.advanceTimersByTime(1100));
+            const before = vi.getTimerCount();
+            await act(async () => fireEvent.click(screen.getAllByRole("button", { name: /Add link to/ })[0]));
+            expect(vi.getTimerCount()).toBe(before + 1);
+            unmount();
+            expect(vi.getTimerCount()).toBe(before);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     test("appends atomically in reading mode and prevents duplicate clicks while saving", async () => {
