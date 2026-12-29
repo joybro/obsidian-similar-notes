@@ -19,7 +19,8 @@ interface FrontmatterRule {
 }
 
 function parseRule(line: string): FrontmatterRule | null {
-    const trimmed = line.trim();
+    // One visible text can be stored in two Unicode forms: compare in one.
+    const trimmed = line.normalize().trim();
     if (!trimmed) return null;
 
     const colonIndex = trimmed.indexOf(":");
@@ -63,7 +64,7 @@ function valueMatches(
     if (Array.isArray(fmValue)) {
         return fmValue.some((item) => valueMatches(item, ruleValue, tagKey));
     }
-    const fmString = String(fmValue);
+    const fmString = String(fmValue).normalize();
     if (tagKey) {
         return normalizeTag(fmString) === normalizeTag(ruleValue);
     }
@@ -84,7 +85,7 @@ export function shouldExcludeByFrontmatter(
         if (!rule) continue;
         const key = rule.key.toLowerCase();
         const matches = Object.entries(frontmatter).some(
-            ([name, value]) => name.toLowerCase() === key && propertyMatches(value, rule)
+            ([name, value]) => name.normalize().toLowerCase() === key && propertyMatches(value, rule)
         );
         if (matches) return true;
     }

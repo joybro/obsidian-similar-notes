@@ -154,3 +154,17 @@ describe("property names match whatever their case, as in Obsidian (frontmatter-
         expect(shouldExcludeByFrontmatter(frontmatter, [rule])).toBe(excluded);
     });
 });
+
+describe("one visible text in two Unicode forms (frontmatter-exclusion spec §1)", () => {
+    const [composed, split] = ["비공개".normalize("NFC"), "비공개".normalize("NFD")];
+    it.each<[string, Record<string, unknown>, string]>([
+        ["a tag", { tags: [split] }, `tags: ${composed}`],
+        ["a tag rule", { tags: [composed] }, `tags: ${split}`],
+        ["a value", { status: split }, `status: ${composed}`],
+        ["a property name", { [split]: true }, composed],
+        ["a property name in the rule", { [composed]: true }, split],
+    ])("%s", (_name, frontmatter, rule) => {
+        expect(composed).not.toBe(split);
+        expect(shouldExcludeByFrontmatter(frontmatter, [rule])).toBe(true);
+    });
+});

@@ -36,6 +36,9 @@ Matching details:
 - Rule values may be wrapped in single or double quotes (stripped), because
   vault frontmatter often quotes link values (`- "[[Private]]"`) and users
   will copy that form into the rule.
+- Names and values are compared in one Unicode form (NFC), here and in path
+  patterns: `개인` or `Übung` can be stored composed or split, and the two look
+  the same on screen.
 - The value part splits on the **first** `:` only, so values containing `:`
   work.
 
@@ -227,6 +230,14 @@ In the settings tab's exclusion group (renamed "Exclude files from index"):
   `(?!…)`, `(?<…)`). Bare groups are not advertised, but they worked before
   parentheses became literal; breaking them would silently index folders the
   user had excluded, and send them to a cloud provider when one is in use.
+  Besides its glob meaning, a pattern excludes the file or folder with exactly
+  that path, with or without the closing slash. So `[2024-01] Work/` names that
+  folder, though the brackets are a character range in a glob, and `Private`
+  excludes the folder `Private`, though as a glob it is only a file of that
+  name. A leading `/` is the top of the vault. This only ever adds to what is
+  excluded: a rule that quietly misses its folder sends those notes to a cloud
+  provider. `!` at the start stays a negation: `!Inbox/` excludes everything
+  outside `Inbox` (and a folder really named `!Inbox`).
 - **Frontmatter properties** — new textarea, one rule per line, syntax above.
 - Excluded-files preview shows both sources with a badge per row.
 - "Apply folder patterns" button renamed "Apply exclusion rules"; it syncs

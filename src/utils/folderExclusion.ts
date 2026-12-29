@@ -2,7 +2,7 @@ import type { TFile } from "obsidian";
 import picomatch from "picomatch";
 
 // Cache for compiled matchers to improve performance
-const matcherCache = new Map<string, picomatch.Matcher>();
+const matcherCache = new Map<string, (path: string) => boolean>();
 
 /**
  * Check if a file path matches any of the exclusion patterns.
@@ -37,7 +37,8 @@ export function filterMarkdownFiles(files: TFile[], patterns: string[]): TFile[]
 }
 
 /**
- * Check if a path matches a glob pattern using picomatch.
+ * Check if a path matches an exclusion pattern: as a glob (picomatch), or as
+ * the plain path of a file or folder.
  * 
  * @param path The file path to test
  * @param pattern The glob pattern
@@ -51,22 +52,37 @@ export function matchesGlobPattern(path: string, pattern: string): boolean {
         // Get cached matcher or create new one
         let matcher = matcherCache.get(pattern);
         if (!matcher) {
-            // Handle trailing slash - match as directory prefix
-            let adjustedPattern = pattern;
-            if (pattern.endsWith('/')) {
-                adjustedPattern = pattern + '**';
-            }
-            
-            matcher = picomatch(escapeLiteralParens(adjustedPattern));
+            matcher = compilePattern(pattern);
             matcherCache.set(pattern, matcher);
         }
         
-        return matcher(path);
+        return matcher(path.normalize());
     } catch {
         // If pattern is invalid, picomatch will throw
         // Return false for invalid patterns
         return false;
     }
+}
+
+/**
+ * A folder name can hold glob characters (`[2024-01] Work/`, `{a,b}/`) or be
+ * typed without its slash, and a rule that misses it sends the notes it is for
+ * to a cloud provider without a word. So a pattern also excludes the file or
+ * folder with exactly that path (frontmatter-exclusion spec §4).
+ */
+function compilePattern(pattern: string): (path: string) => boolean {
+    // Vault paths have no leading slash. The same visible name can be stored in
+    // two Unicode forms, and one pasted from Finder may be in the other.
+    const rooted = pattern.normalize().replace(/^\/+/, "");
+    const plain = rooted.replace(/\/+$/, "");
+    if (!plain) return () => false; // picomatch throws on an empty pattern
+
+    // Handle trailing slash - match as directory prefix
+    const glob = picomatch(
+        escapeLiteralParens(rooted.endsWith("/") ? `${rooted}**` : rooted)
+    );
+    return (path) =>
+        glob(path) || path === plain || path.startsWith(`${plain}/`);
 }
 
 /**

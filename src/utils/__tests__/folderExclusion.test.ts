@@ -106,6 +106,53 @@ describe("folderExclusion", () => {
             expect(shouldExcludeFile("Daily/x.md", patterns)).toBe(false);
         });
 
+        test.each([
+            "[2024-01] Work", "[A.B]", "[[Wiki]]", "{a,b}", "Work {1..3}", "a|b", "@(home)",
+        ])("excludes the folder named %s, whatever its characters mean in a glob", (folder) => {
+            for (const pattern of [folder, `${folder}/`, `/${folder}/`]) {
+                expect(shouldExcludeFile(`${folder}/x.md`, [pattern])).toBe(true);
+                expect(shouldExcludeFile(`${folder}/sub/x.md`, [pattern])).toBe(true);
+                expect(shouldExcludeFile(`Work/${folder}/x.md`, [pattern])).toBe(false);
+            }
+        });
+
+        test("a folder typed without its slash is that folder and no other", () => {
+            const patterns = ["Private"];
+            expect(shouldExcludeFile("Private/a.md", patterns)).toBe(true);
+            expect(shouldExcludeFile("Private notes/a.md", patterns)).toBe(false);
+            expect(shouldExcludeFile("Private.md", patterns)).toBe(false);
+            expect(shouldExcludeFile("Work/Private/a.md", patterns)).toBe(false);
+        });
+
+        test("excludes the one note named, whatever its characters mean in a glob", () => {
+            const patterns = ["Work/Plan (v1) [2-3].md"];
+            expect(shouldExcludeFile("Work/Plan (v1) [2-3].md", patterns)).toBe(true);
+            expect(shouldExcludeFile("Work/Plan (v1) [2-4].md", patterns)).toBe(false);
+        });
+
+        test("a leading slash is the top of the vault", () => {
+            expect(shouldExcludeFile("Private/a.md", ["/Private/"])).toBe(true);
+            expect(shouldExcludeFile("Work/a.md", ["/Work/*"])).toBe(true);
+            expect(shouldExcludeFile("Work/a.md", ["/"])).toBe(false);
+        });
+
+        test("matches a name in either Unicode form", () => {
+            for (const name of ["개인", "Übung"]) {
+                const [composed, split] = [name.normalize("NFC"), name.normalize("NFD")];
+                expect(composed).not.toBe(split);
+                expect(shouldExcludeFile(`${composed}/a.md`, [`${split}/`])).toBe(true);
+                expect(shouldExcludeFile(`${split}/a.md`, [`${composed}/`])).toBe(true);
+                expect(shouldExcludeFile(`x/${split}/a.md`, [`**/${composed}/*`])).toBe(true);
+            }
+        });
+
+        test("wildcards still match what they did", () => {
+            expect(shouldExcludeFile("b/x.md", ["[a-c]/"])).toBe(true);
+            expect(shouldExcludeFile("Work/x.md", ["*"])).toBe(false);
+            expect(shouldExcludeFile("Work/x.md", ["!Work/"])).toBe(false);
+            expect(shouldExcludeFile("Home/x.md", ["!Work/"])).toBe(true);
+        });
+
         test("should handle empty patterns array", () => {
             expect(shouldExcludeFile("any/file.md", [])).toBe(false);
         });
