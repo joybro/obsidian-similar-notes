@@ -34,6 +34,10 @@ Matching details:
   (`tags: private, work`) are each looked at. Obsidian 1.16.2 does not take such
   a line as tags, so this goes further than its search, on purpose: the line
   says what its writer meant, and a missed rule sends the note's text out.
+- A tag rule may be written as in Obsidian's search or in a note: `#private`,
+  `tag:#private`, `tag: private` and `tags: private` are one rule, whichever of
+  `tag` and `tags` the note uses. Several tags in a rule (`tags: private, work`)
+  exclude notes with any of them, since no tag holds a space or a comma.
 - The property name matches whatever its case, for every key: Obsidian finds
   tags in `Tags:` as well as in `tags:` (`parseFrontMatterTags`, 1.16.2). A rule
   that missed `Private: true` would send a note its owner believes excluded.

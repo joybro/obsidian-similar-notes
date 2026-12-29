@@ -198,3 +198,25 @@ describe("a tag rule covers nested tags and tags on one line (frontmatter-exclus
         expect(shouldExcludeByFrontmatter({ area: "private/health" }, ["area: private"])).toBe(false);
     });
 });
+
+describe("a tag rule in the words of Obsidian's search (frontmatter-exclusion spec §1)", () => {
+    it.each<[string, Record<string, unknown>, boolean]>([
+        ["#private", { tags: ["work", "Private/health"] }, true],
+        ["#private", { tag: "private" }, true],
+        ["#private", { tags: ["privateer"] }, false],
+        ["#private", { status: "private" }, false],
+        ["#area:private", { tags: ["private"] }, false],
+        ["#", { tags: ["private"] }, false],
+        ["tag:#private", { tags: ["private"] }, true],
+        ["tag: private", { Tags: ["private"] }, true],
+        ["tags: private", { tag: "private" }, true],
+        ["tags: private, work", { tags: ["work/plan"] }, true],
+        ["#private #work", { tags: ["work"] }, true],
+        ["tags: private, work", { tags: ["home"] }, false],
+        ["status: private", { tags: ["private"] }, false],
+        ["tag", { tags: ["private"] }, false],
+        ["tags", { tags: ["private"] }, true],
+    ])("%s on %o", (rule, frontmatter, excluded) => {
+        expect(shouldExcludeByFrontmatter(frontmatter, [rule])).toBe(excluded);
+    });
+});

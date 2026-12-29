@@ -5,6 +5,7 @@
  *   `key`        — exclude when the property exists and is not false/null
  *   `key: value` — exclude when the property equals the value, or the list
  *                  contains it
+ *   `#tag`       — the same as `tags: tag`
  * Property names match whatever their case, as Obsidian's own do.
  *
  * Matching runs against Obsidian's parsed frontmatter
@@ -22,6 +23,8 @@ function parseRule(line: string): FrontmatterRule | null {
     // One visible text can be stored in two Unicode forms: compare in one.
     const trimmed = line.normalize().trim();
     if (!trimmed) return null;
+    // No property name starts with "#": in YAML that is a comment.
+    if (trimmed.startsWith("#")) return { key: "tags", value: trimmed };
 
     const colonIndex = trimmed.indexOf(":");
     if (colonIndex === -1) {
@@ -63,10 +66,13 @@ function normalizeTag(value: string): string {
  * line meant them, and missing one would send the note to a cloud provider.
  */
 function tagsInclude(text: string, wanted: string): boolean {
-    if (!wanted) return false;
-    return text.split(/[,\s]+/).map(normalizeTag).some(
+    return tagsIn(text).some(
         (tag) => tag === wanted || tag.startsWith(`${wanted}/`)
     );
+}
+
+function tagsIn(text: string): string[] {
+    return text.split(/[,\s]+/).map(normalizeTag).filter((tag) => tag !== "");
 }
 
 function valueMatches(
@@ -78,7 +84,8 @@ function valueMatches(
         return fmValue.some((item) => valueMatches(item, ruleValue, tagKey));
     }
     const fmString = String(fmValue).normalize();
-    if (tagKey) return tagsInclude(fmString, normalizeTag(ruleValue));
+    // No tag holds a space or a comma: `tags: a, b` in a rule is either of them.
+    if (tagKey) return tagsIn(ruleValue).some((tag) => tagsInclude(fmString, tag));
     return fmString === ruleValue;
 }
 
@@ -96,11 +103,16 @@ export function shouldExcludeByFrontmatter(
         if (!rule) continue;
         const key = rule.key.toLowerCase();
         const matches = Object.entries(frontmatter).some(
-            ([name, value]) => name.normalize().toLowerCase() === key && propertyMatches(value, rule)
+            ([name, value]) => isRuleKey(name.normalize().toLowerCase(), key, rule) && propertyMatches(value, rule)
         );
         if (matches) return true;
     }
     return false;
+}
+
+/** `tag: x` and `tags: x` are one rule: Obsidian's search says `tag:`, its notes say `tags:`. */
+function isRuleKey(name: string, key: string, rule: FrontmatterRule): boolean {
+    return name === key || (rule.value !== undefined && isTagKey(name) && isTagKey(key));
 }
 
 function propertyMatches(fmValue: unknown, rule: FrontmatterRule): boolean {
