@@ -27,7 +27,13 @@ Matching details:
   resolve links in frontmatter values), matched literally. Renaming the
   `Private` note does not update the rule.
 - For keys `tag` / `tags`, both sides are normalized: trimmed, leading `#`
-  stripped, case-insensitive — mirroring Obsidian's tag semantics.
+  stripped, case-insensitive — mirroring Obsidian's tag semantics. A tag stands
+  for the tags nested in it too: `tags: private` excludes a note tagged
+  `private/health`, which Obsidian's own search finds for `tag:#private`, but
+  not `privateer` or `work/private`. Tags written on one line of text
+  (`tags: private, work`) are each looked at. Obsidian 1.16.2 does not take such
+  a line as tags, so this goes further than its search, on purpose: the line
+  says what its writer meant, and a missed rule sends the note's text out.
 - The property name matches whatever its case, for every key: Obsidian finds
   tags in `Tags:` as well as in `tags:` (`parseFrontMatterTags`, 1.16.2). A rule
   that missed `Private: true` would send a note its owner believes excluded.

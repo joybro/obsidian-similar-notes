@@ -168,3 +168,33 @@ describe("one visible text in two Unicode forms (frontmatter-exclusion spec §1)
         expect(shouldExcludeByFrontmatter(frontmatter, [rule])).toBe(true);
     });
 });
+
+describe("a tag rule covers nested tags and tags on one line (frontmatter-exclusion spec §1)", () => {
+    it.each<[string, unknown, boolean]>([
+        ["a nested tag", ["private/health"], true],
+        ["a nested tag in other capitals, with #", ["#Private/Health"], true],
+        ["several tags on one line", "work, private", true],
+        ["several tags with spaces only", "private work", true],
+        ["a nested tag on one line", "work,private/health", true],
+        ["a longer tag", ["privateer", "private-ish"], false],
+        ["the same name nested in another tag", ["work/private"], false],
+        ["no tags", null, false],
+    ])("%s", (_name, tags, excluded) => {
+        expect(shouldExcludeByFrontmatter({ tags }, ["tags: private"])).toBe(excluded);
+        expect(shouldExcludeByFrontmatter({ tags }, ["tags: #Private"])).toBe(excluded);
+    });
+
+    it("a rule for the nested tag leaves the tag above it alone", () => {
+        expect(shouldExcludeByFrontmatter({ tags: ["private"] }, ["tags: private/health"])).toBe(false);
+    });
+
+    it("a rule without a tag yet excludes nothing", () => {
+        expect(shouldExcludeByFrontmatter({ tags: "a, /b" }, ["tags: "])).toBe(false);
+        expect(shouldExcludeByFrontmatter({ tags: ["a"] }, ["tags: #"])).toBe(false);
+    });
+
+    it("only tags are read this way", () => {
+        expect(shouldExcludeByFrontmatter({ status: "private, work" }, ["status: private"])).toBe(false);
+        expect(shouldExcludeByFrontmatter({ area: "private/health" }, ["area: private"])).toBe(false);
+    });
+});

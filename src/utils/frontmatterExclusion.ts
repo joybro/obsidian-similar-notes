@@ -56,6 +56,19 @@ function normalizeTag(value: string): string {
     return value.trim().replace(/^#/, "").toLowerCase();
 }
 
+/**
+ * A tag also stands for the tags nested in it, as in Obsidian's search, where
+ * `tag:#private` finds `private/health`. Several tags on one line of text
+ * (`tags: private, work`) are no tags to Obsidian 1.16, but whoever wrote the
+ * line meant them, and missing one would send the note to a cloud provider.
+ */
+function tagsInclude(text: string, wanted: string): boolean {
+    if (!wanted) return false;
+    return text.split(/[,\s]+/).map(normalizeTag).some(
+        (tag) => tag === wanted || tag.startsWith(`${wanted}/`)
+    );
+}
+
 function valueMatches(
     fmValue: unknown,
     ruleValue: string,
@@ -65,9 +78,7 @@ function valueMatches(
         return fmValue.some((item) => valueMatches(item, ruleValue, tagKey));
     }
     const fmString = String(fmValue).normalize();
-    if (tagKey) {
-        return normalizeTag(fmString) === normalizeTag(ruleValue);
-    }
+    if (tagKey) return tagsInclude(fmString, normalizeTag(ruleValue));
     return fmString === ruleValue;
 }
 
