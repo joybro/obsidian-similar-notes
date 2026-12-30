@@ -69,7 +69,7 @@ describe("MainPlugin.onunload", () => {
     test("stops the settings tab before the index is released", async () => {
         const calls: string[] = [];
         const dispose = vi.spyOn(SimilarNotesSettingTab.prototype, "dispose").mockImplementation(() => { calls.push("tab"); });
-        const app = { workspace: { on: vi.fn(), onLayoutReady: vi.fn() } };
+        const app = { workspace: { on: vi.fn(), onLayoutReady: vi.fn() }, vault: { on: vi.fn() } };
         const plugin = new MainPlugin(app as never, { id: "similar-notes", version: "0.0.0" } as never);
         await plugin.onload();
         Object.assign(plugin, {

@@ -1073,4 +1073,30 @@ describe("a finished rule that is being changed", () => {
         expect(text()).toContain("open words");
         expect(text()).not.toContain("1234");
     });
+
+    // Obsidian fires one event for the folder and one for each note in it.
+    test.each(["folder first", "note first"])("an excluded folder that is renamed stays out (%s)", async (order) => {
+        const w = await world({ excludeFolderPatterns: ["Private/"] });
+        const note = w.files.get("Private/x.md")!;
+        w.files.delete("Private/x.md");
+        note.file.path = "Personal/x.md";
+        w.files.set("Personal/x.md", note);
+        const rename = (file: { path: string }, oldPath: string) => {
+            void w.settings.followRename(oldPath, file.path);
+            w.events.get("rename")!(file as TFile, oldPath);
+        };
+        const events = [() => rename({ path: "Personal" }, "Private"), () => rename(note.file, "Private/x.md")];
+        (order === "folder first" ? events : events.reverse()).forEach((fire) => fire());
+        await w.drainParallel();
+        await w.edit();
+        expect(w.leaked()).toBe(false);
+        // The rule taken away again: Apply rules brings the note in, as for any rule in force.
+        w.setRules({ excludeFolderPatterns: ["Private/"] });
+        w.queue.settleTypedRules();
+        await w.drainParallel();
+        expect(w.leaked()).toBe(false);
+        await w.queue.applyExclusionPatterns();
+        await w.drainParallel();
+        expect(w.leaked()).toBe(true);
+    });
 });

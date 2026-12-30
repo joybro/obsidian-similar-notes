@@ -1,7 +1,7 @@
 import type { SettingsService } from "@/application/SettingsService";
 import type { ErroredNoteStore } from "@/infrastructure/ErroredNoteStore";
 import type { IndexedNoteMTimeStore } from "@/infrastructure/IndexedNoteMTimeStore";
-import { filterMarkdownFiles } from "@/utils/folderExclusion";
+import { filterMarkdownFiles, followRename } from "@/utils/folderExclusion";
 import { isNoConnectionError } from "@/utils/noConnection";
 import { contentPatternsInUse, exclusionRulesOf, isNoteExcluded, type NoteExclusionSettings } from "@/utils/noteExclusion";
 import log from "loglevel";
@@ -272,6 +272,9 @@ export class NoteChangeQueue {
     }
 
     private onRename(file: TAbstractFile, oldPath: string): void {
+        // As the saved rules do (SettingsService.followRename).
+        const { excludeFolderPatterns } = this.appliedRules;
+        this.appliedRules = { ...this.appliedRules, excludeFolderPatterns: followRename(excludeFolderPatterns, oldPath, file.path) };
         if (!(file instanceof TFile) || file.extension !== "md") return;
         this.cancelPendingModification(oldPath);
         this.cancelPendingModification(file.path);

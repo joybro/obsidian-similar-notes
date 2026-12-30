@@ -40,6 +40,32 @@ describe("SettingsService while a rule is typed", () => {
         expect(svc.settleRules()).toBe(false);
     });
 
+    it("a renamed folder keeps its rule at once, without starting any typing", async () => {
+        const { svc, plugin, changes } = await start({ excludeFolderPatterns: ["Private/"] });
+        const done = svc.followRename("Private", "Personal");
+        // The rename events of its notes come right after, in the same tick.
+        expect(svc.get().excludeFolderPatterns).toEqual(["Private/", "Personal/"]);
+        expect(await done).toEqual(["Personal/"]);
+        expect(plugin.saveData.mock.lastCall?.[0]).toMatchObject({ excludeFolderPatterns: ["Private/", "Personal/"] });
+        expect(changes).toEqual([{ excludeFolderPatterns: ["Private/", "Personal/"] }]);
+        expect(svc.settleRules()).toBe(false);
+    });
+
+    it("a folder renamed while its rule is typed stays under the rule from before", async () => {
+        const { svc } = await start({ excludeFolderPatterns: ["Private/"] });
+        await svc.update({ excludeFolderPatterns: ["Priv"] });
+        await svc.followRename("Private", "Personal");
+        expect(svc.get().rulesBeforeTyping?.excludeFolderPatterns).toEqual(["Private/", "Personal/"]);
+        expect(svc.get().excludeFolderPatterns).toEqual(["Priv"]);
+    });
+
+    it("a rename that no rule names saves nothing", async () => {
+        const { svc, plugin, changes } = await start({ excludeFolderPatterns: ["Private/"] });
+        expect(await svc.followRename("Work", "Job")).toEqual([]);
+        expect(plugin.saveData).not.toHaveBeenCalled();
+        expect(changes).toEqual([]);
+    });
+
     it("does not write them to disk", async () => {
         const { svc, plugin } = await start({});
         await svc.update({ excludeFolderPatterns: ["Priv"] });

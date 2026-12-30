@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { filterMarkdownFiles, shouldExcludeFile, isValidGlobPattern } from "../folderExclusion";
+import { filterMarkdownFiles, followRename, shouldExcludeFile, isValidGlobPattern } from "../folderExclusion";
 import type { TFile } from "obsidian";
 
 // Helper to create mock TFile
@@ -210,5 +210,50 @@ describe("folderExclusion", () => {
             // Testing if our validation function works correctly
             // (picomatch rarely throws errors, so it's hard to find invalid patterns)
         });
+    });
+});
+
+describe("followRename", () => {
+    test.each([
+        ["a folder", ["Private/"], "Private", "Personal", "Personal/"],
+        ["a folder without the slash", ["Private"], "Private", "Personal", "Personal"],
+        ["a rule from the top of the vault", ["/Private/"], "Private", "Personal", "Personal/"],
+        ["a folder moved into another", ["Private/"], "Private", "Work/Private", "Work/Private/"],
+        ["a parent folder", ["Areas/Private/"], "Areas", "Zones", "Zones/Private/"],
+        ["a file", ["diary.md"], "diary.md", "journal.md", "journal.md"],
+        ["a wildcard under the folder", ["Private/**"], "Private", "Personal", "Personal/**"],
+        ["a name with glob characters", ["Work/"], "Work", "[2024-01] Work", "[2024-01] Work/"],
+        ["a name with an exclamation mark first", ["Inbox/"], "Inbox", "!Inbox", "\\!Inbox/"],
+        ["a name stored decomposed", ["\u00dcbung/"], "U\u0308bung", "Personal", "Personal/"],
+    ])("%s keeps its rule and gets one more", (_name, patterns, from, to, added) => {
+        expect(followRename(patterns, from, to)).toEqual([...patterns, added]);
+    });
+
+    test.each([
+        ["Work/", "Work", "[2024-01] Work"], ["Work/**", "Work", "[2024-01] Work"], ["Work/**", "Work", "a{b}*"],
+        ["Work/", "Work", "!Work"], ["Work/**", "Work", "!Work"], ["Work/*", "Work", "Old (2023)"],
+    ])("%s renamed from %s to %s excludes its notes there, and nothing else", (pattern, from, to) => {
+        const patterns = followRename([pattern], from, to);
+        expect(shouldExcludeFile(`${to}/n.md`, patterns)).toBe(true);
+        expect(shouldExcludeFile("other.md", patterns)).toBe(false);
+        expect(shouldExcludeFile("2 Work/n.md", patterns)).toBe(false);
+    });
+
+    test.each(["Archive/*", "Archive/*/*", "Archive/*/*/*"])("a place where %s excludes only a part gets the rule", (part) => {
+        const patterns = followRename(["Private/", part], "Private", "Archive/Private");
+        expect(patterns).toEqual(["Private/", part, "Archive/Private/"]);
+    });
+
+    test.each([
+        ["a file moved into an excluded folder", ["diary.md", "Archive/"], "diary.md", "Archive/diary.md"],
+        ["a folder no rule names", ["Private/"], "Work", "Job"],
+        ["a folder whose name only begins the same", ["Private/"], "Priv", "P"],
+        ["a note taken out of an excluded folder", ["Private/"], "Private/a.md", "a.md"],
+        ["a folder taken out of an excluded folder", ["Private/"], "Private/Sub", "Sub"],
+        ["a wildcard that only happens to match", ["**/Private/"], "Private", "Personal"],
+        ["a place that is excluded already", ["Private/", "Archive/"], "Private", "Archive/Private"],
+        ["a name that has its rule already", ["Private/", "Personal"], "Private", "Personal"],
+    ])("adds nothing for %s", (_name, patterns, from, to) => {
+        expect(followRename(patterns, from, to)).toBe(patterns);
     });
 });

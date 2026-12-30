@@ -4,6 +4,7 @@ import {
     changesModelChoice, hasIndexHere, type ModelChoice, modelChoiceOf,
     readDeviceChoice, withModelChoice, withSyncedKey, writeDeviceChoice,
 } from "./deviceModel";
+import { followRename } from "@/utils/folderExclusion";
 import { exclusionRulesOf, type ExclusionRules } from "@/utils/noteExclusion";
 
 export interface CachedModelInfo {
@@ -164,6 +165,28 @@ export class SettingsService {
         await this.save();
 
         this.newSettingsObservable$.next(newSettings);
+    }
+
+    /**
+     * A file or folder was renamed or moved: a path pattern that names it also
+     * covers its new path (followRename). Not typing, so it starts none; while a
+     * rule is typed, the ones from before it follow too. The rules are changed
+     * before the first await: the changes this rename queues are checked against
+     * them. Returns the added patterns.
+     */
+    async followRename(oldPath: string, newPath: string): Promise<string[]> {
+        const { excludeFolderPatterns: patterns, rulesBeforeTyping: before } = this.settings;
+        const followed = followRename(patterns, oldPath, newPath);
+        const followedBefore = before && followRename(before.excludeFolderPatterns, oldPath, newPath);
+        if (followed === patterns && followedBefore === before?.excludeFolderPatterns) return [];
+        this.settings = {
+            ...this.settings,
+            excludeFolderPatterns: followed,
+            rulesBeforeTyping: before && followedBefore && { ...before, excludeFolderPatterns: followedBefore },
+        };
+        await this.save();
+        this.newSettingsObservable$.next({ excludeFolderPatterns: followed });
+        return followed.filter((pattern) => !patterns.includes(pattern));
     }
 
     /**

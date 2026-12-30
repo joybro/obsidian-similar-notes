@@ -40,12 +40,26 @@ export function buildExcludePathsSetting(
             text.setPlaceholder("Templates/\nArchive/\n**/*.excalidraw.md\n**/drafts/*");
 
             const errorClass = "similar-notes-regexp-error";
+            const linesOf = (value: string) => value.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
+
+            // A pattern was added because its folder was renamed: with the old
+            // text in the field, the next key would take it out again. The news
+            // of a key comes after its save, when more may be typed: so compare
+            // with the settings as they are now, which follow every key at once.
+            const changes = settingsService.getNewSettingsObservable().subscribe((changed) => {
+                if (!text.inputEl.isConnected) return changes.unsubscribe();
+                if (!changed.excludeFolderPatterns) return;
+                const now = settingsService.get().excludeFolderPatterns.join("\n");
+                if (linesOf(text.inputEl.value).filter(isValidGlobPattern).join("\n") === now) return;
+                text.setValue(now);
+                onChanged();
+            });
 
             text.onChange(async (value) => {
                 let hasError = false;
                 text.inputEl.removeClass(errorClass);
 
-                const patterns = value.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
+                const patterns = linesOf(value);
                 const validPatterns: string[] = [];
 
                 for (const pattern of patterns) {

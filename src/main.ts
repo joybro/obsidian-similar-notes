@@ -5,6 +5,7 @@ import type { NoteIndexingService } from "./application/NoteIndexingService";
 import { SettingsService } from "./application/SettingsService";
 import { ModelLoadGate } from "./application/ModelLoadGate";
 import { buildPluginServices } from "./application/pluginServices";
+import { followRenamedExclusions } from "./application/renamedExclusions";
 import { migrateDataFile } from "./utils/migrateDataFile";
 import type { SimilarNoteCoordinator } from "./application/SimilarNoteCoordinator";
 import type { Command } from "./commands";
@@ -117,6 +118,7 @@ export default class MainPlugin extends Plugin {
 
     private registerEvents() {
         // Register events that need to be available early
+        followRenamedExclusions(this, this.settingsService);
         this.registerEvent(
             this.app.workspace.on("file-open", async (file) => {
                 rememberCard(this.app.workspace);

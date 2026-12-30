@@ -218,6 +218,35 @@ The exclusion behavior also has these consequences:
   applied after results were cached takes effect on the next open without
   editing the source.
 
+## §2.2 A renamed or moved folder keeps its rule
+
+A path pattern is text. When the folder it names was renamed or moved in
+Obsidian, the pattern named nothing any more, and every note in the folder was
+indexed as if it were new, and sent to a cloud provider, though the user had
+taken no rule away. So when a file or folder gets another path, each pattern that
+spells the old path gets a second pattern with the new one (`followRename`,
+`src/utils/folderExclusion.ts`), and a notice names the added patterns.
+
+- It also holds for a parent folder: `Areas/Private/` follows a rename of `Areas`.
+  And for a file that a pattern names.
+- **The old pattern stays.** Rename `Archive` to `Archive 2026` and make a new
+  `Archive`: it is excluded as before. A pattern can only exclude, so an old one
+  that names nothing does no harm.
+- Nothing is added when the new place is excluded already.
+- A note or subfolder taken *out* of an excluded folder is included, as before:
+  the pattern does not name it, and that is how a user includes it.
+- A pattern whose wildcard comes before the renamed part (`**/Private/`), a
+  negation (`!Inbox/`) and frontmatter rules are not followed.
+- The rules change in the rename event itself, before the first await, and the
+  check at processing time (§2) reads them then. So the order in which Obsidian
+  reports the folder and its notes does not matter. It is no typing: no rule is
+  half finished. While one is typed, the rules from before the typing follow too.
+- An open "Path patterns" field shows the added pattern. With the old text in it
+  the next key would save the rules without the new one.
+- **Not covered:** a rename outside Obsidian, or one that a sync tool brings from
+  another device. Obsidian reports a deletion and new files, which says nothing
+  about where they came from.
+
 ## §3 Status accounting
 
 `computeIndexStatus` and `visibleErroredEntries` take an

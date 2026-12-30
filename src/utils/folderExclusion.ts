@@ -86,6 +86,32 @@ function compilePattern(pattern: string): (path: string) => boolean {
 }
 
 /**
+ * The patterns after a file or folder got another path (renamed or moved, or
+ * one of its parent folders was). A pattern that spells the old path gets a
+ * second one with the new path: otherwise its notes would be indexed, and sent
+ * to a cloud provider, though nobody took the rule away. The old pattern stays:
+ * `Archive` may be renamed `Archive 2026` to make room for a new `Archive`
+ * (frontmatter-exclusion spec §2.2). The same array when nothing is added.
+ */
+export function followRename(patterns: string[], oldPath: string, newPath: string): string[] {
+    const old = oldPath.normalize();
+    // Excluded there already? `Archive/*` takes the folder `Archive/Private` by
+    // its name but not the notes in it, so ask for notes at two depths.
+    if (["x.md", "x/x.md"].every((note) => shouldExcludeFile(`${newPath}/${note}`, patterns))) return patterns;
+    const added = patterns.flatMap((pattern) => {
+        const rooted = pattern.normalize().replace(/^\/+/, "");
+        if (rooted !== old && !rooted.startsWith(`${old}/`)) return [];
+        const rest = rooted.slice(old.length);
+        // Beside a wildcard the pattern works as a glob only, so the glob
+        // characters of a name have to be plain ones there.
+        const name = /[*?[\]{}]/.test(rest) ? newPath.replace(/[\\*?[\]{}]/g, "\\$&") : newPath;
+        // `!` at the start would exclude everything else.
+        return [name.replace(/^!/, "\\!") + rest];
+    });
+    return added.length > 0 ? [...new Set([...patterns, ...added])] : patterns;
+}
+
+/**
  * Escape parentheses that are plain characters, as in folder names like
  * `Archive (2023)/`: picomatch reads a bare pair as a regex group and would
  * then match `Archive 2023/` instead. A pair stays a group when it is
