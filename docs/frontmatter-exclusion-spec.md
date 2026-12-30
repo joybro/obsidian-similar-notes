@@ -239,7 +239,11 @@ spells the old path gets a second pattern with the new one (`followRename`,
 - A note or subfolder taken *out* of an excluded folder is included, as before:
   the pattern does not name it, and that is how a user includes it.
 - A pattern whose wildcard comes before the renamed part (`**/Private/`), a
-  negation (`!Inbox/`) and frontmatter rules are not followed.
+  negation (`!Inbox/`) and frontmatter rules are not followed. With `**/_*/`,
+  taking the `_` away may be how a user includes a folder. When a folder is
+  renamed in place and its notes are excluded no more, a notice says so and names
+  the pattern to add. Nothing is said about a folder that was moved, nor about a
+  single note.
 - The rules change in the rename event itself, before the first await, and the
   check at processing time (§2) reads them then. So the order in which Obsidian
   reports the folder and its notes does not matter. It is no typing: no rule is
