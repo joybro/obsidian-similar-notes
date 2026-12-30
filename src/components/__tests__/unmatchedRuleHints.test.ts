@@ -45,6 +45,7 @@ function openTab(rules: { excludeFolderPatterns?: string[]; excludeFrontmatterRu
             await vi.advanceTimersByTimeAsync(0);
         },
         leave: (name: string) => row(name).querySelector("textarea")!.blur(),
+        settled: plugin.settleTypedRules,
     };
 }
 
@@ -80,6 +81,65 @@ it("waits until the field is left, and goes once the rule matches", async () => 
     await t.type(PATHS, "Private/");
     t.leave(PATHS);
     expect(t.hints(PATHS)).toEqual([]);
+});
+
+const mouse = (type: string) => document.body.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+
+it.each(["mouseup", "dragend", "contextmenu"])("does not move the button that is being pressed: the line waits for %s", async (release) => {
+    const t = openTab({}, NOTES);
+    await vi.advanceTimersByTimeAsync(0);
+    await t.type(PATHS, "Priv");
+    mouse("mousedown");
+    t.leave(PATHS);
+    expect(t.settled).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(t.hints(PATHS)).toEqual([]);
+    mouse(release);
+    // The click comes right after the release: the button is still where it was.
+    expect(t.hints(PATHS)).toEqual([]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.hints(PATHS)).toHaveLength(1);
+    // The other way round: the line goes away.
+    await t.type(PATHS, "Private/");
+    mouse("mousedown");
+    t.leave(PATHS);
+    expect(t.hints(PATHS)).toHaveLength(1);
+    mouse(release);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.hints(PATHS)).toEqual([]);
+});
+
+it("a press that ended in the field does not hold the line back", async () => {
+    const t = openTab({}, NOTES);
+    await vi.advanceTimersByTimeAsync(0);
+    await t.type(PATHS, "Priv");
+    mouse("mousedown");
+    mouse("mouseup");
+    t.leave(PATHS);
+    expect(t.hints(PATHS)).toHaveLength(1);
+});
+
+it("a press in the field, or another window in front, does not end the typing", async () => {
+    const t = openTab({}, NOTES);
+    await vi.advanceTimersByTimeAsync(0);
+    const stay = async () => {
+        mouse("mousedown");
+        mouse("mouseup");
+        document.activeElement!.dispatchEvent(new FocusEvent("blur"));
+        await vi.advanceTimersByTimeAsync(0);
+    };
+    await t.type(PATHS, "Priv");
+    await stay();
+    expect(t.hints(PATHS)).toEqual([]);
+    expect(t.settled).not.toHaveBeenCalled();
+    // Also after a press has ended the typing once.
+    mouse("mousedown");
+    t.leave(PATHS);
+    mouse("mouseup");
+    await vi.advanceTimersByTimeAsync(0);
+    await t.type(PATHS, "Private/");
+    await stay();
+    expect(t.hints(PATHS)).toHaveLength(1);
 });
 
 it("a tag rule: says that only the tags property counts", async () => {

@@ -13,7 +13,7 @@ async function openField(patterns: string[]) {
     await service.load();
     const page = document.body.appendChild(document.createElement("div"));
     const onChanged = vi.fn();
-    buildExcludePathsSetting(new Setting(page), service.get(), service, onChanged, () => undefined);
+    buildExcludePathsSetting(new Setting(page), service.get(), service, onChanged, { settle: () => undefined, redraw: () => undefined });
     const field = page.querySelector("textarea")!;
     const type = (value: string) => {
         field.value = value;

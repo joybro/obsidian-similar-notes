@@ -295,6 +295,10 @@ In the settings tab's exclusion group (renamed "Exclude files from index"):
     the tags property counts, not a tag in the text.
   - It is worked out when the tab is drawn and when a rule field is left, not at
     every key: half a name matches nothing.
+  - When the field is left by pressing something with the mouse, the line comes
+    or goes after that press. It comes above "Apply rules", often the next thing
+    to press, and would move the button away from under the mouse: the press
+    would do nothing. The Reindex line under "Content patterns" waits too.
 - "Apply folder patterns" button renamed "Apply exclusion rules"; it syncs
   the index against both path patterns and frontmatter rules (both flow
   through `analyzeSyncNeeds`).

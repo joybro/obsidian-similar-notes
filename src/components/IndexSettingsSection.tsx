@@ -283,9 +283,9 @@ export class IndexSettingsSection {
         const settings = settingsService.get();
 
         const onExclusionChanged = () => this.updateExcludedFilesList();
-        const onLeft = () => {
-            this.props.plugin.settleTypedRules();
-            this.ruleHints.update();
+        const onLeft = {
+            settle: () => this.props.plugin.settleTypedRules(),
+            redraw: () => this.ruleHints.update(),
         };
 
         return [
@@ -363,10 +363,10 @@ export class IndexSettingsSection {
                 text.inputEl.rows = 5;
                 text.inputEl.cols = 40;
                 text.setValue(settings.excludeRegexPatterns.join("\n"));
-                onFieldLeft(text.inputEl, () => {
-                    this.props.plugin.settleTypedRules();
+                onFieldLeft(text.inputEl, {
+                    settle: () => this.props.plugin.settleTypedRules(),
                     // Not at every key: on a phone the line would push the field down.
-                    this.reindexHints.update("excludeRegexPatterns");
+                    redraw: () => this.reindexHints.update("excludeRegexPatterns"),
                 });
                 const errorMessages: Map<number, string> = new Map();
                 const errorLineClass = "similar-notes-regexp-error";

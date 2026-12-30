@@ -11,14 +11,54 @@ import type { Setting } from "obsidian";
  * predicate.
  */
 
+export interface FieldLeft {
+    /** At once, before a button that was pressed to leave the field acts. */
+    settle: () => void;
+    /** Adds or removes lines, so it waits until that press is over. */
+    redraw: () => void;
+}
+
 /**
  * Calls back when the cursor leaves a field. A window that loses focus also
  * blurs its field, but the field stays the active element: whoever looks up a
  * folder name in another window has not finished the rule.
+ *
+ * Pressing a button blurs the field while the mouse is still down. A line that
+ * came or went right then would move the button away from under the mouse, and
+ * the press would do nothing.
  */
-export function onFieldLeft(inputEl: HTMLElement, onLeft: () => void): void {
+export function onFieldLeft(inputEl: HTMLElement, { settle, redraw }: FieldLeft): void {
+    const doc = inputEl.ownerDocument;
+    let pressed = false;
+    let waiting = false;
+    const onPress = () => { pressed = true; };
+    const onRelease = () => {
+        pressed = false;
+        if (!waiting) return;
+        waiting = false;
+        stop();
+        // After the click, which follows the release.
+        window.setTimeout(redraw, 0);
+    };
+    // A drag or a context menu can end a press without a mouseup.
+    const releases = ["mouseup", "dragend", "contextmenu"] as const;
+    const stop = () => {
+        doc.removeEventListener("mousedown", onPress, true);
+        releases.forEach((name) => doc.removeEventListener(name, onRelease, true));
+    };
+    inputEl.addEventListener("focus", () => {
+        doc.addEventListener("mousedown", onPress, true);
+        releases.forEach((name) => doc.addEventListener(name, onRelease, true));
+    });
     inputEl.addEventListener("blur", () => {
-        if (inputEl.ownerDocument.activeElement !== inputEl) onLeft();
+        if (doc.activeElement === inputEl) return;
+        settle();
+        if (pressed) {
+            waiting = true;
+            return;
+        }
+        stop();
+        redraw();
     });
 }
 
@@ -27,7 +67,7 @@ export function buildExcludePathsSetting(
     settings: SimilarNotesSettings,
     settingsService: SettingsService,
     onChanged: () => void,
-    onLeft: () => void
+    onLeft: FieldLeft
 ): void {
     setting
         .setName("Path patterns")
@@ -85,7 +125,7 @@ export function buildExcludeFrontmatterSetting(
     settings: SimilarNotesSettings,
     settingsService: SettingsService,
     onChanged: () => void,
-    onLeft: () => void
+    onLeft: FieldLeft
 ): void {
     setting
         .setName("Frontmatter properties")

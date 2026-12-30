@@ -280,7 +280,8 @@ after a folder is newly excluded or a file is deleted.)
   Reindex, its command, a model change. "Content patterns" is far from "Reindex
   notes", so its line has a Reindex button, and it follows the field when the
   field is left, not at every key: on a phone the line would push the field down
-  under the finger.
+  under the finger. Left by a press of the mouse, it waits until the press is
+  over (frontmatter-exclusion spec §4).
   - Known limits: what the index was built with is remembered until Obsidian
     closes, not saved, so the line is gone after a restart. A note edited between
     switching "Include frontmatter" and switching it back keeps the text it was
