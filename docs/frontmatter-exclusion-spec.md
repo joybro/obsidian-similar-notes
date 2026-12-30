@@ -232,7 +232,10 @@ spells the old path gets a second pattern with the new one (`followRename`,
 - **The old pattern stays.** Rename `Archive` to `Archive 2026` and make a new
   `Archive`: it is excluded as before. A pattern can only exclude, so an old one
   that names nothing does no harm.
-- Nothing is added when the new place is excluded already.
+- It is added when the new place is excluded already too. Move `Private` into
+  `Archive` and later out to `Work`: the rule has to know it as `Archive/Private`
+  by then, or its notes are indexed at the second move. Nothing is added when a
+  pattern spells the new path already.
 - A note or subfolder taken *out* of an excluded folder is included, as before:
   the pattern does not name it, and that is how a user includes it.
 - A pattern whose wildcard comes before the renamed part (`**/Private/`), a

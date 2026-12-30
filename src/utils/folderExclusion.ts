@@ -91,13 +91,12 @@ function compilePattern(pattern: string): (path: string) => boolean {
  * second one with the new path: otherwise its notes would be indexed, and sent
  * to a cloud provider, though nobody took the rule away. The old pattern stays:
  * `Archive` may be renamed `Archive 2026` to make room for a new `Archive`
- * (frontmatter-exclusion spec §2.2). The same array when nothing is added.
+ * (frontmatter-exclusion spec §2.2). It is added in a place that is excluded
+ * already too: moved on from there, the folder would have no rule that names it.
+ * The same array when nothing is added.
  */
 export function followRename(patterns: string[], oldPath: string, newPath: string): string[] {
     const old = oldPath.normalize();
-    // Excluded there already? `Archive/*` takes the folder `Archive/Private` by
-    // its name but not the notes in it, so ask for notes at two depths.
-    if (["x.md", "x/x.md"].every((note) => shouldExcludeFile(`${newPath}/${note}`, patterns))) return patterns;
     const added = patterns.flatMap((pattern) => {
         const rooted = pattern.normalize().replace(/^\/+/, "");
         if (rooted !== old && !rooted.startsWith(`${old}/`)) return [];
@@ -108,7 +107,8 @@ export function followRename(patterns: string[], oldPath: string, newPath: strin
         // `!` at the start would exclude everything else.
         return [name.replace(/^!/, "\\!") + rest];
     });
-    return added.length > 0 ? [...new Set([...patterns, ...added])] : patterns;
+    const followed = [...new Set([...patterns, ...added])];
+    return added.some((pattern) => !patterns.includes(pattern)) ? followed : patterns;
 }
 
 /**

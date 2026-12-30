@@ -239,21 +239,29 @@ describe("followRename", () => {
         expect(shouldExcludeFile("2 Work/n.md", patterns)).toBe(false);
     });
 
-    test.each(["Archive/*", "Archive/*/*", "Archive/*/*/*"])("a place where %s excludes only a part gets the rule", (part) => {
+    test.each(["Archive/", "Archive/*", "Archive/*/*"])("a place that %s excludes gets the rule too", (part) => {
         const patterns = followRename(["Private/", part], "Private", "Archive/Private");
         expect(patterns).toEqual(["Private/", part, "Archive/Private/"]);
     });
 
     test.each([
-        ["a file moved into an excluded folder", ["diary.md", "Archive/"], "diary.md", "Archive/diary.md"],
         ["a folder no rule names", ["Private/"], "Work", "Job"],
         ["a folder whose name only begins the same", ["Private/"], "Priv", "P"],
         ["a note taken out of an excluded folder", ["Private/"], "Private/a.md", "a.md"],
         ["a folder taken out of an excluded folder", ["Private/"], "Private/Sub", "Sub"],
         ["a wildcard that only happens to match", ["**/Private/"], "Private", "Personal"],
-        ["a place that is excluded already", ["Private/", "Archive/"], "Private", "Archive/Private"],
-        ["a name that has its rule already", ["Private/", "Personal"], "Private", "Personal"],
+        ["a name that has its rule already", ["Private/", "Personal/"], "Private", "Personal"],
     ])("adds nothing for %s", (_name, patterns, from, to) => {
         expect(followRename(patterns, from, to)).toBe(patterns);
+    });
+
+    test.each([
+        ["a folder", "Private/", "Private", "/n.md"],
+        ["a file", "diary.md", "diary.md", ""],
+    ])("%s moved into an excluded folder and out again stays excluded", (_name, rule, name, note) => {
+        const inside = followRename([rule, "Archive/"], name, `Archive/${name}`);
+        const outside = followRename(inside, `Archive/${name}`, `Work/${name}`);
+        expect(shouldExcludeFile(`Work/${name}${note}`, outside)).toBe(true);
+        expect(shouldExcludeFile("Work/other.md", outside)).toBe(false);
     });
 });
