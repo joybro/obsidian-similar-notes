@@ -22,6 +22,7 @@ import type MainPlugin from "../main";
 import { renderErroredFilesList } from "./erroredFilesList";
 import { RegexpExclusionTester } from "./regexpExclusionTester";
 import { ReindexHints } from "./reindexHint";
+import { UnmatchedRuleHints } from "./unmatchedRuleHints";
 import { unnamedRow, type SettingRow, type SettingRowGroup } from "./settingDefinitions";
 
 interface IndexSettingsSectionProps {
@@ -48,9 +49,11 @@ export class IndexSettingsSection {
     private retryErroredButton?: HTMLButtonElement;
     private regexpTester: RegexpExclusionTester;
     private reindexHints: ReindexHints;
+    private ruleHints: UnmatchedRuleHints;
 
     constructor(private props: IndexSettingsSectionProps) {
         this.regexpTester = new RegexpExclusionTester(props.settingsService);
+        this.ruleHints = new UnmatchedRuleHints(props.app, () => this.exclusionSettings());
         this.reindexHints = new ReindexHints(
             () => props.settingsService.get(),
             () => props.mTimeStore?.getCurrentIndexedNoteCount() === 0
@@ -151,6 +154,7 @@ export class IndexSettingsSection {
                     this.renderStats(getStats().indexedChunkCount);
                     this.updateErroredFilesList();
                     this.updateExcludedFilesList();
+                    this.ruleHints.update();
                     this.regexpTester.run();
                     onStatsRendered?.();
                 }, 0);
@@ -279,7 +283,10 @@ export class IndexSettingsSection {
         const settings = settingsService.get();
 
         const onExclusionChanged = () => this.updateExcludedFilesList();
-        const onLeft = () => this.props.plugin.settleTypedRules();
+        const onLeft = () => {
+            this.props.plugin.settleTypedRules();
+            this.ruleHints.update();
+        };
 
         return [
             // Exclude by path pattern
@@ -288,14 +295,20 @@ export class IndexSettingsSection {
                 // Users' words for this (issue #14 "Folder exclusion setting"):
                 // Obsidian's search does not index the group heading.
                 aliases: ["Exclude folders", "Exclude files"],
-                render: (setting) => buildExcludePathsSetting(setting, settings, settingsService, onExclusionChanged, onLeft),
+                render: (setting) => {
+                    buildExcludePathsSetting(setting, settings, settingsService, onExclusionChanged, onLeft);
+                    this.ruleHints.attachPaths(setting.descEl);
+                },
             },
             // Exclude by frontmatter rule
             {
                 name: "Frontmatter properties",
                 // Issue #42 "yaml metadata based exclusions".
                 aliases: ["Exclude by property", "YAML"],
-                render: (setting) => buildExcludeFrontmatterSetting(setting, settings, settingsService, onExclusionChanged, onLeft),
+                render: (setting) => {
+                    buildExcludeFrontmatterSetting(setting, settings, settingsService, onExclusionChanged, onLeft);
+                    this.ruleHints.attachFrontmatter(setting.descEl);
+                },
             },
             // Excluded files preview
             unnamedRow((setting) => {
@@ -409,6 +422,7 @@ export class IndexSettingsSection {
         this.erroredFilesList = undefined;
         this.retryErroredButton = undefined;
         this.regexpTester.reset();
+        this.ruleHints.reset();
     }
 
     private updateErroredFilesList(): void {

@@ -279,6 +279,19 @@ In the settings tab's exclusion group (renamed "Exclude files from index"):
   outside `Inbox` (and a folder really named `!Inbox`).
 - **Frontmatter properties** — new textarea, one rule per line, syntax above.
 - Excluded-files preview shows both sources with a badge per row.
+- A rule that matches nothing keeps nothing out, and with a cloud provider the
+  notes it was meant for are sent. So a line under the field names each such
+  rule: a misspelled one, or one whose folder was renamed where §2.2 cannot
+  follow it (outside Obsidian, on another device, before that version).
+  - Path patterns: nothing in the vault matches, no file and no folder. A folder
+    without notes counts as matched. The patterns of a new install
+    (`DEFAULT_PATH_PATTERNS`) and hidden folders (`.trash/`) are never named:
+    they name nothing in most vaults.
+  - Frontmatter rules: no note's properties match. Nothing is said while
+    Obsidian has not read every note yet. For a tag rule the line adds that only
+    the tags property counts, not a tag in the text.
+  - It is worked out when the tab is drawn and when a rule field is left, not at
+    every key: half a name matches nothing.
 - "Apply folder patterns" button renamed "Apply exclusion rules"; it syncs
   the index against both path patterns and frontmatter rules (both flow
   through `analyzeSyncNeeds`).

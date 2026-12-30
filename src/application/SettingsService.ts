@@ -65,6 +65,9 @@ export interface SimilarNotesSettings {
     semanticLinkTrigger: string; // Editor prefix that opens semantic link suggestions ([[? alternative). Empty = disabled.
 }
 
+/** The path patterns of a new install. Most vaults have none of these folders. */
+export const DEFAULT_PATH_PATTERNS = ["Templates/", "Archive/", ".trash/", "Excalidraw/"];
+
 const DEFAULT_SETTINGS: SimilarNotesSettings = {
     modelProvider: "builtin", // Default to built-in models
     modelId: "sentence-transformers/all-MiniLM-L6-v2",
@@ -75,7 +78,7 @@ const DEFAULT_SETTINGS: SimilarNotesSettings = {
     // Excalidraw/ holds drawings stored as base64-compressed JSON — binary data
     // that can't be embedded and isn't meaningful to index (#46). Only applies to
     // new installs; existing users' saved patterns are untouched by the merge.
-    excludeFolderPatterns: ["Templates/", "Archive/", ".trash/", "Excalidraw/"], // Default exclusion patterns
+    excludeFolderPatterns: DEFAULT_PATH_PATTERNS,
     excludeRegexPatterns: [], // Default to no exclusion patterns
     excludeFrontmatterRules: [], // Default to no frontmatter exclusion rules
     regexpTestInputText: "", // Default to empty test input

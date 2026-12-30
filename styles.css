@@ -549,7 +549,8 @@ select option:disabled {
 }
 
 /* Under a setting that was changed and needs a reindex (reindexHint.ts). */
-.similar-notes-reindex-hint {
+.similar-notes-reindex-hint,
+.similar-notes-rule-hint {
     margin-top: var(--size-4-2);
     color: var(--text-normal);
 }

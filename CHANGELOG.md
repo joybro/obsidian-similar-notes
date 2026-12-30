@@ -14,6 +14,8 @@ All notable changes to this project will be documented in this file.
 
 -   **Settings say when a reindex is needed**: "Include frontmatter in indexing and search" and "Content patterns" always carried a note about Reindex. It now shows only after you change the setting while notes are indexed, and Content patterns has a Reindex button next to it. Both go away once you reindex.
 
+-   **Settings name an exclusion rule that matches nothing**: a path pattern with a typo, or one whose folder was renamed outside Obsidian or on another device, kept nothing out and nothing told you. A line under "Path patterns" or "Frontmatter properties" now names it. The patterns every new vault starts with, such as `Templates/`, are not named.
+
 ### Fixed
 
 -   **Without a connection, a phone no longer points to the model settings**: when OpenAI, Gemini or your own server could not be reached from a phone, the notice and the panel said "Check the model in Settings." They now name the connection or the server, and notes that failed for this are tried again once the server answers. On iOS this works with the phone set to English.
