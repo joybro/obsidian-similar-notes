@@ -186,14 +186,25 @@ describe("SemanticSearchModal: the row acted on is the note that opens", () => {
         expect(modal.editor.text).toBe("[[Beta]] ");
     });
 
-    test("pointing at a row highlights it, and Enter opens it", async () => {
+    test("moving the mouse over a row highlights it, and Enter opens it", async () => {
         const modal = await searchedModal();
         act(() => {
-            fireEvent.mouseEnter(modal.row("Gamma"));
+            fireEvent.mouseMove(modal.row("Gamma"));
         });
         expect(modal.highlighted()).toEqual(["Gamma"]);
         modal.press("Enter");
         expect(modal.opened).toEqual([{ path: "home/Gamma.md", pane: false }]);
+    });
+
+    // Chromium sends these when a row is drawn or scrolled under a mouse that lies still.
+    test("a row that comes under a still mouse is not highlighted", async () => {
+        const modal = await searchedModal();
+        act(() => {
+            fireEvent.mouseOver(modal.row("Gamma"));
+            fireEvent.mouseEnter(modal.row("Gamma"));
+        });
+        modal.press("Enter");
+        expect(modal.opened).toEqual([{ path: "work/Alpha.md", pane: false }]);
     });
 
     test("a new search puts the highlight back on the first row", async () => {

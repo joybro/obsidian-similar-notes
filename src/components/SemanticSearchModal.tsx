@@ -104,7 +104,9 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({
             className={`suggestion-item mod-complex ${isSelected ? "is-selected" : ""}`}
             onClick={handleClick}
             {...middleClickProps(handleClick)}
-            onMouseEnter={onSelect}
+            // Not onMouseEnter: that also comes when the results are drawn or
+            // scrolled under a mouse nobody moved, and Enter would open that row.
+            onMouseMove={onSelect}
         >
             <div className="suggestion-content">
                 <div className="suggestion-title">{displayText}</div>

@@ -271,6 +271,10 @@ on macOS and Ctrl elsewhere.
   it always has here.
 - In semantic search Alt alone still inserts a link and Shift+Enter still
   creates a note.
+- In semantic search the first result is the chosen one until an arrow key or
+  the mouse chooses another. Only a mouse that moves does: a row that is drawn
+  or scrolled under a mouse nobody moved is not chosen, as in Obsidian's quick
+  switcher.
 
 A press on the similar passage under an expanded result opens the note at that
 passage, with the same keys, the way a press on a match in Obsidian's own
