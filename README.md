@@ -2,7 +2,7 @@
 
 When you open a note, similar notes appear at the bottom of it, and they refresh a few seconds after you edit.
 
-Find semantically similar notes using AI. Choose local models for privacy or cloud APIs for flexibility.
+It finds them by meaning, with a small AI model. On desktop the model runs on your computer, and no note text is sent anywhere unless you choose a cloud API or another server.
 
 ### Similar Notes View
 
