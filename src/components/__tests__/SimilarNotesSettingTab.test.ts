@@ -78,13 +78,20 @@ function readGroups(containerEl: HTMLElement): [string, string[]][] {
 }
 
 // Baseline captured from display() BEFORE the getSettingDefinitions change. The declarative refactor must render exactly these rows, in order.
-const COMMON_TAIL: [string, string[]][] = [
+const LOCAL_TAIL: [string, string[]][] = [
     ["Index", ["Index statistics", "Indexing delay", "Include frontmatter in indexing and search", "Reindex notes", "", "Retry errored notes"]],
     ["Exclude files from index", ["Path patterns", "Frontmatter properties", "", "Apply exclusion rules"]],
     ["Exclude content from index", ["Content patterns", ""]],
     ["Display", ["Show similar notes at the bottom of notes", "Note display mode", "Title property", "Semantic link trigger", "Show source chunk in results", "Show link button on results", "Number of results in sidebar", "Number of results at bottom", "Minimum similarity"]],
     ["Debug and support", ["Log level", "Copy environment info", "Report a bug"]],
 ];
+
+// With a cloud provider the Display group also offers link suggestions in excluded notes.
+const CLOUD_TAIL = LOCAL_TAIL.map(([heading, rows]): [string, string[]] => [
+    heading,
+    rows.flatMap((row) => (row === "Semantic link trigger" ? [row, "Link suggestions in excluded notes"] : [row])),
+]);
+const tailFor = (provider: string) => (provider === "openai" || provider === "gemini" ? CLOUD_TAIL : LOCAL_TAIL);
 
 const API_USAGE: [string, string[]] = ["API usage", ["Token usage", "Price per 1M tokens", "Reset statistics"]];
 
@@ -109,7 +116,7 @@ describe("SimilarNotesSettingTab display()", () => {
         it(`renders the same groups and rows as before for ${provider}`, () => {
             const tab = makeTab(provider);
             tab.display();
-            expect(readGroups(tab.containerEl)).toEqual([...BASELINE[provider], ...COMMON_TAIL]);
+            expect(readGroups(tab.containerEl)).toEqual([...BASELINE[provider], ...tailFor(provider)]);
         });
     }
 });
@@ -260,7 +267,7 @@ describe("SimilarNotesSettingTab getSettingDefinitions() (Obsidian 1.13+)", () =
                     g.heading ?? "",
                     g.items.filter((item) => isVisible(item.visible)).map((item) => item.name),
                 ]);
-            expect(visibleGroups).toEqual([...BASELINE[provider], ...COMMON_TAIL]);
+            expect(visibleGroups).toEqual([...BASELINE[provider], ...tailFor(provider)]);
         });
 
         it(`each definition's name is the name its builder sets (${provider})`, () => {

@@ -211,6 +211,12 @@ The exclusion behavior also has these consequences:
   the property is typed. They do not open either when a content pattern hides
   any part of the query in the note's text. The semantic search window is not limited: its query is
   what the user types there, not note text.
+  The user can open them in excluded notes again with the setting "Link
+  suggestions in excluded notes" (`linkSuggestionsInExcludedNotes`, off by
+  default, Display group, shown with a cloud provider only): notes are often
+  excluded to keep them out of results (daily notes), not to keep their text on
+  the device (issue #63). Its description says that what is typed after the
+  trigger is then sent. A content pattern hides its text with the setting on too.
 - The results cache (`SimilarNoteCoordinator`, keyed on the source note's
   mtime and dropped when the index changes) does not decide exclusion. Every read and every refresh drops targets
   that are excluded *now* (path patterns or frontmatter rules), and an

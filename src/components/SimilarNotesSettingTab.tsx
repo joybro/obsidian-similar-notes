@@ -18,6 +18,7 @@ import type MainPlugin from "../main";
 import { ModelSettingsSection } from "./ModelSettingsSection";
 import { IndexSettingsSection } from "./IndexSettingsSection";
 import { renderSettingGroups, type SettingRow, type SettingRowGroup } from "./settingDefinitions";
+import { linkSuggestionSettingRows } from "./linkSuggestionSettings";
 import { noteTitleSettingRows } from "./noteTitleSettings";
 import { logRejection } from "@/utils/logRejection";
 
@@ -292,29 +293,7 @@ export class SimilarNotesSettingTab extends PluginSettingTab {
                     });
             } },
             ...noteTitleSettingRows(this.settingsService),
-            // Semantic link trigger
-            { name: "Semantic link trigger", render: (setting: Setting) => {
-                setting
-                    .setName("Semantic link trigger")
-                    .setDesc(
-                        "Type this prefix in the editor to get semantic note suggestions and insert a [[link]]. Leave empty to disable. Cannot start with '['."
-                    )
-                    .addText((text) => {
-                        text
-                            .setValue(settings.semanticLinkTrigger)
-                            .setPlaceholder(";;")
-                            .onChange(async (value) => {
-                                const trigger = value.trim();
-                                // Reject '[' prefixes so the trigger can never
-                                // re-collide with Obsidian's built-in [[ suggester.
-                                if (trigger.startsWith("[")) return;
-                                await this.settingsService.update({
-                                    semanticLinkTrigger: trigger,
-                                });
-                            });
-                        text.inputEl.addClass("similar-notes-input-w80");
-                    });
-            } },
+            ...linkSuggestionSettingRows(this.settingsService),
             // Show source chunk
             { name: "Show source chunk in results", render: (setting: Setting) => {
                 setting

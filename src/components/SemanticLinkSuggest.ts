@@ -156,7 +156,8 @@ export class SemanticLinkSuggest
     }
 
     /**
-     * Whether the note is excluded, or a content pattern hides the query, and
+     * Whether the note is excluded (and the user has not allowed suggestions in
+     * excluded notes), or a content pattern hides the query, and
      * the search would send its words to a cloud provider: what follows the trigger is the rest of the note's own
      * line (frontmatter-exclusion spec §2.1). The editor's text is checked as
      * well as the metadata cache, which has not seen a property just typed.
@@ -164,10 +165,15 @@ export class SemanticLinkSuggest
     private mustStayOnDevice(file: TFile | null, editor: Editor, cursor: EditorPosition, query: string): boolean {
         const settings = this.settingsService.get();
         if (!isCloudProvider(settings.modelProvider)) return false;
-        if (file && this.isExcluded(file.path)) return true;
-        const rules = rulesInUse(settings).excludeFrontmatterRules;
-        // Without rules the answer is no; do not read the note on every key.
-        if (rules.length > 0 && isTextExcluded(editor.getValue(), rules)) return true;
+        // The user may allow suggestions in excluded notes: many are excluded
+        // to keep them out of results, not to keep their text on the device.
+        // A content pattern still hides its text below.
+        if (!settings.linkSuggestionsInExcludedNotes) {
+            if (file && this.isExcluded(file.path)) return true;
+            const rules = rulesInUse(settings).excludeFrontmatterRules;
+            // Without rules the answer is no; do not read the note on every key.
+            if (rules.length > 0 && isTextExcluded(editor.getValue(), rules)) return true;
+        }
         const patternLists = contentPatternsInUse(settings);
         if (patternLists.every((patterns) => patterns.length === 0)) return false;
         const end = editor.posToOffset(cursor);

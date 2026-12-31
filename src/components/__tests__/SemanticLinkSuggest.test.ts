@@ -141,6 +141,34 @@ describe("in an excluded note (frontmatter-exclusion spec §2.1)", () => {
         expect(info !== null).toBe(opens);
     });
 
+    // Issue #63: daily notes excluded to keep them out of results, not to keep them private.
+    it.each<[string, string, string | null, string]>([
+        ["a note excluded by path", "openai", "Diary/a.md", PLAIN],
+        ["the same with Gemini", "gemini", "Diary/a.md", PLAIN],
+        ["a note excluded by a property", "openai", "a.md", PRIVATE],
+    ])("opens in %s once the user allows it", (_name, modelProvider, path, text) => {
+        const suggest = makeSuggest({
+            settings: { modelProvider, excludeFrontmatterRules: ["private"], linkSuggestionsInExcludedNotes: true },
+            isExcluded: (p) => p.startsWith("Diary/"),
+        });
+        expect(suggest.onTrigger(cursor, editorOf(text), path === null ? null : fileAt(path))).not.toBeNull();
+    });
+
+    it("still keeps text a content pattern hides when excluded notes are allowed", () => {
+        const text = "secret: I;;told Kim";
+        const suggest = makeSuggest({
+            settings: {
+                modelProvider: "openai", excludeFolderPatterns: [], excludeFrontmatterRules: [],
+                excludeRegexPatterns: ["secret:.*"], linkSuggestionsInExcludedNotes: true,
+            },
+            isExcluded: () => true,
+        });
+        const editor = {
+            getLine: () => text, getValue: () => text, posToOffset: (pos: { ch: number }) => pos.ch,
+        } as never;
+        expect(suggest.onTrigger({ line: 0, ch: text.length }, editor, fileAt("Diary/a.md"))).toBeNull();
+    });
+
     // The query is the rest of the note's own line, which a content pattern may hide.
     const noRules = { excludeFolderPatterns: [], excludeFrontmatterRules: [] };
     const LINE = "secret: I;;told Kim";

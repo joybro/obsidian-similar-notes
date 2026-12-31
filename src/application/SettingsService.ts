@@ -65,6 +65,8 @@ export interface SimilarNotesSettings {
     cachedModelInfo?: CachedModelInfo; // Cached model information
     indexingDelaySeconds: number; // Wait time after file changes before indexing
     semanticLinkTrigger: string; // Editor prefix that opens semantic link suggestions ([[? alternative). Empty = disabled.
+    /** With a cloud provider, open link suggestions in excluded notes too (frontmatter-exclusion spec §2.1). Absent = false. */
+    linkSuggestionsInExcludedNotes?: boolean;
 }
 
 /** The path patterns of a new install. Most vaults have none of these folders. */
