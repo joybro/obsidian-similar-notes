@@ -14,6 +14,8 @@ built-in model shows it as `Load & Apply`, and external providers show it as
 | OpenAI / Compatible | Server URL, API key, model selection or custom model ID, `Max tokens` of a custom model |
 | Google Gemini | API key, model selection or custom model ID |
 
+For the built-in provider, **Recommended models** labels `all-MiniLM-L6-v2` for English (the default) and `multilingual-e5-small` for multilingual notes. A saved `paraphrase-multilingual-MiniLM-L12-v2` remains selectable while it is the saved model. It also remains available by ID under **Custom model**. Recommendations do not apply a model or change the minimum similarity setting. Similarity scores come from the selected model, so a cutoff tuned for one model can show a different number of results with another.
+
 The text input fields in the table above (URL, API key, custom model ID and `Max tokens` for every provider, the Ollama server URL and model, and the built-in `Custom model`) update the button and its description on every keystroke. They do not wait until the field loses focus or the settings screen is redrawn. When there is a change, it shows "Apply the selected model configuration. This will rebuild the similarity index." When the selected provider and all its values are back to the saved values, the button is disabled and shows "No changes to apply. Modify settings above to enable this button."
 
 Setting fields start from the saved values, and only the fields a person edited keep their edited value until applied. If another path outside the settings screen changes a saved value (the GPU failure dialog's "Yes, disable GPU" turns off `useGPU`), fields the person did not edit show the new saved value the next time they are drawn, and that difference does not enable the apply button.

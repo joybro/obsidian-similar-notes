@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+-   **Built-in model for multilingual notes**: Recommended models now offers `multilingual-e5-small`. If you already use the previous multilingual model, it stays selected.
+
 -   **Each device keeps its own embedding model**: the provider, model, server address and GPU setting are saved with the rest of the plugin's settings, so if you sync the plugin's settings between devices too (in Obsidian Sync this is off by default), a model applied on your computer was also used on your phone from its next start, there with the index of the old model, and the panel could list unrelated notes. Now a model you apply stays on that device, and the ⓘ next to "Current model" says so. Your devices keep the model they use today, API keys and all other settings sync as before, and a new device that gets those settings starts with the model you applied last (a phone starts with OpenAI when that is a built-in model).
 
 -   **Results** · right-click menu: `Open to the right`, `Open in new window`

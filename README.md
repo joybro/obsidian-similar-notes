@@ -45,7 +45,7 @@ Supports any Sentence Transformer model from Hugging Face that ships ONNX weight
 **Recommended:**
 
 - `all-MiniLM-L6-v2` (English, default)
-- `paraphrase-multilingual-MiniLM-L12-v2` (multilingual)
+- `Xenova/multilingual-e5-small` (multilingual)
 
 > **Custom models**: The plugin uses Transformers.js, which requires ONNX weights. Many Hugging Face repos only ship PyTorch / safetensors and will fail to load. For other models, look for an ONNX-converted version under the [`onnx-community`](https://huggingface.co/onnx-community) organization, or use the Ollama / OpenAI providers instead.
 

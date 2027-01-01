@@ -61,7 +61,7 @@ src/
 
 1. **Web Workers**: Built-in embedding generation and Orama search run in workers to prevent UI freezing. Worker code: `src/domain/service/transformers.worker.ts` (embedding) and `src/adapter/orama/orama.worker.ts` (vector DB). Workers are bundled separately (`node esbuild.config.mjs workers-only` — the `test` script runs this before vitest).
 
-2. **Embedding providers**: The built-in provider downloads Transformers.js models from Hugging Face on first use (default `Xenova/all-MiniLM-L6-v2`, multilingual `Xenova/paraphrase-multilingual-MiniLM-L12-v2`). Remote providers — Ollama, OpenAI-compatible (incl. OpenRouter), Gemini — are configured in settings and implemented as `EmbeddingProvider`s (`domain/service/`) over API clients in `adapter/`.
+2. **Embedding providers**: The built-in provider downloads Transformers.js models from Hugging Face on first use. See [model settings](model-apply-confirmation-spec.md) for the recommended models. Remote providers — Ollama, OpenAI-compatible (incl. OpenRouter), Gemini — are configured in settings and implemented as `EmbeddingProvider`s (`domain/service/`) over API clients in `adapter/`.
 
 3. **Vector Database**: Orama is used for vector storage and search. Database is persisted and reloaded between sessions.
 

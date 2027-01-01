@@ -30,10 +30,7 @@ export function getBuiltinModelSettingBuilders(
         isMobile,
     } = props;
 
-    const recommendedModels = [
-        "sentence-transformers/all-MiniLM-L6-v2",
-        "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
-    ];
+    const previousMultilingualModel = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2";
 
     return [
         // Mobile warning: built-in models run on-device and can crash low-memory
@@ -56,8 +53,11 @@ export function getBuiltinModelSettingBuilders(
                 .setName("Recommended models")
                 .setDesc("Select from recommended embedding models")
                 .addDropdown((dropdown) => {
-                    for (const model of recommendedModels) {
-                        dropdown.addOption(model, model);
+                    dropdown
+                        .addOption("sentence-transformers/all-MiniLM-L6-v2", "all-MiniLM-L6-v2 (English)")
+                        .addOption("Xenova/multilingual-e5-small", "multilingual-e5-small (Multilingual)");
+                    if (settings.modelId === previousMultilingualModel) {
+                        dropdown.addOption(previousMultilingualModel, "paraphrase-multilingual-MiniLM-L12-v2 (Previously recommended)");
                     }
                     dropdown.setValue(tempModelId || settings.modelId);
                     dropdown.onChange((value) => {
