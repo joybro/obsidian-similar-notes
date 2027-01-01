@@ -57,7 +57,7 @@ export function getBuiltinModelSettingBuilders(
                         .addOption("sentence-transformers/all-MiniLM-L6-v2", "all-MiniLM-L6-v2 (English)")
                         .addOption("Xenova/multilingual-e5-small", "multilingual-e5-small (Multilingual)");
                     if (settings.modelId === previousMultilingualModel) {
-                        dropdown.addOption(previousMultilingualModel, "paraphrase-multilingual-MiniLM-L12-v2 (Previously recommended)");
+                        dropdown.addOption(previousMultilingualModel, "paraphrase-multilingual-MiniLM-L12-v2");
                     }
                     dropdown.setValue(tempModelId || settings.modelId);
                     dropdown.onChange((value) => {
