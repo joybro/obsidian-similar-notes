@@ -180,7 +180,7 @@ describe("in an excluded note (frontmatter-exclusion spec §2.1)", () => {
         expect(service.findSimilarNotesFromText).not.toHaveBeenCalled();
     });
 
-    it.each(["입력", "모델 로드"])("다른 기기의 제외 규칙이 %s 대기 중 도착하면 검색을 막는다", async (wait) => {
+    it.each(["typing", "model load"])("does not search when a rule from another device arrives during the %s wait", async (wait) => {
         vi.useFakeTimers();
         const app = { ...deviceStorage(), vault: { getFileByPath: () => null } };
         const loadData = vi.fn().mockResolvedValue({ modelProvider: "openai", excludeFolderPatterns: [] });
@@ -205,7 +205,7 @@ describe("in an excluded note (frontmatter-exclusion spec §2.1)", () => {
         };
 
         const pending = requestSuggestions();
-        if (wait === "모델 로드") {
+        if (wait === "model load") {
             await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
             expect(waitForModel).toHaveBeenCalledOnce();
         }
@@ -215,7 +215,7 @@ describe("in an excluded note (frontmatter-exclusion spec §2.1)", () => {
         modelLoad.resolve();
         await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
         expect(embedText).not.toHaveBeenCalled();
-        expect(waitForModel).toHaveBeenCalledTimes(wait === "입력" ? 0 : 1);
+        expect(waitForModel).toHaveBeenCalledTimes(wait === "typing" ? 0 : 1);
         expect(await pending).toEqual([]);
 
         loadData.mockResolvedValue({ modelProvider: "openai", excludeFolderPatterns: [] });

@@ -210,8 +210,8 @@ The exclusion behavior also has these consequences:
   is checked as well as the cached properties, so the rule holds from the moment
   the property is typed. They do not open either when a content pattern hides
   any part of the query in the note's text.
-  추천이 대기하는 동안 규칙이 바뀔 수 있으므로 검색을 시작할 때와
-  임베딩을 요청하기 직전에 현재 규칙을 다시 확인한다.
+  The rules can change while a suggestion waits, so they are checked when the
+  search starts and again right before the embedding request.
   The semantic search window is not limited: its query is
   what the user types there, not note text.
 - The results cache (`SimilarNoteCoordinator`, keyed on the source note's
