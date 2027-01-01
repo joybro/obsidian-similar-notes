@@ -11,8 +11,8 @@ import { MarkdownTextSplitter } from "./markdownTextSplitter";
 // produce ~4KB chunks that blend a dozen-plus subtopics, diluting any single
 // topic so it never surfaces as a chunk match on long multi-topic notes.
 // We cap the chunk size at this fixed target and keep getMaxTokens() only as the
-// upper bound, so small-context models (all-minilm at 256) keep their smaller
-// size. See docs/semantic-chunk-size-spec.md and docs/adr/0002-*.
+// upper bound, so models with an input ceiling below the target use that ceiling.
+// See docs/semantic-chunk-size-spec.md and docs/adr/0002-*.
 export const SEMANTIC_CHUNK_TOKENS = 512;
 const DEFAULT_CHUNK_OVERLAP = 100;
 
