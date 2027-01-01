@@ -4,43 +4,67 @@ on:
     push:
         tags:
             - "*"
-    # Manual run from a branch: install and build only (no release), to check
+    # Manual run from a branch: everything except creating the release, to check
     # the pipeline before pushing a tag.
     workflow_dispatch:
 
+permissions: {}
+
 jobs:
+    # Runs package code (the build tools and their dependencies), so it gets a
+    # read-only token. The job that can write to the repository runs none.
     build:
         runs-on: ubuntu-latest
-        env:
-            # onnxruntime-node (a transitive dependency of @huggingface/transformers)
-            # downloads CUDA binaries in its postinstall; the v1.21.0 GPU tarball now
-            # 404s and fails `npm install`. The plugin bundle never uses
-            # onnxruntime-node, so skip that download.
-            ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              with:
+                  persist-credentials: false
+
+            - name: Use Node.js
+              uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+              with:
+                  node-version: "22.x"
+
+            - name: Build plugin
+              # Exactly the locked versions; no package's install script is needed.
+              run: |
+                  npm ci --ignore-scripts
+                  npm run build
+
+            - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+              with:
+                  name: plugin
+                  path: main.js
+                  if-no-files-found: error
+                  retention-days: 7
+
+    release:
+        needs: build
+        runs-on: ubuntu-latest
         permissions:
             contents: write
             # For actions/attest-build-provenance on tag releases.
             id-token: write
             attestations: write
         steps:
-            - uses: actions/checkout@v4
-
-            - name: Use Node.js
-              uses: actions/setup-node@v4
+            # manifest.json and styles.css come from the repository, not from the build job.
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
-                  node-version: "22.x"
+                  persist-credentials: false
 
-            - name: Build plugin
-              run: |
-                  npm install
-                  npm run build
+            - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+              with:
+                  name: plugin
 
-            - name: Create release
-              if: startsWith(github.ref, 'refs/tags/')
-              env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            - name: Set the release manifest
               run: |
-                  tag="${GITHUB_REF#refs/tags/}"
+                  # A manual run has no tag: it uses the committed version.
+                  case "$GITHUB_REF" in
+                      refs/tags/*) tag="${GITHUB_REF#refs/tags/}" ;;
+                      *) tag="$(node -p "require('./manifest.json').version")" ;;
+                  esac
 
                   # Sync the RELEASE-ASSET manifest version to the tag. BRAT uses
                   # the release tag as the source of truth and warns testers when
@@ -57,6 +81,16 @@ jobs:
                   # keeps the previous stable's minAppVersion until the stable bump.
                   node -e "const fs=require('fs'),f='manifest.json',m=require('./'+f),base=process.argv[1].split('-')[0];if(base!==process.argv[1]&&fs.existsSync('versions.json')){const v=JSON.parse(fs.readFileSync('versions.json','utf8'))[base];if(v){m.minAppVersion=v;fs.writeFileSync(f,JSON.stringify(m,null,4)+'\n')}}" "$tag"
 
+                  cat manifest.json
+                  sha256sum main.js manifest.json styles.css
+
+            - name: Create release
+              if: startsWith(github.ref, 'refs/tags/')
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  tag="${GITHUB_REF#refs/tags/}"
+
                   # Auto-mark beta/alpha/rc tags as a GitHub pre-release so the
                   # maintainer no longer has to tick the checkbox before publishing.
                   prerelease=""
@@ -72,7 +106,7 @@ jobs:
             # above, so it covers the exact files in the release.
             - name: Attest release assets
               if: startsWith(github.ref, 'refs/tags/')
-              uses: actions/attest-build-provenance@v2
+              uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
               with:
                   subject-path: |
                       main.js
