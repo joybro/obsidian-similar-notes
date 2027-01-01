@@ -117,8 +117,11 @@ is truncated anyway. `embeddingInputLimit.test.ts` pins this behavior.
 
 - For large-context models (bge-m3, OpenAI, Gemini) the semantic target binds, so
   chunks are now ~512 units regardless of an 8 K context — finer, focused vectors.
-- For small-context models (`all-minilm` at 256, `paraphrase-multilingual` at 512)
-  the model ceiling still binds via `min`, so their behavior is unchanged.
+- For built-in models, the ceiling comes from the tokenizer's `model_max_length`.
+  It is 512 for `all-MiniLM-L6-v2`, `paraphrase-multilingual-MiniLM-L12-v2`, and
+  `multilingual-e5-small`. The separate [Sentence Transformers preset for
+  all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/main/sentence_bert_config.json)
+  specifies 256 tokens.
 - `getMaxTokens()` keeps its real meaning everywhere else (truncation, transport),
   so Ollama's #46 overflow protection (`truncate: true`, payload batching) is
   fully intact — capping chunks *smaller* only reduces overflow risk.
