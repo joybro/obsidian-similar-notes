@@ -20,6 +20,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+-   **링크 추천 대기 중 바뀐 제외 규칙을 적용합니다**. OpenAI 또는 Gemini로 `;;` 링크 추천을 요청하면 임베딩 전송 직전에 현재 규칙을 다시 확인합니다.
+
 -   **An exclusion rule added on another device is no longer ignored and lost**: this is for you if you sync the plugin's settings between devices too (in Obsidian Sync this is off by default). When changed settings came in while Obsidian was open, the plugin went on with the old ones, and its next save wrote them back over the new ones. With a cloud API that happened after every request, so a note you had just excluded on one device could still be sent by the other, and the rule was gone from the settings file. Changed settings now apply as soon as the file arrives, and a save keeps them. A changed API key is used from the next start.
 -   **Without a connection, a phone no longer points to the model settings**: when OpenAI, Gemini or your own server could not be reached from a phone, the notice and the panel said "Check the model in Settings." They now name the connection or the server, and notes that failed for this are tried again once the server answers. On iOS this works with the phone set to English.
 

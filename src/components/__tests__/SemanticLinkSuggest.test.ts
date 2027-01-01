@@ -9,6 +9,7 @@ const frontmatterParts = await vi.hoisted(async () => {
 
 vi.mock("obsidian", () => ({
     ...frontmatterParts,
+    Platform: { isMobileApp: false },
     Notice: class {
         constructor(message: string) {
             notices.push(message);
@@ -48,7 +49,11 @@ vi.mock("obsidian", () => ({
 }));
 
 import { TFile } from "obsidian";
+import { deviceStorage } from "@/__mocks__/deviceStorage";
+import { SettingsService } from "@/application/SettingsService";
 import { SimilarNote } from "@/domain/model/SimilarNote";
+import { TextSearchService } from "@/domain/service/TextSearchService";
+import { noteExclusionCheck } from "@/utils/noteExclusion";
 import {
     SemanticLinkSuggest,
     DEBOUNCE_MS,
@@ -174,6 +179,52 @@ describe("in an excluded note (frontmatter-exclusion spec §2.1)", () => {
         await vi.advanceTimersByTimeAsync(DEBOUNCE_MS + 10);
         expect(service.findSimilarNotesFromText).not.toHaveBeenCalled();
     });
+
+    it.each(["입력", "모델 로드"])("다른 기기의 제외 규칙이 %s 대기 중 도착하면 검색을 막는다", async (wait) => {
+        vi.useFakeTimers();
+        const app = { ...deviceStorage(), vault: { getFileByPath: () => null } };
+        const loadData = vi.fn().mockResolvedValue({ modelProvider: "openai", excludeFolderPatterns: [] });
+        const settings = new SettingsService({ app, loadData } as never);
+        await settings.load();
+        const embedText = vi.fn().mockResolvedValue([1]);
+        const search = new TextSearchService(
+            { findSimilarChunks: vi.fn().mockResolvedValue([]) } as never,
+            { countTokens: vi.fn().mockResolvedValue(3), getMaxTokens: () => 100, embedText } as never,
+        );
+        const modelLoad = Promise.withResolvers<void>();
+        const waitForModel = vi.fn(() => modelLoad.promise);
+        search.setModelGuard(waitForModel);
+        const suggest = new SemanticLinkSuggest(app as never, search, settings, noteExclusionCheck(app as never, settings));
+        const file = fileAt("Diary/a.md");
+        const editor = editorOf(PLAIN);
+        const query = PLAIN.split(";;")[1];
+        const requestSuggestions = () => {
+            const info = suggest.onTrigger(cursor, editor, file);
+            expect(info?.query).toBe(query);
+            return suggest.getSuggestions({ ...info, editor, file } as never);
+        };
+
+        const pending = requestSuggestions();
+        if (wait === "모델 로드") {
+            await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+            expect(waitForModel).toHaveBeenCalledOnce();
+        }
+        loadData.mockResolvedValue({ modelProvider: "openai", excludeFolderPatterns: ["Diary/"] });
+        await settings.readChangesFromElsewhere();
+        expect(settings.get().excludeFolderPatterns).toEqual(["Diary/"]);
+        modelLoad.resolve();
+        await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+        expect(embedText).not.toHaveBeenCalled();
+        expect(waitForModel).toHaveBeenCalledTimes(wait === "입력" ? 0 : 1);
+        expect(await pending).toEqual([]);
+
+        loadData.mockResolvedValue({ modelProvider: "openai", excludeFolderPatterns: [] });
+        await settings.readChangesFromElsewhere();
+        const retry = requestSuggestions();
+        await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+        await retry;
+        expect(embedText).toHaveBeenCalledExactlyOnceWith(query);
+    });
 });
 
 describe("SemanticLinkSuggest.getSuggestions (spec item 2)", () => {
@@ -200,7 +251,7 @@ describe("SemanticLinkSuggest.getSuggestions (spec item 2)", () => {
         const p = suggest.getSuggestions({ query: "frank" } as never);
         await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
         expect(await p).toEqual(notes);
-        expect(service.findSimilarNotesFromText).toHaveBeenCalledWith("frank");
+        expect(service.findSimilarNotesFromText).toHaveBeenCalledWith("frank", undefined, expect.any(Function));
     });
 
     it("leaves out the note being edited (a link to itself is never wanted)", async () => {
@@ -240,7 +291,7 @@ describe("SemanticLinkSuggest.getSuggestions (spec item 2)", () => {
 
         expect((await latest).map((n) => n.title)).toEqual(["franke"]);
         expect(service.findSimilarNotesFromText).toHaveBeenCalledTimes(1);
-        expect(service.findSimilarNotesFromText).toHaveBeenCalledWith("franke");
+        expect(service.findSimilarNotesFromText).toHaveBeenCalledWith("franke", undefined, expect.any(Function));
     });
 });
 

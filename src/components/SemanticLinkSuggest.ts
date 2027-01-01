@@ -103,9 +103,15 @@ export class SemanticLinkSuggest
         super(app);
         this.debouncedSearch = debounce(
             (context: EditorSuggestContext, cb: (suggestions: SimilarNote[]) => void) => {
+                const canEmbed = () => !this.mustStayOnDevice(context.file, context.editor, context.end, context.query);
+                if (!canEmbed()) {
+                    this.leaveTrigger();
+                    cb([]);
+                    return;
+                }
                 const sourcePath = context.file?.path ?? null;
                 const triggerKey = `${sourcePath ?? ""}:${context.start?.line}:${context.start?.ch}`;
-                void this.runSearch(context.query, sourcePath, triggerKey).then((notes) => {
+                void this.runSearch(context.query, sourcePath, triggerKey, canEmbed).then((notes) => {
                     // Outdated: leave the promise pending, like a debounced one.
                     if (notes) cb(notes);
                 });
@@ -190,11 +196,12 @@ export class SemanticLinkSuggest
     private async runSearch(
         query: string,
         sourcePath: string | null,
-        triggerKey: string
+        triggerKey: string,
+        canEmbed: () => boolean
     ): Promise<SimilarNote[] | null> {
         const searchId = ++this.latestSearch;
         try {
-            const result = await this.textSearchService.findSimilarNotesFromText(query);
+            const result = await this.textSearchService.findSimilarNotesFromText(query, undefined, canEmbed);
             if (searchId !== this.latestSearch) return null;
             this.failureNoticeTrigger = null;
             // The note being edited is never a useful link target for itself.

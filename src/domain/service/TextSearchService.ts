@@ -53,9 +53,9 @@ export class TextSearchService {
      */
     async findSimilarNotesFromText(
         text: string,
-        limit = 10
+        limit = 10,
+        canEmbed?: () => boolean
     ): Promise<TextSearchResult> {
-        log.info(`[TextSearchService] Searching for similar notes with text: "${text.substring(0, 50)}..."`);
         await this.modelGuard?.();
 
         // Check token limit
@@ -68,7 +68,11 @@ export class TextSearchService {
             searchText = await this.embeddingService.truncateToMaxTokens(text);
         }
 
-        // Generate embedding for the (possibly truncated) text
+        if (canEmbed && !canEmbed()) {
+            return { similarNotes: [], tokenCount, maxTokens, isOverLimit };
+        }
+
+        log.info(`[TextSearchService] Searching for similar notes with text: "${text.substring(0, 50)}..."`);
         const embedding = await this.embeddingService.embedText(searchText);
 
         // Find similar chunks; exclusions are applied after grouping
