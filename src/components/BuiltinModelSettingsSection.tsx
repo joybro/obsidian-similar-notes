@@ -51,7 +51,7 @@ export function getBuiltinModelSettingBuilders(
         { name: "Recommended models", render: (setting) => {
             setting
                 .setName("Recommended models")
-                .setDesc("Select from recommended embedding models")
+                .setDesc("Choose Multilingual if your notes are not in English. It is a larger download (470 MB instead of 90 MB).")
                 .addDropdown((dropdown) => {
                     dropdown
                         .addOption("sentence-transformers/all-MiniLM-L6-v2", "all-MiniLM-L6-v2 (English)")
